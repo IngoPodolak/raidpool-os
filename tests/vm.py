@@ -4,7 +4,7 @@ Aufruf: vm.py <stick.iso> <Ordner> [--install]. Braucht KVM und OVMF."""
 import base64, http.cookiejar, json, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request  # noqa: E401
 from pathlib import Path
 
-ISO, OUT, FULL = sys.argv[1], Path(sys.argv[2]), "--install" in sys.argv
+ISO, OUT, FULL, SERVER = sys.argv[1], Path(sys.argv[2]), "--install" in sys.argv, "--server" in sys.argv
 OUT.mkdir(parents=True, exist_ok=True)
 CODE, VARS = "/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"
 shutil.copy(VARS, OUT / "vars.fd")
@@ -118,6 +118,46 @@ try:
             mon("quit")
             p.wait(20)
         look()
+    if SERVER:
+        api("start", {"mode": "server", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-123", "host": "testserver", "apps": ["music"], "remote": "none"})
+        for _ in range(200):
+            time.sleep(5)
+            try:
+                s = api("progress")
+            except OSError:
+                break
+            print(s["pct"], s["text"], flush=True)
+            if s["state"] != "run":
+                break
+        q = urllib.request.Request("http://127.0.0.1:8080/api/log", headers={"X-Setup": "1"})
+        try:
+            (OUT / "protokoll-server.txt").write_text(web.open(q, timeout=10).read().decode())
+        except OSError:
+            pass
+        assert s["state"] != "error", s
+        ok, t0, n = False, time.time(), 0
+        while time.time() - t0 < 2400 and not ok:   # Proxmox installiert sich, startet neu und meldet sich auf Port 80
+            time.sleep(20)
+            if time.time() - t0 > 120 * n:
+                n += 1
+                shot(f"4-proxmox-{n:02}")
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:8080/", timeout=8) as r:
+                    t = r.read().decode()
+                    ok = "Dein Server" in t
+            except OSError:
+                pass
+        assert ok, "Der Server meldet sich nicht"
+        print("Server meldet sich nach", round((time.time() - t0) / 60), "Minuten")
+        for _ in range(30):
+            time.sleep(30)
+            with urllib.request.urlopen("http://127.0.0.1:8080/", timeout=20) as r:
+                t = r.read().decode()
+            (OUT / "server.html").write_text(t)
+            if "Dein Server ist fertig" in t or "class=bad" in t:
+                break
+        print(re.sub(r"<style>.*?</style>|<[^>]+>", " ", t, flags=re.S))
+        shot("5-proxmox")
 finally:
     if p.poll() is None:
         p.kill()

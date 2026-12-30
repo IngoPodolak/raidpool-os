@@ -152,6 +152,11 @@ async def install(p, run, step, catalog):
     await run("chmod", "600", T + "/swapfile")
     await run("mkswap", T + "/swapfile")
 
+    # Die Begrüßungstour der Grundlage passt nicht zur eigenen Oberfläche
+    tour = "zorin-gnome-tour-autostart.desktop"
+    await run("rm", "-f", f"{T}/etc/skel/.config/autostart/{tour}", f"{T}/usr/share/gnome/autostart/{tour}")
+    run.write(f"{T}/etc/xdg/autostart/{tour}", "[Desktop Entry]\nType=Application\nName=Tour\nExec=true\nHidden=true\n")
+
     # Benutzer
     await inside("useradd", "-m", "-s", "/bin/bash", "-c", p["name"], "-G", "sudo,adm,dip,plugdev", p["user"])
     await inside("chpasswd", data=f"{p['user']}:{pw}\n")
@@ -163,6 +168,8 @@ async def install(p, run, step, catalog):
         await inside("apt-get", "purge", "-y", *live)
     await inside("apt-get", "update")
     await inside("apt-get", "install", "-y", *BASE)
+    step(note="Aktualisierungen")
+    await inside("apt-get", "-y", "-o", "Dpkg::Options::=--force-confold", "dist-upgrade")
     await run("mkdir", "-p", T + "/var/cache/raidpool-debs")
     debs = ["raidpool-os.deb"] if run.dry else sorted(os.path.basename(x) for x in glob.glob(PKGS + "/*.deb"))
     for d in debs:
