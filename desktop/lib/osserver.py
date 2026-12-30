@@ -269,7 +269,7 @@ class OsStart(server.Start):
             elif path == "vm":
                 if d["do"] not in ("install", "start", "stop"):
                     raise ValueError("Unbekannter Befehl")
-                await asyncio.create_subprocess_exec("systemd-run", "--user", "--collect", "raidpool-windows", d["do"])
+                await asyncio.create_subprocess_exec("systemd-run", "--user", "--collect", "-p", "KillMode=process", "raidpool-windows", d["do"])
             elif path == "store":
                 await self.store.change(str(d["id"]), bool(d["on"]))
             elif path == "updates":

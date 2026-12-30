@@ -1,7 +1,7 @@
 #!/bin/bash
 # Hotspot-Test auf dem Stick der Test-VM: zwei simulierte WLAN-Karten, die zweite spielt das Handy
 exec > /dev/ttyS0 2>&1
-say() { echo "@@ $*"; }
+say() { echo "@@ $*"; echo; }
 ok() { if [ "$1" = 0 ]; then say "ok   $2"; else say "FEHL $2"; fi; }
 modprobe mac80211_hwsim radios=2; sleep 1
 ip netns add handy; B=$(ls -d /sys/class/net/wlan1/phy80211 | xargs readlink -f | xargs basename); iw phy "$B" set netns name handy

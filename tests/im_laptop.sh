@@ -1,7 +1,7 @@
 #!/bin/bash
 # Läuft im frisch installierten System der Test-VM, sobald sich der Benutzer angemeldet hat. Ergebnisse gehen auf die serielle Schnittstelle
 exec > /dev/ttyS0 2>&1
-say() { echo "@@ $*"; }
+say() { echo "@@ $*"; echo; }
 ok() { if [ "$1" = 0 ]; then say "ok   $2"; else say "FEHL $2"; fi; }
 for _ in $(seq 120); do [ -s /home/max/.local/share/raidpool-os/key ] && pgrep -u max -f view.py >/dev/null && break; sleep 3; done
 sleep 25
@@ -15,7 +15,7 @@ if [ "$(cat $STUFE 2>/dev/null)" = zurueck ]; then
   cat /proc/cmdline; for _ in $(seq 40); do systemctl is-active -q raidpool-stand && break; systemctl is-failed -q raidpool-stand && break; [ "$(systemctl show -p Result --value raidpool-stand)$(systemctl show -p ExecMainExitTimestampMonotonic --value raidpool-stand)" != success0 ] && break; sleep 3; done
   [ ! -e /usr/local/nach-dem-stand ]; ok $? "System ist wieder wie vorher"
   [ -e /home/max/bleibt ]; ok $? "Eigene Dateien sind noch da"
-  get updates | grep -q "Vor dem Zurückgehen"; ok $? "Der neuere Stand bleibt erhalten"
+  [ "$(get updates | python3 -c 'import json,sys;print(sum(x["why"]=="Vor dem Zurückgehen" for x in json.load(sys.stdin)["stands"]))')" = 1 ]; ok $? "Der neuere Stand bleibt erhalten"
   [ "$(systemctl show -p Result --value raidpool-stand)" = success ]; ok $? "Aufräumen danach"
   ls -la /boot /boot/stand; grep -c menuentry /boot/grub/custom.cfg; journalctl -b -u raidpool-stand --no-pager | tail -5
   echo offline > $STUFE; say "bild 9-zurueck"; sleep 8; sync; say ende; echo; exit
@@ -65,6 +65,7 @@ D=$(sudo -u max xdg-user-dir DOWNLOAD); sudo -u max mkdir -p "$D"; sudo -u max t
 say "über die Oberfläche: $(post vm '{"do":"install"}')"   # derselbe Weg wie ein Klick
 for _ in $(seq 60); do sleep 3; get windows | grep -qi "viewer" && break; done; get windows | grep -qi "viewer"; ok $? "Windows-Fenster öffnet sich"
 virsh -c qemu:///system domstate raidpool-windows | grep -q running; ok $? "Windows-Maschine startet"; sleep 12; get windows | grep -qi "viewer"; ok $? "Windows-Fenster bleibt offen"
+N=0; for _ in 1 2 3 4 5; do pkill -u max virt-viewer; sleep 2; post vm '{"do":"start"}' >/dev/null; for _ in $(seq 8); do sleep 1; get windows | grep -qi viewer && { N=$((N+1)); break; }; done; done; [ $N = 5 ]; ok $? "Windows-Fenster öffnet sich jedes Mal ($N von 5)"
 pgrep -a swtpm | head -1; say "bild 5-windows"; sleep 8
 say "über die Oberfläche: $(get vm)"
 sudo -u max XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -b --no-pager | grep -iE "raidpool|Traceback|Error" | tail -25
