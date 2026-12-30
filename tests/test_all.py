@@ -1,3 +1,4 @@
+import sys
 import asyncio, base64, gzip, importlib.util, json, re, subprocess, sys, tomllib, types  # noqa: E401
 from pathlib import Path
 
@@ -181,6 +182,7 @@ def test_ha_auth():
 
 
 def test_windows():
+    sys.path.insert(0, str(ROOT / "desktop/lib"))
     import xml.dom.minidom
     m = load("win", "desktop/lib/windows.py")
     xml.dom.minidom.parseString(m.domain(6, 4, "/a/b&c.iso", "/d.qcow2"))
