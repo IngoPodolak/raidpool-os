@@ -124,7 +124,8 @@ class Net:
                     self.error = f"Mit „{name}“ verbunden, aber dort gibt es kein Internet"
             except system.Failed as e:
                 logging.warning("WLAN: %s", e)
-                self.error = f"„{name}“ hat die Verbindung abgelehnt. Bitte das Passwort prüfen"
+                self.error = (f"„{name}“ wurde nicht gefunden. Ist das WLAN in Reichweite?" if "could not be found" in str(e).lower() or "no network with ssid" in str(e).lower()
+                              else f"„{name}“ hat die Verbindung abgelehnt. Bitte das Passwort prüfen")
                 await self.run("nmcli", "connection", "delete", STA, ok=(0, 10))
                 if was:
                     try:
