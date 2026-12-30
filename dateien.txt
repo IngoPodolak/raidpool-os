@@ -1,0 +1,144 @@
+etc/dconf/db/gdm
+etc/dconf/db/ibus
+
+etc/dconf/db/gdm.d:
+95-raidpool
+
+etc/dconf/db/ibus.d:
+00-upstream-settings
+
+etc/dconf/profile:
+ibus
+
+etc/xdg/autostart:
+at-spi-dbus-bus.desktop
+geoclue-demo-agent.desktop
+gnome-keyring-pkcs11.desktop
+gnome-keyring-secrets.desktop
+gnome-keyring-ssh.desktop
+ibus-mozc-gnome-initial-setup.desktop
+ibus-mozc-launch-xwayland.desktop
+im-launch.desktop
+nm-applet.desktop
+orca-autostart.desktop
+org.gnome.DejaDup.Monitor.desktop
+org.gnome.Evolution-alarm-notify.desktop
+org.gnome.SettingsDaemon.A11ySettings.desktop
+org.gnome.SettingsDaemon.Color.desktop
+org.gnome.SettingsDaemon.Datetime.desktop
+org.gnome.SettingsDaemon.DiskUtilityNotify.desktop
+org.gnome.SettingsDaemon.Housekeeping.desktop
+org.gnome.SettingsDaemon.Keyboard.desktop
+org.gnome.SettingsDaemon.MediaKeys.desktop
+org.gnome.SettingsDaemon.Power.desktop
+org.gnome.SettingsDaemon.PrintNotifications.desktop
+org.gnome.SettingsDaemon.Rfkill.desktop
+org.gnome.SettingsDaemon.ScreensaverProxy.desktop
+org.gnome.SettingsDaemon.Sharing.desktop
+org.gnome.SettingsDaemon.Smartcard.desktop
+org.gnome.SettingsDaemon.Sound.desktop
+org.gnome.SettingsDaemon.UsbProtection.desktop
+org.gnome.SettingsDaemon.Wacom.desktop
+org.gnome.SettingsDaemon.Wwan.desktop
+org.gnome.SettingsDaemon.XSettings.desktop
+org.gnome.Software.desktop
+snap-userd-autostart.desktop
+spice-vdagent.desktop
+touchegg.desktop
+tracker-miner-fs-3.desktop
+ubuntu-advantage-notification.desktop
+update-notifier.desktop
+user-dirs-update-gtk.desktop
+xapp-sn-watcher.desktop
+xdg-user-dirs.desktop
+
+usr/share/gnome-shell/extensions:
+add-to-desktop@tommimon.github.com
+apps-menu@gnome-shell-extensions.gcampax.github.com
+auto-move-windows@gnome-shell-extensions.gcampax.github.com
+drive-menu@gnome-shell-extensions.gcampax.github.com
+launch-new-instance@gnome-shell-extensions.gcampax.github.com
+light-style@gnome-shell-extensions.gcampax.github.com
+native-window-placement@gnome-shell-extensions.gcampax.github.com
+places-menu@gnome-shell-extensions.gcampax.github.com
+raidpool-shell@raidpool
+screenshot-window-sizer@gnome-shell-extensions.gcampax.github.com
+system-monitor@gnome-shell-extensions.gcampax.github.com
+user-theme@gnome-shell-extensions.gcampax.github.com
+window-list@gnome-shell-extensions.gcampax.github.com
+windowsNavigator@gnome-shell-extensions.gcampax.github.com
+workspace-indicator@gnome-shell-extensions.gcampax.github.com
+x11gestures@joseexposito.github.io
+zorin-appindicator@zorinos.com
+zorin-connect@zorinos.com
+zorin-desktop-cube@zorinos.com
+zorin-desktop-icons@zorinos.com
+zorin-magic-lamp-effect@zorinos.com
+zorin-menu@zorinos.com
+zorin-printers@zorinos.com
+zorin-screen-keyboard-panel-button@zorinos.com
+zorin-spatial-window-switcher@zorinos.com
+zorin-taskbar@zorinos.com
+zorin-tiling-shell@zorinos.com
+zorin-window-move-effect@zorinos.com
+
+usr/share/gnome-shell/modes:
+raidpool.json
+zorin.json
+
+usr/share/wayland-sessions:
+raidpool.desktop
+zorin-wayland.desktop
+zorin.desktop
+user-db:user
+system-db:ibus
+PRETTY_NAME="Zorin OS 18.2"
+NAME="Zorin OS"
+VERSION_ID="18"
+VERSION="18.2"
+VERSION_CODENAME=noble
+ID=zorin
+ID_LIKE="ubuntu debian"
+HOME_URL="https://zorin.com/os/"
+SUPPORT_URL="https://help.zorin.com/"
+BUG_REPORT_URL="https://zorin.com/os/feedback/"
+PRIVACY_POLICY_URL="https://zorin.com/legal/privacy/"
+UBUNTU_CODENAME=noble
+LOGO=zorin-logo
+#
+# /etc/pam.d/common-auth - authentication settings common to all services
+#
+# This file is included from other service-specific PAM config files,
+# and should contain a list of the authentication modules that define
+# the central authentication scheme for use on the system
+# (e.g., /etc/shadow, LDAP, Kerberos, etc.).  The default is to use the
+# traditional Unix authentication mechanisms.
+#
+# As of pam 1.0.1-6, this file is managed by pam-auth-update by default.
+# To take advantage of this, it is recommended that you configure any
+# local modules either before or after the default block, and use
+# pam-auth-update to manage selection of other modules.  See
+# pam-auth-update(8) for details.
+
+# here are the per-package modules (the "Primary" block)
+auth	[success=3 default=ignore]	pam_unix.so nullok
+auth	[success=2 default=ignore]	pam_sss.so use_first_pass
+auth	[success=1 default=ignore]	pam_exec.so expose_authtok quiet /usr/lib/raidpool-os/lib/ha-auth.py
+# here's the fallback if no module succeeds
+auth	requisite			pam_deny.so
+# prime the stack with a positive return value if there isn't one already;
+# this avoids us returning an error just because nothing sets a success code
+# since the modules above will each just jump around
+auth	required			pam_permit.so
+# and here are more per-package modules (the "Additional" block)
+auth	optional			pam_cap.so 
+# end of pam-auth-update config
+total 28
+drwx------  4 packer packer 4096 Dec 30 03:57 .
+drwx------ 13 packer packer 4096 Dec 30 03:58 ..
+-rw-------  1 packer packer   43 Dec 30 03:57 key
+drwxrwxr-x  3 packer packer 4096 Dec 30 03:57 start
+drwxrwxr-x  6 packer packer 4096 Dec 30 03:57 web
+-rw-r--r--  1 packer packer 8192 Dec 30 03:57 web-cookies.sqlite
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nbd0p3     115G   14G   96G  13% /mnt/i
