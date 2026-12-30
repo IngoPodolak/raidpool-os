@@ -46,7 +46,7 @@ def shot(name):
 def api(path, data=None):
     q = urllib.request.Request("http://127.0.0.1:8080/api/" + path, json.dumps(data).encode() if data is not None else None, {"X-Setup": "1", "Content-Type": "application/json"})
     try:
-        with web.open(q, timeout=8 if path == "hello" else 40) as r:
+        with web.open(q, timeout=8 if data == {} else 60) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         sys.exit(f"{path}: {e.code} {e.read().decode()[:400]}")
@@ -70,13 +70,14 @@ try:
             n += 1
             shot(f"0-start-{n:02}")
         try:
-            h = api("hello", {"claim": True})
+            api("hello", {})
             break
         except (OSError, ValueError):
             continue
     else:
         shot("kein-start")
         sys.exit("Das Setup antwortet nicht")
+    h = api("hello", {"claim": True})
     print("Setup läuft:", h["version"], h["facts"], flush=True)
     time.sleep(25)
     shot("1-setup")
@@ -154,7 +155,7 @@ try:
             with urllib.request.urlopen("http://127.0.0.1:8080/", timeout=20) as r:
                 t = r.read().decode()
             (OUT / "server.html").write_text(t)
-            if "Dein Server ist fertig" in t or "class=bad" in t:
+            if "Dein Server ist fertig" in t or ("class=bad" in t and "Cannot connect" not in t):
                 break
         print(re.sub(r"<style>.*?</style>|<[^>]+>", " ", t, flags=re.S))
         shot("5-proxmox")

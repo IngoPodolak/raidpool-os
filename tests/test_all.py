@@ -208,4 +208,9 @@ def test_setup_guard():
             r = await (await b.post("/api/hello", json={"take": True, "local": s.local}, headers=h)).json()
             assert not r["taken"] and (await a.get("/api/disks", headers=h)).status == 409
             assert (await a.get("/../catalog.json")).status == 404
+            s.seen -= 301                                                          # Verbindung abgerissen
+            s.p["state"] = "run"
+            assert (await (await a.post("/api/hello", json={"claim": True}, headers=h)).json())["taken"]
+            s.p["state"] = "idle"
+            assert not (await (await a.post("/api/hello", json={"claim": True}, headers=h)).json())["taken"]
     asyncio.run(go())

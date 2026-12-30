@@ -24,6 +24,7 @@ class Setup:
         self.a = a
         self.catalog = json.loads((HERE / "catalog.json").read_text())
         self.owner = ""        # nur ein Gerät bedient das Setup
+        self.seen = 0
         self.local = secrets.token_urlsafe(24)
         if a.token_file:
             with os.fdopen(os.open(a.token_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
@@ -61,19 +62,29 @@ class Setup:
         return r
 
     def mine(self, q):
-        return bool(self.owner) and hmac.compare_digest(q.cookies.get("setup", ""), self.owner)
+        ok = bool(self.owner) and hmac.compare_digest(q.cookies.get("setup", ""), self.owner)
+        if ok:
+            self.seen = time.monotonic()
+        return ok
+
+    def release(self):
+        """Fünf Minuten Stille geben die Bedienung wieder frei, etwa nach einer abgerissenen Verbindung. Nie während einer Installation."""
+        if self.owner and time.monotonic() - self.seen > 300 and self.p["state"] not in ("run", "done"):
+            self.owner = ""
 
     async def hello(self, q):
         """Wer zuerst auf „Los geht’s“ drückt, bedient. Nur ansehen genügt nicht, sonst sperrt der Bildschirm am Gerät alle anderen aus.
         Der Bildschirm am Gerät selbst kann die Bedienung jederzeit zurückholen."""
         d = await q.json()
+        if not self.mine(q):
+            self.release()
         here = hmac.compare_digest(str(d.get("local", "")), self.local)
         r = {"version": VERSION, "taken": bool(self.owner) and not self.mine(q), "here": here, "progress": self.p}
         if not self.owner or self.mine(q) or (d.get("take") and here):
             r.update(taken=False, facts=self.facts(), catalog={k: [x for x in v if not x.get("hidden")] if isinstance(v, list) else {"name": v["name"]} for k, v in self.catalog.items()})
             res = web.json_response(r)
             if not self.mine(q) and (d.get("claim") or d.get("take")):
-                self.owner = secrets.token_urlsafe(24)
+                self.owner, self.seen = secrets.token_urlsafe(24), time.monotonic()
                 res.set_cookie("setup", self.owner, httponly=True, samesite="Strict")
             return res
         return web.json_response(r)
