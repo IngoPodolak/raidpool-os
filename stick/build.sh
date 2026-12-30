@@ -14,6 +14,11 @@ cp "$HERE/packages.list.chroot" config/package-lists/raidpool.list.chroot
 curl -fsSL -o config/archives/proxmox.key.chroot https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg
 gpg --no-default-keyring --keyring ./config/archives/proxmox.key.chroot --export --armor > config/archives/proxmox.tmp && mv config/archives/proxmox.tmp config/archives/proxmox.key.chroot
 echo "deb http://download.proxmox.com/debian/pve trixie pve-no-subscription" > config/archives/proxmox.list.chroot
+# Startet ohne Tastendruck, auch ohne Bildschirm. Das Menü erscheint nur bei gedrückter Esc- oder Umschalttaste
+mkdir -p config/bootloaders
+cp -r /usr/share/live/build/bootloaders/grub-pc config/bootloaders/
+printf 'set default=0\nset timeout_style=hidden\nset timeout=2\n' >> config/bootloaders/grub-pc/config.cfg
+cat config/bootloaders/grub-pc/config.cfg
 mkdir -p config/archives config/includes.chroot config/hooks/normal
 printf 'Package: *\nPin: origin download.proxmox.com\nPin-Priority: 1\n\nPackage: proxmox-auto-install-assistant\nPin: origin download.proxmox.com\nPin-Priority: 990\n' > config/archives/proxmox.pref.chroot
 S=config/includes.chroot/usr/share/raidpool-setup
