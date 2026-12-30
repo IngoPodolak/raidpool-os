@@ -1,0 +1,19 @@
+[Unit]
+Description=RAIDPool OS Setup am Bildschirm
+After=raidpool-setup.service systemd-user-sessions.service
+Requires=raidpool-setup.service
+Conflicts=getty@tty1.service
+[Service]
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_LIBINPUT_NO_DEVICES=1 XKB_DEFAULT_LAYOUT=de WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+ExecStart=/usr/bin/cage -s -- /usr/bin/python3 /usr/share/raidpool-setup/kiosk.py
+# Ohne Bildschirm schlägt der Start fehl, dann bleibt die Weboberfläche
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,51 @@
+{
+  "base": {
+    "name": "Zorin OS 18.2 Core",
+    "file": "Zorin-OS-18.2-Core-64-bit.iso",
+    "sha256": "af074bb908490b31a9ccb0ae728b77a0928c8b53b35d0a527e772c94b01bbeac",
+    "mirrors": [
+      "https://ftp.halifax.rwth-aachen.de/zorinos/18/",
+      "https://mirror.dogado.de/zorinos/18/",
+      "https://mirror.23m.com/zorinos/isos/18/",
+      "https://mirrors.edge.kernel.org/zorinos-isos/18/"
+    ]
+  },
+  "desktop": [
+    {"id": "chrome", "n": "Google Chrome", "s": "Browser", "i": "google-chrome", "c": "#5aa2ff", "g": "Internet", "on": true, "how": "chrome"},
+    {"id": "vlc", "n": "VLC", "s": "Spielt fast jedes Format, auch offline", "i": "vlc", "c": "#ff8a3c", "g": "Medien", "on": true, "how": "apt", "pkg": ["vlc", "ffmpeg", "gstreamer1.0-libav", "gstreamer1.0-plugins-bad", "gstreamer1.0-plugins-ugly", "libavcodec-extra"]},
+    {"id": "artcraft", "n": "ArtCraft", "s": "Launcher für alle ArtCraft-Programme", "i": "palette", "c": "#ff7eb0", "g": "Arbeiten", "on": true, "how": "artcraft"},
+    {"id": "libreoffice", "n": "LibreOffice", "s": "Texte, Tabellen, Präsentationen", "i": "file-document-outline", "c": "#5fd08a", "g": "Arbeiten", "on": true, "how": "apt", "pkg": ["libreoffice", "libreoffice-l10n-de"]},
+    {"id": "netflix", "n": "Netflix", "i": "netflix", "c": "#f0605e", "g": "Streaming", "how": "web", "url": "https://www.netflix.com/"},
+    {"id": "prime", "n": "Prime Video", "i": "movie-open", "c": "#4fbdf5", "g": "Streaming", "how": "web", "url": "https://www.primevideo.com/"},
+    {"id": "disney", "n": "Disney+", "i": "star-shooting", "c": "#5aa2ff", "g": "Streaming", "how": "web", "url": "https://www.disneyplus.com/"},
+    {"id": "youtube", "n": "YouTube", "i": "youtube", "c": "#f0605e", "g": "Streaming", "how": "web", "url": "https://www.youtube.com/"},
+    {"id": "ard", "n": "ARD Mediathek", "i": "television-classic", "c": "#4fbdf5", "g": "Streaming", "how": "web", "url": "https://www.ardmediathek.de/"},
+    {"id": "zdf", "n": "ZDF", "i": "television-play", "c": "#ffb060", "g": "Streaming", "how": "web", "url": "https://www.zdf.de/"},
+    {"id": "rtl", "n": "RTL+", "i": "television", "c": "#a98bff", "g": "Streaming", "how": "web", "url": "https://plus.rtl.de/"},
+    {"id": "joyn", "n": "Joyn", "i": "play-box-multiple", "c": "#2fcfc0", "g": "Streaming", "how": "web", "url": "https://www.joyn.de/"},
+    {"id": "spotify", "n": "Spotify", "s": "Musik", "i": "spotify", "c": "#5fd08a", "g": "Medien", "how": "flatpak", "pkg": ["com.spotify.Client"]},
+    {"id": "steam", "n": "Steam", "s": "Spiele", "i": "steam", "c": "#8d919b", "g": "Spiele", "how": "flatpak", "pkg": ["com.valvesoftware.Steam"]}
+  ],
+  "server": [
+    {"id": "raidpool", "n": "RAIDPool", "s": "Speicher, Dateien, Freigaben", "i": "nas", "c": "#5aa2ff", "g": "Grundlage", "must": true, "repo": "https://github.com/IngoPodolak/raidpool", "slug": "7c1ae966_raidpool"},
+    {"id": "proxmox", "n": "Proxmox Manager", "s": "Maschinen und Container", "i": "server", "c": "#ff8a3c", "g": "Grundlage", "must": true, "repo": "https://github.com/IngoPodolak/proxmox-manager", "slug": "4af9ad5e_proxmox_manager"},
+    {"id": "immich", "n": "Immich", "s": "Fotos", "i": "image-multiple", "c": "#ff7eb0", "g": "Medien", "on": true, "needs": ["postgres"], "repo": "https://github.com/alexbelgium/hassio-addons", "slug": "db21ed7f_immich", "todo": "Datenbank-Zugang und Bilder-Ordner in der App eintragen"},
+    {"id": "plex", "n": "Plex", "s": "Filme und Serien", "i": "plex", "c": "#ffd45c", "g": "Medien", "repo": "https://github.com/alexbelgium/hassio-addons", "slug": "db21ed7f_plex_nas", "todo": "Einmal mit deinem Plex-Konto anmelden"},
+    {"id": "music", "n": "Music Assistant", "s": "Musik in allen Räumen", "i": "music", "c": "#a98bff", "g": "Medien", "repo": "https://github.com/music-assistant/home-assistant-addon", "slug": "d5369777_music_assistant"},
+    {"id": "jdownloader", "n": "JDownloader", "s": "Downloads", "i": "download", "c": "#5fd08a", "g": "Medien", "repo": "https://github.com/IngoPodolak/jdownloader-webui", "slug": "ca938de0_jdownloader2_webui"},
+    {"id": "paperless", "n": "Paperless-ngx", "s": "Dokumente", "i": "file-document-multiple", "c": "#2fcfc0", "g": "Ordnung", "repo": "https://github.com/BenoitAnastay/home-assistant-addons-repository", "slug": "ca5234a0_paperless-ngx"},
+    {"id": "paperlessai", "n": "Paperless-AI", "s": "Dokumente automatisch einsortieren", "i": "creation", "c": "#2fcfc0", "g": "Ordnung", "needs": ["paperless"], "repo": "https://github.com/romulus-ai/paperless-ai-home-assistant", "slug": "db2169f1_paperless-ai", "todo": "Schlüssel für Paperless und den KI-Dienst eintragen"},
+    {"id": "dawarich", "n": "Dawarich", "s": "Standortverlauf", "i": "map-marker-path", "c": "#4fbdf5", "g": "Ordnung", "repo": "https://github.com/thomdev-j/homeassistant-app-dawarich", "slug": "5ba57643_dawarich"},
+    {"id": "gdrive", "n": "Google Drive", "s": "Cloud-Ordner in RAIDPool", "i": "google-drive", "c": "#5fd08a", "g": "Cloud", "link": true, "todo": "In RAIDPool unter Cloud-Konten anmelden"},
+    {"id": "onedrive", "n": "OneDrive", "s": "Cloud-Ordner in RAIDPool", "i": "microsoft-onedrive", "c": "#5aa2ff", "g": "Cloud", "link": true, "todo": "In RAIDPool unter Cloud-Konten anmelden"},
+    {"id": "onedrivebiz", "n": "OneDrive Business", "s": "Cloud-Ordner in RAIDPool", "i": "microsoft-onedrive", "c": "#4fbdf5", "g": "Cloud", "link": true, "todo": "In RAIDPool mit dem Firmenkonto anmelden; die Firma muss das erlauben"},
+    {"id": "postgres", "n": "Postgres", "hidden": true, "repo": "https://github.com/alexbelgium/hassio-addons", "slug": "db21ed7f_postgres_latest"},
+    {"id": "cloudflared", "n": "Cloudflared", "hidden": true, "repo": "https://github.com/brenner-tobias/ha-addons", "slug": "9074a9fa_cloudflared"}
+  ],
+  "remote": [
+    {"id": "none", "n": "Nur zu Hause", "s": "Kein Zugriff von unterwegs. Lässt sich später einrichten.", "i": "home-lock", "c": "#5fd08a"},
+    {"id": "cloudflare", "n": "Cloudflare-Tunnel", "s": "Eigene Domain bei Cloudflare, keine Portfreigabe nötig.", "i": "cloud-lock", "c": "#ffb060", "ask": "domain"},
+    {"id": "nabu", "n": "Home Assistant Cloud", "s": "Am einfachsten, kostenpflichtiges Abo bei Nabu Casa.", "i": "home-assistant", "c": "#4fbdf5"},
+    {"id": "vpn", "n": "VPN über den Router", "s": "Zum Beispiel WireGuard. Einrichten musst du es im Router.", "i": "vpn", "c": "#a98bff"}
+  ]
+}

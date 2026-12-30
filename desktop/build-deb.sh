@@ -1,0 +1,105 @@
+#!/bin/sh
+# Baut raidpool-os_<Version>_all.deb. Aufruf: build-deb.sh <Ordner der Startseite: raidpool_start/app> <Ausgabe>
+set -e
+cd "$(dirname "$0")"
+START=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2")
+V=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../setup/raidpool_setup/__init__.py)
+B=$(mktemp -d); chmod 755 "$B"; L="$B/usr/lib/raidpool-os"
+mkdir -p "$B/DEBIAN" "$L/start" "$B/usr/bin" "$B/usr/share/gnome-shell/extensions" "$B/usr/share/gnome-shell/modes" "$B/usr/share/wayland-sessions" \
+  "$B/usr/share/gnome-session/sessions" "$B/usr/lib/systemd/user/gnome-session@raidpool.target.d" "$B/usr/lib/systemd/system" "$B/usr/share/pam-configs" \
+  "$B/usr/share/icons/hicolor/scalable/apps" "$B/etc/raidpool-os" "$B/usr/share/glib-2.0/schemas" "$B/usr/lib/tmpfiles.d"
+cp -r "$START/." "$L/start/"; cp -r lib web "$L/"; find "$L" -name __pycache__ -prune -exec rm -rf {} +
+chmod 755 "$L"/lib/*.py
+ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
+cp -r extension "$B/usr/share/gnome-shell/extensions/raidpool-shell@raidpool"
+install -m 644 data/pam-raidpool "$B/usr/share/pam-configs/raidpool"
+install -m 644 "$START/web/icon.svg" "$B/usr/share/icons/hicolor/scalable/apps/raidpool-os.svg"
+install -m 644 "$START/web/icon.svg" "$B/usr/share/icons/hicolor/scalable/apps/raidpool-web.svg"
+cat > "$B/usr/share/gnome-shell/modes/raidpool.json" <<'X'
+{"parentMode": "user", "enabledExtensions": ["raidpool-shell@raidpool"], "panel": {"left": [], "center": [], "right": []}}
+X
+cat > "$B/usr/share/wayland-sessions/raidpool.desktop" <<'X'
+[Desktop Entry]
+Name=RAIDPool OS
+Comment=Arbeitsplatz mit der RAIDPool-Startseite
+Exec=env GNOME_SHELL_SESSION_MODE=raidpool /usr/bin/gnome-session --session=raidpool
+TryExec=/usr/bin/gnome-shell
+Type=Application
+DesktopNames=raidpool:zorin:ubuntu:GNOME
+X
+G="org.gnome.SettingsDaemon.A11ySettings;org.gnome.SettingsDaemon.Color;org.gnome.SettingsDaemon.Datetime;org.gnome.SettingsDaemon.Housekeeping;org.gnome.SettingsDaemon.Keyboard;org.gnome.SettingsDaemon.MediaKeys;org.gnome.SettingsDaemon.Power;org.gnome.SettingsDaemon.PrintNotifications;org.gnome.SettingsDaemon.Rfkill;org.gnome.SettingsDaemon.ScreensaverProxy;org.gnome.SettingsDaemon.Sharing;org.gnome.SettingsDaemon.Smartcard;org.gnome.SettingsDaemon.Sound;org.gnome.SettingsDaemon.UsbProtection;org.gnome.SettingsDaemon.Wacom;org.gnome.SettingsDaemon.XSettings"
+printf '[GNOME Session]\nName=RAIDPool OS\nRequiredComponents=org.gnome.Shell;%s;\n' "$G" > "$B/usr/share/gnome-session/sessions/raidpool.session"
+{ printf '[Unit]\nWants=org.gnome.Shell.target raidpool-start.service raidpool-view.service\n'; printf 'Wants=%s.target\n' $(echo "$G" | tr ';' ' '); } > "$B/usr/lib/systemd/user/gnome-session@raidpool.target.d/raidpool.session.conf"
+cat > "$B/usr/lib/systemd/user/raidpool-start.service" <<'X'
+[Unit]
+Description=RAIDPool Startseite
+PartOf=graphical-session.target
+[Service]
+ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/osserver.py
+Restart=always
+RestartSec=2
+X
+cat > "$B/usr/lib/systemd/user/raidpool-view.service" <<'X'
+[Unit]
+Description=RAIDPool Schreibtisch
+PartOf=graphical-session.target
+After=graphical-session.target raidpool-start.service
+[Service]
+Environment=GDK_BACKEND=wayland
+ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/view.py
+Restart=always
+RestartSec=2
+X
+cat > "$B/usr/lib/systemd/system/raidpool-pending.service" <<'X'
+[Unit]
+Description=RAIDPool OS: ausgewählte Programme laden
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/raidpool-os/pending.json
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/pending.py
+TimeoutStartSec=7200
+Restart=on-failure
+RestartSec=120
+[Install]
+WantedBy=multi-user.target
+X
+echo 'd /var/lib/raidpool-os/windows 2775 root libvirt -' > "$B/usr/lib/tmpfiles.d/raidpool-windows.conf"
+cat > "$B/usr/share/glib-2.0/schemas/95_raidpool.gschema.override" <<'X'
+[org.gnome.desktop.interface:raidpool]
+color-scheme='prefer-dark'
+enable-hot-corners=false
+[org.gnome.desktop.wm.preferences:raidpool]
+button-layout=':minimize,maximize,close'
+X
+cat > "$B/DEBIAN/control" <<X
+Package: raidpool-os
+Version: $V
+Section: gnome
+Priority: optional
+Architecture: all
+Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, xdg-user-dirs, xdg-utils
+Recommends: raidpool-linux, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
+Maintainer: RAIDPool <noreply@github.com>
+Description: RAIDPool OS – Startseite als Schreibtisch
+ Sitzung für GNOME, in der die RAIDPool-Startseite der Schreibtisch ist.
+ Mit Programmen, Fenstern, Anmeldung über Home Assistant und Windows 11.
+X
+cat > "$B/DEBIAN/postinst" <<'X'
+#!/bin/sh
+set -e
+pam-auth-update --package
+glib-compile-schemas /usr/share/glib-2.0/schemas || true
+gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+systemctl enable raidpool-pending.service >/dev/null 2>&1 || true
+exit 0
+X
+cat > "$B/DEBIAN/prerm" <<'X'
+#!/bin/sh
+set -e
+[ "$1" = remove ] && pam-auth-update --package --remove raidpool
+exit 0
+X
+chmod 755 "$B/DEBIAN/postinst" "$B/DEBIAN/prerm"
+dpkg-deb --root-owner-group --build "$B" "$OUT/raidpool-os_${V}_all.deb"; rm -rf "$B"

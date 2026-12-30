@@ -1,0 +1,6 @@
+Name: RAIDPool (Konto von Home Assistant)
+Default: yes
+Priority: 128
+Auth-Type: Primary
+Auth:
+	[success=end default=ignore]	pam_exec.so expose_authtok quiet /usr/lib/raidpool-os/lib/ha-auth.py

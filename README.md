@@ -1,0 +1,27 @@
+# RAIDPool OS
+
+Ein kleiner Setup-Stick, zwei Ziele:
+
+- **Laptop oder PC:** RAIDPool OS direkt auf der Hardware, auf Basis von Zorin OS. Die RAIDPool-Startseite ist der Schreibtisch. Windows 11 läuft auf Wunsch als Maschine darin (KVM).
+- **Server:** Proxmox, darauf Home Assistant OS mit den gewählten Apps.
+
+Der Stick enthält nur das Setup. Zorin, Proxmox, Home Assistant und Windows kommen bei der Installation frisch vom Hersteller, jeweils mit Prüfsumme (außer Windows, dafür veröffentlicht Microsoft keine maschinenlesbare).
+
+> Testversion. Der gewählte Datenträger wird vollständig gelöscht.
+
+## Bedienen
+Am Gerät mit Maus, Tastatur oder Touchscreen, oder im Browser eines anderen Geräts unter `http://raidpoolos.local`. Wer zuerst öffnet, bedient. Die Weboberfläche läuft im Heimnetz ohne Verschlüsselung, Passwörter also nur im eigenen Netz eingeben.
+
+## Aufbau
+| Ordner | Inhalt |
+|---|---|
+| `setup/` | Setup-Programm (Python) und Oberfläche; Programme, Dienste und Quellen stehen in `catalog.json` |
+| `desktop/` | Paket `raidpool-os`: GNOME-Sitzung, Startseite auf dem Gerät, Programme und Fenster, Anmeldung, Windows |
+| `server/` | läuft nach der Installation auf Proxmox und richtet Home Assistant ein |
+| `stick/` | Abbild des Sticks (Debian Live) |
+| `tests/` | Tests, Klicktests mit Bildern, Durchlauf in einer virtuellen Maschine |
+
+Die Startseite wird beim Bauen aus dem RAIDPool-Repository übernommen. Änderungen dort landen also ohne Zutun auch hier.
+
+## Ausprobieren ohne Stick
+`cd setup && python3 -m raidpool_setup --demo --port 8080` verändert nichts.

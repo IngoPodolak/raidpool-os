@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Echter Durchlauf in einer virtuellen Maschine: Stick starten, Laptop installieren, vom Datenträger starten.
+Aufruf: vm.py <stick.iso> <Ordner> [--install]. Braucht KVM und OVMF."""
+import http.cookiejar, json, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request  # noqa: E401
+from pathlib import Path
+
+ISO, OUT, FULL = sys.argv[1], Path(sys.argv[2]), "--install" in sys.argv
+OUT.mkdir(parents=True, exist_ok=True)
+CODE, VARS = "/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"
+shutil.copy(VARS, OUT / "vars.fd")
+DISK = OUT / "disk.qcow2"
+subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", DISK, "120G"], check=True)
+web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+
+def vm(stick):
+    s = OUT / "mon.sock"
+    s.unlink(missing_ok=True)
+    return subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "4", "-m", "9G", "-machine", "q35", "-drive", f"if=pflash,format=raw,readonly=on,file={CODE}", "-drive", f"if=pflash,format=raw,file={OUT}/vars.fd",
+                             "-drive", f"file={DISK},if=none,id=d,discard=unmap", "-device", "nvme,drive=d,serial=TEST1", *(["-drive", f"file={ISO},media=cdrom,readonly=on"] if stick else []),
+                             "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:8080-:80", "-device", "virtio-net-pci,netdev=n", "-device", "virtio-vga", "-display", "none", "-monitor", f"unix:{s},server,nowait",
+                             "-serial", f"file:{OUT}/serial-{'stick' if stick else 'disk'}.log"])
+
+
+def mon(cmd):
+    with socket.socket(socket.AF_UNIX) as c:
+        c.connect(str(OUT / "mon.sock"))
+        time.sleep(.3)
+        c.sendall(cmd.encode() + b"\n")
+        time.sleep(1.5)
+
+
+def shot(name):
+    mon(f"screendump {OUT}/{name}.ppm")
+
+
+def api(path, data=None):
+    q = urllib.request.Request("http://127.0.0.1:8080/api/" + path, json.dumps(data).encode() if data is not None else None, {"X-Setup": "1", "Content-Type": "application/json"})
+    try:
+        with web.open(q, timeout=20) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"{path}: {e.code} {e.read().decode()[:400]}")
+
+
+p = vm(True)
+try:
+    for _ in range(80):
+        time.sleep(3)
+        try:
+            h = api("hello", {})
+            break
+        except (OSError, ValueError):
+            continue
+    else:
+        shot("kein-start")
+        sys.exit("Das Setup antwortet nicht")
+    print("Setup läuft:", h["version"], h["facts"], flush=True)
+    time.sleep(25)
+    shot("1-setup")
+    d = api("disks")
+    print(d)
+    assert [x["path"] for x in d] == ["/dev/nvme0n1"] and api("net")["online"]
+    if FULL:
+        api("start", {"mode": "desktop", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-123", "host": "testgeraet", "apps": ["vlc", "netflix"], "windows": {"disk": 64, "ram": 4}, "crypt": False})
+        last = None
+        for _ in range(900):
+            time.sleep(6)
+            s = api("progress")
+            if (s["step"], s["pct"] // 5) != last:
+                last = (s["step"], s["pct"] // 5)
+                print(s["pct"], s["text"], s["note"], flush=True)
+            if s["state"] != "run":
+                break
+        q = urllib.request.Request("http://127.0.0.1:8080/api/log", headers={"X-Setup": "1"})
+        (OUT / "protokoll.txt").write_text(re.sub(r"\n{2,}", "\n", web.open(q).read().decode()))
+        assert s["state"] == "done", s
+        mon("quit")
+        p.wait(30)
+        p = vm(False)
+        time.sleep(100)
+        shot("2-anmeldung")
+        mon("sendkey ret")
+        time.sleep(4)
+        for c in "pruefung-123":
+            mon("sendkey " + {"-": "slash"}.get(c, c))   # deutsche Tastatur
+        mon("sendkey ret")
+        time.sleep(70)
+        shot("3-schreibtisch")
+finally:
+    if p.poll() is None:
+        p.kill()
+    for f in OUT.glob("*.ppm"):
+        subprocess.run(["convert", f, f.with_suffix(".png")], check=False)
+        f.unlink()
+    DISK.unlink(missing_ok=True)

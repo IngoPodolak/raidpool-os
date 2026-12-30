@@ -1,0 +1,13 @@
+[Unit]
+Description=RAIDPool OS Setup
+After=NetworkManager.service avahi-daemon.service
+[Service]
+WorkingDirectory=/usr/share/raidpool-setup
+RuntimeDirectory=raidpool-setup
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=restart
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m raidpool_setup --port 80 --token-file /run/raidpool-setup/local
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

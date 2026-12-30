@@ -1,0 +1,136 @@
+// Macht die Startseite zum Schreibtisch: Sie liegt immer ganz unten und füllt den Bildschirm. Unten bleibt Platz für ihre Leiste.
+import Gio from "gi://Gio";
+import Shell from "gi://Shell";
+import St from "gi://St";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
+
+const START = "raidpool-start", BAR = 116;
+const IFACE = `<node><interface name="org.raidpool.Shell">
+<method name="List"><arg type="s" direction="out"/></method>
+<method name="Activate"><arg type="t" direction="in"/></method>
+<method name="Minimize"><arg type="t" direction="in"/></method>
+<method name="Close"><arg type="t" direction="in"/></method>
+<method name="Home"/>
+<signal name="Changed"/>
+</interface></node>`;
+
+export default class RaidpoolShell extends Extension {
+    enable() {
+        this._ids = [];
+        this._start = null;
+        Main.layoutManager.panelBox.hide();
+        // Unsichtbarer Streifen: maximierte Fenster enden darüber
+        this._bar = new St.Widget({reactive: false, opacity: 0});
+        Main.layoutManager.addChrome(this._bar, {affectsStruts: true, affectsInputRegion: false, trackFullscreen: true});
+        this._on(Main.layoutManager, "monitors-changed", () => this._place());
+        this._on(global.display, "window-created", (_d, w) => this._adopt(w));
+        this._on(global.display, "notify::focus-window", () => this._changed());
+        this._on(global.window_manager, "destroy", () => this._changed());
+        this._on(global.window_manager, "minimize", () => this._changed());
+        for (const a of global.get_window_actors())
+            this._adopt(a.meta_window);
+        this._bus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
+        this._bus.export(Gio.DBus.session, "/org/raidpool/Shell");
+        this._name = Gio.bus_own_name(Gio.BusType.SESSION, "org.raidpool.Shell", Gio.BusNameOwnerFlags.NONE, null, null, null);
+        if (Main.layoutManager._startingUp)
+            this._on(Main.layoutManager, "startup-complete", () => Main.overview.hide());
+        this._place();
+    }
+
+    disable() {
+        for (const [o, id] of this._ids)
+            o.disconnect(id);
+        this._ids = [];
+        Gio.bus_unown_name(this._name);
+        this._bus.unexport();
+        this._bus = null;
+        Main.layoutManager.removeChrome(this._bar);
+        this._bar.destroy();
+        this._bar = null;
+        this._start = null;
+        Main.layoutManager.panelBox.show();
+    }
+
+    _on(o, s, f) {
+        this._ids.push([o, o.connect(s, f)]);
+    }
+
+    _changed() {
+        this._bus?.emit_signal("Changed", null);
+    }
+
+    _isStart(w) {
+        return w.get_wm_class() === START || w.get_gtk_application_id() === "org.raidpool.Start";
+    }
+
+    _adopt(w) {
+        const take = () => {
+            if (this._start === w || !this._isStart(w))
+                return;
+            this._start = w;
+            w.stick();
+            this._on(w, "raised", () => w.lower());
+            this._on(w, "unmanaged", () => {
+                this._ids = this._ids.filter(([o]) => o !== w);
+                if (this._start === w)
+                    this._start = null;
+            });
+            this._place();
+        };
+        take();
+        // Unter Wayland steht der Name erst kurz nach dem Anlegen fest
+        const id = w.connect("notify::wm-class", take);
+        this._ids.push([w, id]);
+        const gone = w.connect("unmanaging", () => {
+            this._ids = this._ids.filter(([o]) => o !== w || o === this._start);
+        });
+        void gone;
+        this._changed();
+    }
+
+    _place() {
+        const m = Main.layoutManager.primaryMonitor;
+        if (!m || !this._bar)
+            return;
+        this._bar.set_position(m.x, m.y + m.height - BAR);
+        this._bar.set_size(m.width, BAR);
+        if (this._start) {
+            this._start.move_resize_frame(false, m.x, m.y, m.width, m.height);
+            this._start.lower();
+        }
+    }
+
+    _windows() {
+        const t = Shell.WindowTracker.get_default();
+        return global.get_window_actors().map(a => a.meta_window).filter(w => w !== this._start && !w.skip_taskbar && !this._isStart(w))
+            .map(w => ({w, app: t.get_window_app(w)}));
+    }
+
+    _find(id) {
+        return this._windows().find(x => String(x.w.get_id()) === String(id))?.w;
+    }
+
+    List() {
+        const f = global.display.focus_window;
+        return JSON.stringify(this._windows().map(({w, app}) => ({id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized})));
+    }
+
+    Activate(id) {
+        const w = this._find(id);
+        w?.activate(global.get_current_time());
+    }
+
+    Minimize(id) {
+        this._find(id)?.minimize();
+    }
+
+    Close(id) {
+        this._find(id)?.delete(global.get_current_time());
+    }
+
+    Home() {
+        for (const {w} of this._windows())
+            w.minimize();
+    }
+}

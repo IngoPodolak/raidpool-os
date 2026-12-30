@@ -1,0 +1,18 @@
+// Klickt den Ablauf im Probelauf durch und legt Bilder ab: node tests/shots.mjs <Ordner>
+import { createRequire } from "node:module"; import { spawn } from "node:child_process"; import { mkdirSync } from "node:fs";
+const { chromium } = createRequire("/opt/npm-tools/node_modules/")("playwright"); const out = process.argv[2]; mkdirSync(out, { recursive: true });
+const run = (port, ...a) => spawn("python3", ["-m", "raidpool_setup", "--demo", "--port", port, ...a], { cwd: "setup", stdio: "ignore" });
+const S = [run(8201, "--slow", "1.2"), run(8202), run(8203, "--offline")]; await new Promise((r) => setTimeout(r, 2500));
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome" }); const bad = [];
+const page = async (port, o = {}) => { const p = await (await b.newContext({ viewport: { width: 1366, height: 820 }, deviceScaleFactor: 1.25, ...o })).newPage(); p.on("pageerror", (e) => bad.push(e.message)); p.on("console", (m) => m.type() === "error" && bad.push(m.text())); await p.goto(`http://localhost:${port}/`); await p.waitForSelector("[data-begin]"); return p; };
+let n = 0; const shot = async (p, t) => { await p.waitForTimeout(700); await p.screenshot({ path: `${out}/${String(++n).padStart(2, "0")}-${t}.png` }); };
+const nx = (p) => p.click("[data-next]"), wait = (p, t) => p.waitForSelector(`h1:has-text("${t}")`);
+try {
+  let p = await page(8201); await shot(p, "willkommen"); await p.click("[data-begin]"); await wait(p, "einrichten"); await p.click("[data-mode=desktop]"); await shot(p, "auswahl"); await nx(p);
+  await wait(p, "Windows 11"); await shot(p, "windows"); await nx(p); await wait(p, "Programme"); await p.click("[data-app=netflix]"); await p.click("[data-app=youtube]"); await shot(p, "programme"); await nx(p);
+  await wait(p, "Wer bist"); await p.fill("[data-f=url]", "https://ha.example.com"); await p.fill("[data-f=user]", "max"); await p.fill("[data-f=password]", "geheim-geheim"); await shot(p, "konto"); await nx(p); await p.waitForSelector("text=Angemeldet als"); await nx(p);
+  await wait(p, "Wohin"); await p.click('[data-disk="/dev/nvme0n1"]'); await p.click("[data-crypt]"); await shot(p, "datentraeger"); await nx(p); await wait(p, "Alles richtig"); await p.click("[data-erase]"); await shot(p, "uebersicht"); await nx(p); await p.waitForSelector(".ring"); await p.waitForTimeout(16000); await shot(p, "installation");
+  p = await page(8202); await p.click("[data-begin]"); await p.click("[data-mode=server]"); await nx(p); await wait(p, "Backup"); await shot(p, "server-start"); await nx(p); await wait(p, "Was soll dein"); await p.click("[data-app=plex]"); await p.click("[data-app=paperless]"); await shot(p, "server-dienste"); await nx(p); await wait(p, "unterwegs"); await p.click("[data-remote=cloudflare]"); await p.fill("[data-f=domain]", "ha.example.com"); await shot(p, "server-fernzugriff"); await nx(p);
+  await wait(p, "Dein Benutzer"); for (const [k, v] of Object.entries({ name: "Max", user: "max", password: "geheim-geheim", again: "geheim-geheim" })) await p.fill(`[data-f=${k}]`, v); await nx(p); await wait(p, "Wohin"); await p.click('[data-disk="/dev/nvme0n1"]'); await nx(p); await p.click("[data-erase]"); await nx(p); await p.waitForSelector("text=Proxmox übernimmt");
+  p = await page(8203, { viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, hasTouch: true }); await p.click("[data-begin]"); await wait(p, "Internet"); await p.click('[data-wifi="Zuhause"]'); await p.fill("[data-f=wpw]", "geheim-geheim"); await shot(p, "handy-wlan");
+} finally { await b.close(); S.forEach((x) => x.kill()); } console.log(n, "Bilder", bad.length ? bad : "keine Fehler"); process.exit(bad.length ? 1 : 0);
