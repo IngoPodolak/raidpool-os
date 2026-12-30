@@ -95,8 +95,10 @@ def fstab(ids, crypt):
 
 def webapp(a):
     """Streaming-Dienst als eigenes Programm: ein Fenster von Chrome ohne Adresszeile."""
-    return (f"[Desktop Entry]\nType=Application\nName={a['n']}\nExec=google-chrome-stable --app={a['url']} --class=raidpool-{a['id']}\n"
-            f"Icon=raidpool-web\nStartupWMClass=raidpool-{a['id']}\nCategories=AudioVideo;\nX-RAIDPool-Icon={a['i']}\nX-RAIDPool-Color={a['c']}\n")
+    host, _, path = a["url"].split("://", 1)[1].partition("/")
+    cls = f"chrome-{host}__{path.replace('/', '_')}-Default"   # so nennt Chrome das Fenster, daran erkennt die Leiste das Symbol
+    return (f"[Desktop Entry]\nType=Application\nName={a['n']}\nExec=google-chrome-stable --app={a['url']}\n"
+            f"Icon=raidpool-web\nStartupWMClass={cls}\nCategories={'Network' if a['g'] == 'Internet' else 'AudioVideo'};\nX-RAIDPool-Icon={a['i']}\nX-RAIDPool-Color={a['c']}\n")
 
 
 async def install(p, run, step, catalog):
