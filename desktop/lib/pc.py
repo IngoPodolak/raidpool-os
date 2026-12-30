@@ -3,11 +3,12 @@ Er kennt die Ordner des Geräts, was offline verfügbar ist, und mit Verbindung 
 import asyncio
 import json
 import os
-import subprocess
 import sys
 
 import aiohttp
 from aiohttp import web
+
+from start import start
 
 SHIM = """<script>window.rpLinux={version:%s};window.chrome=window.chrome||{};window.chrome.webview={postMessage:(m)=>{fetch("/pc/host",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(m)}).catch(()=>{});},addEventListener(){},removeEventListener(){}};</script>"""
 KEEP = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition", "Cache-Control", "ETag", "Last-Modified")
@@ -22,10 +23,10 @@ class Ui:
             full = [localfs.resolve(root, select or path or "")[1]] if root and localfs.is_local(root) else []
         except (OSError, ValueError):
             full = []
-        subprocess.Popen(["raidpool", *full], start_new_session=True)
+        start("raidpool", *full)
 
     def open_window(self, path):
-        subprocess.Popen(["raidpool", "--admin"], start_new_session=True)
+        start("raidpool", "--admin")
 
     def window_cmd(self, _a):
         pass
@@ -37,7 +38,7 @@ class Ui:
         pass
 
     def toast(self, text):
-        subprocess.Popen(["notify-send", "RAIDPool", str(text)[:300]])
+        start("notify-send", "RAIDPool", str(text)[:300])
 
 
 class Pc:

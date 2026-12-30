@@ -51,6 +51,7 @@ After=graphical-session.target raidpool-start.service
 [Service]
 Environment=GDK_BACKEND=wayland
 ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/view.py
+KillMode=process
 Restart=always
 RestartSec=2
 X

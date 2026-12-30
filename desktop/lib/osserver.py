@@ -24,6 +24,7 @@ import server  # noqa: E402  (die Startseite)
 
 sys.path.insert(0, str(HERE))
 from pc import Pc  # noqa: E402
+from start import start  # noqa: E402
 from store import Store  # noqa: E402
 
 CONFIG = Path(os.environ.get("RPOS_CONFIG", "/etc/raidpool-os/config.json"))
@@ -118,7 +119,7 @@ class Desk:
         a = Gio.DesktopAppInfo.new(i)
         if not a:
             raise ValueError("Das Programm gibt es nicht mehr")
-        a.launch([], None)
+        start("gio", "launch", a.get_filename())
 
 
 async def state():
@@ -269,7 +270,7 @@ class OsStart(server.Start):
                 secret(HOME / "own.json", json.dumps({"ha": f"{u.scheme}://{u.netloc}"}))
                 asyncio.get_running_loop().call_later(1, os.kill, os.getpid(), 15)
             elif path == "settings":
-                await asyncio.create_subprocess_exec("gnome-control-center", *([d["p"]] if d.get("p") in ("wifi", "power", "sound", "display", "bluetooth") else []))
+                await asyncio.to_thread(start, "gnome-control-center", *([d["p"]] if d.get("p") in ("wifi", "power", "sound", "display", "bluetooth") else []))
             else:
                 raise web.HTTPNotFound()
             return web.json_response({"ok": True})

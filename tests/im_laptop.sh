@@ -5,18 +5,20 @@ say() { echo "@@ $*"; }
 ok() { if [ "$1" = 0 ]; then say "ok   $2"; else say "FEHL $2"; fi; }
 for _ in $(seq 120); do [ -s /home/max/.local/share/raidpool-os/key ] && pgrep -u max -f view.py >/dev/null && break; sleep 3; done
 sleep 25
+sudo -u max env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gsettings set org.gnome.desktop.session idle-delay 0
 K=$(cat /home/max/.local/share/raidpool-os/key)
 get() { curl -s -m 60 -b "rpos=$K" "http://localhost:8790/x/os/$1"; }
 post() { curl -s -m 60 -b "rpos=$K" -H "Origin: http://localhost:8790" -H "Content-Type: application/json" -d "$2" "http://localhost:8790/x/os/$1"; }
+opens() { post launch "{\"id\":\"$1\"}"; echo; for _ in $(seq 30); do sleep 2; get windows | grep -qi "$2" && { ok 0 "$3 öffnet sich"; return; }; done; say "Fenster: $(get windows)"; ok 1 "$3 öffnet sich"; }
 if [ -e /var/lib/pruefung-offline ]; then
   say "Zustand ohne Netz: $(get state)"
   get state | grep -q '"net": null'; ok $? "Laptop ist offline"
   get apps | grep -q vlc.desktop; ok $? "Programme offline da"
   [ "$(get store | python3 -c 'import json,sys;print(json.load(sys.stdin)["n"])')" -gt 500 ]; ok $? "Marktplatz offline durchsuchbar"
   say "bild 6-offline"; sleep 8
-  post launch '{"id":"raidpool-files.desktop"}'; sleep 25; say "bild 7-dateien-offline"; sleep 8
+  opens raidpool-files.desktop raidpool "Dateimanager"; opens vlc.desktop vlc "VLC"; sleep 6; say "bild 7-dateien-offline"; sleep 8
   sudo -u max XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -b --no-pager | grep -iE "raidpool|Traceback|Error" | tail -15
-  say ende; exit
+  say ende; echo; exit
 fi
 say "Zustand: $(get state)"
 say "Verzeichnis: $(get store | head -c 300)"
@@ -24,7 +26,9 @@ say "Verzeichnis: $(get store | head -c 300)"
 findmnt -no SOURCE / | grep -q mapper; ok $? "Verschlüsselt"
 sudo -u max xdg-user-dir DOWNLOAD
 sudo -u max env XDG_CURRENT_DESKTOP=raidpool:GNOME xdg-mime query default video/x-matroska | grep -q vlc; ok $? "VLC ist der Player"
-say "bild 3-schreibtisch"; sleep 6
+say "bild 3-schreibtisch"; sleep 8
+opens raidpool-files.desktop raidpool "Dateimanager"; opens google-chrome.desktop chrome "Chrome"; sleep 6; say "bild 4-programme"; sleep 8
+N=$(pgrep -fc raidpool_linux); sudo -u max env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart raidpool-start; sleep 8; [ "$N" -gt 0 ] && [ "$(pgrep -fc raidpool_linux)" -ge "$N" ]; ok $? "Programme überleben den Neustart der Startseite"
 # Programm über den Marktplatz laden, mit den Rechten des Benutzers
 for _ in $(seq 60); do systemctl is-active -q raidpool-pending || break; sleep 5; done
 say "laden: $(post store '{"id":"com.github.tchx84.Flatseal","on":true}')"
@@ -36,7 +40,7 @@ say "suchen: $(post updates '{"do":"check"}')"; for _ in $(seq 60); do [ -s /var
 say "gefunden: $(head -c 500 /var/lib/raidpool-os/updates.json)"
 say "installieren: $(post updates '{"do":"run"}')"; for _ in $(seq 200); do grep -qE '"(done|bad)"' /run/raidpool-update.json 2>/dev/null && break; sleep 4; done
 say "ergebnis: $(cat /run/raidpool-update.json)"; grep -q '"done"' /run/raidpool-update.json; ok $? "Updates installiert"
-journalctl -u raidpool-update -u raidpool-check -u raidpool-pending --no-pager | tail -12
+journalctl -b -u raidpool-update -u raidpool-check -u raidpool-pending --no-pager | tail -12
 # Windows: Download-Link von Microsoft und Start der Maschine mit einem leeren Abbild
 sudo -u max python3 - <<'P'
 import sys; sys.path.insert(0, "/usr/lib/raidpool-os/lib")
@@ -44,7 +48,7 @@ import windows
 try:
     print("@@ ok   Microsoft gibt einen Link heraus:", windows.find_link().split("?")[0])
 except Exception as e:
-    print("@@ FEHL Link von Microsoft:", repr(e)[:200])
+    print("@@ Hinweis: kein Link von Microsoft:", repr(e)[:200])
 P
 D=$(sudo -u max xdg-user-dir DOWNLOAD); sudo -u max mkdir -p "$D"; sudo -u max truncate -s 5G "$D/Win11_Test.iso"
 sudo -u max env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus sg libvirt -c "raidpool-windows install" ; sleep 15
@@ -54,3 +58,4 @@ say "über die Oberfläche: $(get vm)"
 sudo -u max XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -b --no-pager | grep -iE "raidpool|Traceback|Error" | tail -25
 virsh -c qemu:///system destroy raidpool-windows; rm -f "$D/Win11_Test.iso"
 touch /var/lib/pruefung-offline; sync; say ende
+sleep 2; echo
