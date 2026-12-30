@@ -36,7 +36,10 @@ def sizes(ram_mb, cores, free_gb):
 
 
 def pick(release):
-    a = next(x for x in release["assets"] if re.fullmatch(r"haos_ova-[\d.]+\.qcow2\.xz", x["name"]))
+    names = [x["name"] for x in release["assets"]]
+    a = next((x for x in release["assets"] if re.fullmatch(r"haos_(ova|generic-x86-64)-[\w.]+\.qcow2\.xz", x["name"])), None)
+    if not a:
+        raise RuntimeError("Kein passendes Abbild von Home Assistant OS gefunden: " + ", ".join(names)[:220])
     return a["name"], a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:")
 
 
@@ -81,7 +84,11 @@ class Job:
                 raise RuntimeError("Das geladene Home Assistant OS ist beschädigt")
             await sh("unxz", "-f", tmp)
             img = tmp.with_suffix("")
-            pool = next(x.split() for x in (await sh("pvesm", "status", "--content", "images")).splitlines()[1:])
+            table = await sh("pvesm", "status", "--content", "images")
+            pools = [x.split() for x in table.splitlines()[1:] if x.split()[2:3] == ["active"]]
+            if not pools:
+                raise RuntimeError("Proxmox meldet keinen Speicher für Maschinen: " + " ".join(table.split())[:200])
+            pool = max(pools, key=lambda x: int(x[5]))
             mem = int(re.search(r"MemTotal:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) // 1024
             z = sizes(mem, os.cpu_count() or 2, int(pool[5]) / 1048576)
             self.step("vm", "Home Assistant anlegen")
@@ -225,7 +232,7 @@ class Job:
                 CFG.unlink(missing_ok=True)   # enthält das Passwort
             except Exception as e:
                 log.exception("Einrichtung unterbrochen")
-                self.s["error"] = str(e)[:300]
+                self.s["error"] = (str(e) or type(e).__name__)[:300]
                 self.save()
                 await asyncio.sleep(30)
 
