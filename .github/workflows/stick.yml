@@ -2,7 +2,7 @@ name: Setup-Stick
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "tests/**", ".github/workflows/test.yml"]
+    paths-ignore: ["**.md", "tests/*.sh", "tests/vm.py", ".github/workflows/test.yml"]
   workflow_dispatch:
 permissions:
   contents: write
