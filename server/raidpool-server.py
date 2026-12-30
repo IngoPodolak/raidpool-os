@@ -17,7 +17,7 @@ from aiohttp import web
 
 CFG = Path(os.environ.get("RPS_CFG", "/etc/raidpool-server/setup.json"))
 STATE = Path(os.environ.get("RPS_STATE", "/etc/raidpool-server/state.json"))
-RELEASE = "https://api.github.com/repos/home-assistant/operating-system/releases/latest"
+RELEASE = "https://api.github.com/repos/home-assistant/operating-system/releases?per_page=30"
 VM = "100"
 log = logging.getLogger("raidpool-server")
 
@@ -35,12 +35,13 @@ def sizes(ram_mb, cores, free_gb):
     return {"ram": max(4096, min(ram_mb - 2048, 32768) // 1024 * 1024), "cores": max(2, cores), "disk": int(max(64, min(free_gb * 0.7, 1000)))}
 
 
-def pick(release):
-    names = [x["name"] for x in release["assets"]]
-    a = next((x for x in release["assets"] if re.fullmatch(r"haos_(ova|generic-x86-64)-[\w.]+\.qcow2\.xz", x["name"])), None)
-    if not a:
-        raise RuntimeError("Kein passendes Abbild von Home Assistant OS gefunden: " + ", ".join(names)[:220])
-    return a["name"], a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:")
+def pick(releases):
+    """Neueste fertige Fassung für virtuelle Maschinen. Manche Versionen erscheinen nur für einzelne Geräte wie den Raspberry Pi."""
+    for r in releases:
+        for x in r["assets"]:
+            if not r.get("prerelease") and not r.get("draft") and re.fullmatch(r"haos_ova-[\w.]+\.qcow2\.xz", x["name"]):
+                return x["name"], x["browser_download_url"], (x.get("digest") or "").removeprefix("sha256:")
+    raise RuntimeError("Kein passendes Abbild von Home Assistant OS gefunden")
 
 
 class Job:

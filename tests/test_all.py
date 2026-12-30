@@ -166,7 +166,9 @@ def test_provision(tmp_path, monkeypatch):
 def test_sizes():
     m = load("rps2", "server/raidpool-server.py")
     assert m.sizes(16000, 8, 800) == {"ram": 13312, "cores": 8, "disk": 560} and m.sizes(7800, 4, 90)["ram"] == 5120
-    assert m.pick({"assets": [{"name": "haos_ova-17.0.qcow2.xz", "browser_download_url": "u", "digest": "sha256:ab"}]}) == ("haos_ova-17.0.qcow2.xz", "u", "ab")
+    ova = lambda v: {"name": f"haos_ova-{v}.qcow2.xz", "browser_download_url": "u" + v, "digest": "sha256:ab"}  # noqa: E731
+    rel = [{"prerelease": True, "assets": [ova("19.0.rc1")]}, {"assets": [{"name": "haos_rpi5-64-18.5.img.xz"}]}, {"assets": [ova("18.4")]}, {"assets": [ova("18.3")]}]
+    assert m.pick(rel) == ("haos_ova-18.4.qcow2.xz", "u18.4", "ab")
 
 
 def test_ha_auth():
