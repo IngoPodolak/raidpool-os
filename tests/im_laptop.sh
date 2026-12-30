@@ -41,6 +41,7 @@ say "gefunden: $(head -c 500 /var/lib/raidpool-os/updates.json)"
 say "installieren: $(post updates '{"do":"run"}')"; for _ in $(seq 200); do grep -qE '"(done|bad)"' /run/raidpool-update.json 2>/dev/null && break; sleep 4; done
 say "ergebnis: $(cat /run/raidpool-update.json)"; grep -q '"done"' /run/raidpool-update.json; ok $? "Updates installiert"
 journalctl -b -u raidpool-update -u raidpool-check -u raidpool-pending --no-pager | tail -12
+pkill -u max chrome; sleep 3
 # Windows: Download-Link von Microsoft und Start der Maschine mit einem leeren Abbild
 sudo -u max python3 - <<'P'
 import sys; sys.path.insert(0, "/usr/lib/raidpool-os/lib")

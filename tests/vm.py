@@ -42,6 +42,8 @@ def follow(log, kabel=None, limit=2400):
             if "@@ " in x:
                 x, heard = x.split("@@ ", 1)[1].strip(), True
                 print("  ", x[:600], flush=True)
+                with open(OUT / "ergebnis.txt", "a") as fh:
+                    print(log, x[:600], file=fh)
                 if x.startswith("bild "):
                     shot(x[5:])
                 if x.startswith("FEHL"):
@@ -63,7 +65,7 @@ def keys(t):
 def vm(stick):
     s = OUT / "mon.sock"
     s.unlink(missing_ok=True)
-    return subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "4", "-m", "9G", "-machine", "q35", "-drive", f"if=pflash,format=raw,readonly=on,file={CODE}", "-drive", f"if=pflash,format=raw,file={OUT}/vars.fd",
+    return subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "3", "-m", "9G", "-machine", "q35", "-drive", f"if=pflash,format=raw,readonly=on,file={CODE}", "-drive", f"if=pflash,format=raw,file={OUT}/vars.fd",
                              "-drive", f"file={DISK},if=none,id=d,discard=unmap", "-device", "nvme,drive=d,serial=TEST1", *(["-drive", f"file={ISO},media=cdrom,readonly=on"] if stick else []),
                              "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:8080-:80", "-device", "virtio-net-pci,netdev=n", "-device", "virtio-vga", "-display", "none", *DEBUG, "-monitor", f"unix:{s},server,nowait",
                              "-serial", f"file:{OUT}/serial-{'stick' if stick else NAME}.log"])
