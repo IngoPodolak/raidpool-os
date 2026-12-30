@@ -41,3 +41,8 @@ cpio
 kexec-tools
 efibootmgr
 proxmox-auto-install-assistant
+dnsmasq-base
+nftables
+iw
+python3-qrcode
+python3-setuptools

@@ -1,0 +1,56 @@
+#!/bin/bash
+# Läuft im frisch installierten System der Test-VM, sobald sich der Benutzer angemeldet hat. Ergebnisse gehen auf die serielle Schnittstelle
+exec > /dev/ttyS0 2>&1
+say() { echo "@@ $*"; }
+ok() { if [ "$1" = 0 ]; then say "ok   $2"; else say "FEHL $2"; fi; }
+for _ in $(seq 120); do [ -s /home/max/.local/share/raidpool-os/key ] && pgrep -u max -f view.py >/dev/null && break; sleep 3; done
+sleep 25
+K=$(cat /home/max/.local/share/raidpool-os/key)
+get() { curl -s -m 60 -b "rpos=$K" "http://localhost:8790/x/os/$1"; }
+post() { curl -s -m 60 -b "rpos=$K" -H "Origin: http://localhost:8790" -H "Content-Type: application/json" -d "$2" "http://localhost:8790/x/os/$1"; }
+if [ -e /var/lib/pruefung-offline ]; then
+  say "Zustand ohne Netz: $(get state)"
+  get state | grep -q '"net": null'; ok $? "Laptop ist offline"
+  get apps | grep -q vlc.desktop; ok $? "Programme offline da"
+  [ "$(get store | python3 -c 'import json,sys;print(json.load(sys.stdin)["n"])')" -gt 500 ]; ok $? "Marktplatz offline durchsuchbar"
+  say "bild 6-offline"; sleep 8
+  post launch '{"id":"raidpool-files.desktop"}'; sleep 25; say "bild 7-dateien-offline"; sleep 8
+  sudo -u max XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -b --no-pager | grep -iE "raidpool|Traceback|Error" | tail -15
+  say ende; exit
+fi
+say "Zustand: $(get state)"
+say "Verzeichnis: $(get store | head -c 300)"
+[ "$(get store | python3 -c 'import json,sys;print(json.load(sys.stdin)["n"])')" -gt 500 ]; ok $? "Programmverzeichnis geladen"
+findmnt -no SOURCE / | grep -q mapper; ok $? "Verschlüsselt"
+sudo -u max xdg-user-dir DOWNLOAD
+sudo -u max env XDG_CURRENT_DESKTOP=raidpool:GNOME xdg-mime query default video/x-matroska | grep -q vlc; ok $? "VLC ist der Player"
+say "bild 3-schreibtisch"; sleep 6
+# Programm über den Marktplatz laden, mit den Rechten des Benutzers
+for _ in $(seq 60); do systemctl is-active -q raidpool-pending || break; sleep 5; done
+say "laden: $(post store '{"id":"com.github.tchx84.Flatseal","on":true}')"
+for _ in $(seq 120); do flatpak list --app | grep -q Flatseal && break; sleep 5; done
+flatpak list --app | grep -q Flatseal; ok $? "Flatpak ohne Passwortfrage installiert"
+say "pending: $(cat /etc/raidpool-os/pending.json 2>/dev/null)"; dpkg -l | awk '/chrome|avatar|raidpool/{print "@@ paket", $2, $3}'
+# Updates
+say "suchen: $(post updates '{"do":"check"}')"; for _ in $(seq 60); do [ -s /var/lib/raidpool-os/updates.json ] && ! systemctl is-active -q raidpool-check && break; sleep 4; done
+say "gefunden: $(head -c 500 /var/lib/raidpool-os/updates.json)"
+say "installieren: $(post updates '{"do":"run"}')"; for _ in $(seq 200); do grep -qE '"(done|bad)"' /run/raidpool-update.json 2>/dev/null && break; sleep 4; done
+say "ergebnis: $(cat /run/raidpool-update.json)"; grep -q '"done"' /run/raidpool-update.json; ok $? "Updates installiert"
+journalctl -u raidpool-update -u raidpool-check -u raidpool-pending --no-pager | tail -12
+# Windows: Download-Link von Microsoft und Start der Maschine mit einem leeren Abbild
+sudo -u max python3 - <<'P'
+import sys; sys.path.insert(0, "/usr/lib/raidpool-os/lib")
+import windows
+try:
+    print("@@ ok   Microsoft gibt einen Link heraus:", windows.find_link().split("?")[0])
+except Exception as e:
+    print("@@ FEHL Link von Microsoft:", repr(e)[:200])
+P
+D=$(sudo -u max xdg-user-dir DOWNLOAD); sudo -u max mkdir -p "$D"; sudo -u max truncate -s 5G "$D/Win11_Test.iso"
+sudo -u max env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus sg libvirt -c "raidpool-windows install" ; sleep 15
+say "windows: $(sudo -u max sg libvirt -c 'raidpool-windows status')"; virsh -c qemu:///system domstate raidpool-windows | grep -q running; ok $? "Windows-Maschine startet"
+pgrep -a swtpm | head -1; say "bild 5-windows"; sleep 8
+say "über die Oberfläche: $(get vm)"
+sudo -u max XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -b --no-pager | grep -iE "raidpool|Traceback|Error" | tail -25
+virsh -c qemu:///system destroy raidpool-windows; rm -f "$D/Win11_Test.iso"
+touch /var/lib/pruefung-offline; sync; say ende

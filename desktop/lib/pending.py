@@ -27,20 +27,28 @@ def chrome(_):
     run("apt-get", "install", "-yq", "google-chrome-stable")
 
 
-def asset(rel):
-    a = next(x for x in rel["assets"] if re.search(r"linux-x86_64\.deb$", x["name"]))
+def asset(rel, pattern):
+    a = next(x for x in rel["assets"] if re.search(pattern, x["name"]))
     return a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:")
 
 
-def artcraft(_):
-    url, digest = asset(json.loads(get("https://api.github.com/repos/storytold/craft-launcher/releases/latest")))
+def github(repo, pattern):
+    url, digest = asset(json.loads(get(f"https://api.github.com/repos/{repo}/releases/latest")), pattern)
     data = get(url)
     if not digest or hashlib.sha256(data).hexdigest() != digest:
-        raise ValueError("Prüfsumme des ArtCraft-Launchers fehlt oder stimmt nicht")
-    f = Path("/var/cache/raidpool-os-artcraft.deb")
+        raise ValueError(f"Prüfsumme von {repo} fehlt oder stimmt nicht")
+    f = Path("/var/cache/raidpool-os-paket.deb")
     f.write_bytes(data)
     run("apt-get", "install", "-yq", str(f))
     f.unlink()
+
+
+def artcraft(_):
+    github("storytold/craft-launcher", r"linux-x86_64\.deb$")
+
+
+def avatar(_):
+    github("IngoPodolak/Avatar", r"linux\.deb$")
 
 
 def flatpak(a):
@@ -52,7 +60,7 @@ def apt(a):
     run("apt-get", "install", "-yq", *a["pkg"])
 
 
-HOW = {"chrome": chrome, "artcraft": artcraft, "flatpak": flatpak, "apt": apt}
+HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "flatpak": flatpak, "apt": apt}
 
 
 def main():

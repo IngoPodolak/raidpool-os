@@ -1,0 +1,13 @@
+// Wer am Gerät angemeldet ist und es verwalten darf, installiert Programme und Updates ohne weitere Passwortfrage.
+// Gilt nur für diese festen Aktionen, nicht für andere Dienste.
+polkit.addRule(function(action, subject) {
+    if (!subject.local || !subject.active || !subject.isInGroup("sudo"))
+        return polkit.Result.NOT_HANDLED;
+    if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("verb") == "start" &&
+        (action.lookup("unit") == "raidpool-update.service" || action.lookup("unit") == "raidpool-check.service"))
+        return polkit.Result.YES;
+    if (["org.freedesktop.Flatpak.app-install", "org.freedesktop.Flatpak.runtime-install", "org.freedesktop.Flatpak.app-uninstall", "org.freedesktop.Flatpak.runtime-uninstall",
+         "org.freedesktop.Flatpak.app-update", "org.freedesktop.Flatpak.runtime-update", "org.freedesktop.Flatpak.appstream-update", "org.freedesktop.Flatpak.modify-repo"].indexOf(action.id) >= 0)
+        return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});

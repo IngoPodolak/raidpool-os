@@ -2,11 +2,14 @@
 # Baut raidpool-os_<Version>_all.deb. Aufruf: build-deb.sh <Ordner der Startseite: raidpool_start/app> <Ausgabe>
 set -e
 START=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2"); cd "$(dirname "$0")"
-V=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../setup/raidpool_setup/__init__.py)
+# Version = RAIDPool OS, dahinter die Startseite. Ändert sich eines von beiden, ist es ein Update
+V=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../setup/raidpool_setup/__init__.py)-$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$START/server.py")
 B=$(mktemp -d); chmod 755 "$B"; L="$B/usr/lib/raidpool-os"
 mkdir -p "$B/DEBIAN" "$L/start" "$B/usr/bin" "$B/usr/share/gnome-shell/extensions" "$B/usr/share/gnome-shell/modes" "$B/usr/share/wayland-sessions" \
   "$B/usr/share/gnome-session/sessions" "$B/usr/lib/systemd/user/gnome-session@raidpool.target.d" "$B/usr/lib/systemd/system" "$B/usr/share/pam-configs" \
-  "$B/usr/share/icons/hicolor/scalable/apps" "$B/etc/raidpool-os" "$B/usr/share/glib-2.0/schemas" "$B/usr/lib/tmpfiles.d" "$B/usr/share/raidpool-os" "$B/etc/dconf/db/gdm.d"
+  "$B/usr/share/icons/hicolor/scalable/apps" "$B/etc/raidpool-os" "$B/usr/share/glib-2.0/schemas" "$B/usr/lib/tmpfiles.d" "$B/usr/share/raidpool-os" "$B/etc/dconf/db/gdm.d" "$B/usr/share/polkit-1/rules.d" "$B/usr/share/applications"
+echo "$V" > "$L/version"
+install -m 644 data/raidpool.rules "$B/usr/share/polkit-1/rules.d/40-raidpool.rules"
 cp -r "$START/." "$L/start/"; cp -r lib web "$L/"; find "$L" -name __pycache__ -prune -exec rm -rf {} +
 chmod 755 "$L"/lib/*.py
 ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
@@ -66,6 +69,46 @@ RestartSec=120
 [Install]
 WantedBy=multi-user.target
 X
+for u in update:run check:check; do
+HOLD=; [ "$u" = update:run ] && HOLD="/usr/bin/systemd-inhibit --what=sleep:shutdown:handle-lid-switch --who=RAIDPool --why=Updates "
+cat > "$B/usr/lib/systemd/system/raidpool-${u%:*}.service" <<X
+[Unit]
+Description=RAIDPool OS: Updates (${u#*:})
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=$HOLD/usr/bin/python3 /usr/lib/raidpool-os/lib/update.py ${u#*:}
+TimeoutStartSec=3h
+KillMode=mixed
+X
+done
+cat > "$B/usr/lib/systemd/system/raidpool-check.timer" <<'X'
+[Unit]
+Description=RAIDPool OS: regelmäßig nach Updates suchen
+[Timer]
+OnBootSec=4min
+OnUnitActiveSec=6h
+RandomizedDelaySec=10min
+[Install]
+WantedBy=timers.target
+X
+cat > "$B/usr/share/applications/raidpool-mimeapps.list" <<'X'
+[Default Applications]
+inode/directory=raidpool-files.desktop
+video/mp4=vlc.desktop
+video/x-matroska=vlc.desktop
+video/x-msvideo=vlc.desktop
+video/quicktime=vlc.desktop
+video/webm=vlc.desktop
+video/mpeg=vlc.desktop
+video/mp2t=vlc.desktop
+video/x-ms-wmv=vlc.desktop
+audio/mpeg=vlc.desktop
+audio/flac=vlc.desktop
+audio/x-wav=vlc.desktop
+audio/mp4=vlc.desktop
+audio/ogg=vlc.desktop
+X
 echo 'd /var/lib/raidpool-os/windows 2775 root libvirt -' > "$B/usr/lib/tmpfiles.d/raidpool-windows.conf"
 cat > "$B/usr/share/glib-2.0/schemas/95_raidpool.gschema.override" <<'X'
 [org.gnome.desktop.interface:raidpool]
@@ -74,6 +117,9 @@ enable-hot-corners=false
 [org.gnome.shell:raidpool]
 welcome-dialog-last-shown-version='9999'
 enabled-extensions=['raidpool-shell@raidpool', 'zorin-tiling-shell@zorinos.com']
+[com.ubuntu.update-notifier:raidpool]
+no-show-notifications=true
+regular-auto-launch-interval=3650
 [org.gnome.login-screen]
 logo='/usr/share/raidpool-os/logo.svg'
 [org.gnome.desktop.wm.preferences:raidpool]
@@ -85,7 +131,7 @@ Version: $V
 Section: gnome
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, xdg-user-dirs, xdg-utils
+Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils
 Recommends: raidpool-linux, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
@@ -99,7 +145,7 @@ pam-auth-update --package
 glib-compile-schemas /usr/share/glib-2.0/schemas || true
 command -v dconf >/dev/null && dconf update || true
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
-systemctl enable raidpool-pending.service >/dev/null 2>&1 || true
+systemctl enable raidpool-pending.service raidpool-check.timer >/dev/null 2>&1 || true
 exit 0
 X
 cat > "$B/DEBIAN/prerm" <<'X'

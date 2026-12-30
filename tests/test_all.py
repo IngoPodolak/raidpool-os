@@ -214,3 +214,105 @@ def test_setup_guard():
             s.p["state"] = "idle"
             assert not (await (await a.post("/api/hello", json={"claim": True}, headers=h)).json())["taken"]
     asyncio.run(go())
+
+
+def test_net_parse():
+    from raidpool_setup import net
+    assert net.parse("enp1s0:ethernet:connected:Kabel\nwlan0:wifi:disconnected:\nlo:loopback:connected (externally):lo") == (True, "wlan0", "")
+    assert net.parse("enp1s0:ethernet:unavailable:\nwlan0:wifi:connected:Mein\\:Netz") == (False, "wlan0", "Mein:Netz")
+    assert net.Net.guest("10.42.0.17") and not net.Net.guest("192.168.1.5") and not net.Net.guest(None)
+
+
+def test_net_flow(monkeypatch):
+    """Hotspot auf, falsches Passwort bringt ihn zurück, richtiges schließt ihn, Kabel geht jederzeit."""
+    from raidpool_setup import net
+    st = {"lan": False, "con": "", "good": False}
+
+    async def run(*c, ok=(0,), **k):
+        t = " ".join(map(str, c))
+        if t.startswith("nmcli -t -f DEVICE"):
+            return f"eth0:ethernet:{'connected:Kabel' if st['lan'] else 'unavailable:'}\nwlan0:wifi:{'connected:' + st['con'] if st['con'] else 'disconnected:'}"
+        if "SSID,SIGNAL" in t:
+            return "Zuhause:80:WPA2\nRAIDPool OS Setup:99:WPA2"
+        if "connection up " + net.AP in t:
+            st["con"] = net.AP
+        if "connection down" in t:
+            st["con"] = ""
+        if "up raidpool-wlan" in t:
+            if not st["good"]:
+                raise system.Failed("Secrets were required, but not provided")
+            st["con"] = net.STA
+        if c[0] == "curl" and not (st["lan"] or st["con"] == net.STA):
+            raise system.Failed("offline")
+        return ""
+
+    async def quick(_):
+        pass
+    monkeypatch.setattr(net.asyncio, "sleep", quick)
+    monkeypatch.setattr(system.Runner, "write", lambda *a, **k: None)
+    run.write = lambda *a, **k: None
+
+    async def go():
+        n = net.Net(run, ["https://x/"], wait=0)
+        await n.look()
+        await n.hotspot()
+        await n.look()
+        assert n.ap and not n.online and [x["n"] for x in n.list] == ["Zuhause"] and n.state()["ap"]["k"] == ""
+        await n.join("Zuhause", "falsch-falsch")
+        assert n.ap and "Passwort" in n.error and not n.busy
+        st["good"] = True
+        await n.join("Zuhause", "richtig-richtig")
+        assert n.online and not n.ap and not n.error and n.joined == "Zuhause"
+        st.update(con="", good=False)
+        await n.look()
+        assert not n.online
+        await n.hotspot()
+        st["lan"] = True
+        await n.look()
+        assert n.online and n.lan and n.ap
+    asyncio.run(go())
+
+
+def test_captive(monkeypatch):
+    from aiohttp.test_utils import TestClient, TestServer
+    from raidpool_setup.__main__ import Setup
+
+    async def go():
+        s = Setup(types.SimpleNamespace(demo=True, offline=True, slow=0, token_file=""))
+        async with TestClient(TestServer(s.app())) as c:
+            probe = {"Host": "connectivitycheck.gstatic.com"}
+            assert (await c.get("/generate_204", headers=probe, allow_redirects=False)).status == 403
+            monkeypatch.setattr(s.net, "guest", lambda r: True)
+            r = await c.get("/generate_204", headers=probe, allow_redirects=False)
+            assert r.status == 302 and r.headers["Location"] == "http://10.42.0.1/"
+            h = {"X-Setup": "1"}
+            await c.post("/api/hello", json={"claim": True}, headers=h)
+            r = await (await c.post("/api/wifi", json={"name": "Zuhause", "password": "geheim-geheim"}, headers=h)).json()
+            assert r["moved"] and not s.owner
+            assert b"<svg" in await (await c.get("/qr.svg")).read()
+    asyncio.run(go())
+
+
+def test_store_and_updates(tmp_path, monkeypatch):
+    u, s = load("upd", "desktop/lib/update.py"), load("store", "desktop/lib/store.py")
+    exec((ROOT / "tests/fake_flathub.py").read_text())
+    s.ROOT = Path("/tmp/fh")
+
+    async def go():
+        st = s.Store()
+
+        async def have():
+            return {"org.gimp.GIMP"}
+        st.installed = have
+        r = await st.page()
+        assert r["n"] == 10 and r["list"][0]["id"] == "com.spotify.Client" and next(x for x in r["list"] if x["n"] == "GIMP")["on"]
+        assert [x["n"] for x in (await st.page("musik"))["list"]] == ["Spotify"] and [x["n"] for x in (await st.page(cat="own"))["list"]] == ["GIMP"]
+        assert st.icon("org.gimp.GIMP.png") and not st.icon("../../etc/passwd")
+        with pytest.raises(ValueError):
+            await st.change("boese; rm -rf", True)
+    asyncio.run(go())
+    d = {"digest": "sha256:ab", "browser_download_url": "u"}
+    rel = [{"assets": [{"name": "raidpool-os_0.2.0-0.15.1_all.deb", **d}, {"name": "raidpool-os_0.2.0-0.16.0_all.deb", **d}]}, {"draft": True, "assets": [{"name": "raidpool-os_9.0.0-1_all.deb", **d}]}, {"assets": [{"name": "raidpool-os_0.3.0-0.1.0_all.deb", "digest": None}]}]
+    assert u.best(rel, u.OWN[0][3])["to"] == "0.2.0-0.16.0" and u.version("Avatar-0.4.7-linux.deb") == "0.4.7"
+    x = u.system("Inst libc6 [2.39-0ubuntu8.13] (2.39-0ubuntu8.14 Ubuntu:24.04/noble-updates [amd64])\nInst neu (1.0 Ubuntu [amd64])\nConf libc6 (2)")
+    assert x == [{"k": "sys", "id": "libc6", "n": "libc6", "from": "2.39-0ubuntu8.13", "to": "2.39-0ubuntu8.14"}]

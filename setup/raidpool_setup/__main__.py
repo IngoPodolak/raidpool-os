@@ -12,7 +12,7 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
-from . import VERSION, desktop, ha, proxmox, system
+from . import VERSION, desktop, ha, net, proxmox, system
 from .plan import Bad, check
 
 HERE = Path(__file__).resolve().parents[1]
@@ -33,6 +33,7 @@ class Setup:
         self.p = {"state": "idle", "step": "", "text": "", "note": "", "pct": 0, "error": ""}
         self.run = system.Runner(a.demo, self.log)
         self.see = system.Runner(False, lambda t: None)
+        self.net = net.Demo(a.offline) if a.demo else net.Net(self.see, self.catalog["base"]["mirrors"])
 
     def log(self, t):
         self.logs = [*self.logs[-400:], t]
@@ -45,6 +46,9 @@ class Setup:
         host = (q.host or "").rsplit(":", 1)[0].strip("[]").lower()
         ok = host == "localhost" or host.endswith(".local") or all(c in "0123456789abcdef.:" for c in host)
         if not ok:
+            # Im Hotspot führt jede Adresse hierher. Handys öffnen das Setup dadurch von selbst als Anmeldeseite
+            if q.method == "GET" and self.net.ap and self.net.guest(q.remote):
+                raise web.HTTPFound(f"http://{net.HOME}/")
             raise web.HTTPForbidden(text="Unbekannte Adresse")
         if q.path.startswith("/api/"):
             if q.headers.get("X-Setup") != "1":
@@ -58,7 +62,7 @@ class Setup:
         except (ValueError, TypeError, KeyError):
             r = web.json_response({"error": "Ungültige Angaben"}, status=400)
         r.headers["X-Frame-Options"], r.headers["Cache-Control"] = "DENY", "no-store"
-        r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+        r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: http://raidpoolos.local; style-src 'self' 'unsafe-inline'"
         return r
 
     def mine(self, q):
@@ -79,7 +83,7 @@ class Setup:
         if not self.mine(q):
             self.release()
         here = hmac.compare_digest(str(d.get("local", "")), self.local)
-        r = {"version": VERSION, "taken": bool(self.owner) and not self.mine(q), "here": here, "progress": self.p}
+        r = {"version": VERSION, "taken": bool(self.owner) and not self.mine(q), "here": here, "progress": self.p, "net": self.net.state(here)}
         if not self.owner or self.mine(q) or (d.get("take") and here):
             r.update(taken=False, facts=self.facts(), catalog={k: [x for x in v if not x.get("hidden")] if isinstance(v, list) else {"name": v["name"]} for k, v in self.catalog.items()})
             res = web.json_response(r)
@@ -100,32 +104,31 @@ class Setup:
             l = await system.disks(self.see)
         return web.json_response(l) if q else l
 
-    async def net(self, q):
-        if self.a.demo and not self.a.offline:
-            return web.json_response({"online": True, "wifi": []})
-        if self.a.offline:
-            return web.json_response({"online": False, "wifi": [{"n": "Zuhause", "p": 88, "lock": True}, {"n": "Zuhause Gast", "p": 61, "lock": True}, {"n": "Nachbar 5G", "p": 34, "lock": True}]})
-        try:
-            # Wirklich nachsehen statt nur auf den Netzwerkstatus zu vertrauen, mit einem der Server, die gleich gebraucht werden
-            online = False
-            for u in self.catalog["base"]["mirrors"][:3]:
-                try:
-                    await self.see("curl", "-sS", "-I", "-o", "/dev/null", "--connect-timeout", "5", "--max-time", "9", u)
-                    online = True
-                    break
-                except system.Failed:
-                    pass
-            return web.json_response({"online": online, "wifi": [] if online else await system.wifi(self.see)})
-        except (system.Failed, OSError):
-            return web.json_response({"online": False, "wifi": []})
+    async def netstate(self, q):
+        return web.json_response(self.net.state())
 
     async def wifi(self, q):
         d = await q.json()
         name, pw = str(d.get("name", "")), str(d.get("password", ""))
-        if not 0 < len(name.encode()) <= 32 or (pw and not 8 <= len(pw) <= 63) or "\n" in pw + name:
-            raise Bad("Bitte das WLAN-Passwort prüfen")
-        await system.join(self.see, name, pw)
-        return web.json_response({"ok": True})
+        if not 0 < len(name.encode()) <= 32 or (pw and not 8 <= len(pw) <= 63) or any(ord(c) < 32 for c in pw + name):
+            raise Bad("Ein WLAN-Passwort hat 8 bis 63 Zeichen")
+        if self.net.busy or (self.job and not self.job.done()):
+            raise Bad("Bitte einen Moment warten")
+        moved = self.net.ap and (self.net.guest(q.remote) or self.a.demo)
+        self.net.busy = True
+        self.joining = asyncio.create_task(self.net.join(name, pw))
+        if moved:   # das Handy verliert jetzt die Verbindung und kommt mit neuer Adresse zurück
+            self.owner = ""
+        return web.json_response({"ok": True, "moved": moved})
+
+    async def qr(self, q):
+        try:
+            import qrcode
+            import qrcode.image.svg
+        except ImportError:
+            raise web.HTTPNotFound() from None
+        i = qrcode.make(f"WIFI:T:WPA;S:{net.SSID};P:{net.KEY};;", image_factory=qrcode.image.svg.SvgPathImage, border=2)
+        return web.Response(body=i.to_string(), content_type="image/svg+xml")
 
     async def connect(self, q):
         d, now = await q.json(), time.time()
@@ -168,6 +171,10 @@ class Setup:
         plan = check({**d, "ha": self.ha if d.get("mode") == "desktop" and d.get("link") else None}, await self.disks(), self.catalog, f["ram"])
         if plan["mode"] == "server" and f["secure"]:
             raise Bad("Bitte Secure Boot im BIOS ausschalten. Sonst lässt sich der Proxmox-Installer nicht vom Stick aus starten")
+        if plan["mode"] == "server" and not self.net.lan:
+            raise Bad("Ein Server braucht ein Netzwerkkabel. Bitte einstecken und noch einmal versuchen")
+        if not self.net.online:
+            raise Bad("Gerade besteht keine Verbindung zum Internet")
         if plan["mode"] == "desktop" and not f["uefi"]:
             raise Bad("Bitte den Stick im UEFI-Modus starten")
         if plan.get("windows") and not f["virt"]:
@@ -217,16 +224,22 @@ class Setup:
 
     def app(self):
         app = web.Application(middlewares=[self.guard], client_max_size=200_000)
+        async def life(_):
+            t = asyncio.create_task(self.net.watch())
+            yield
+            t.cancel()
+        app.cleanup_ctx.append(life)
         r = app.router
         r.add_post("/api/hello", self.hello)
         r.add_get("/api/disks", self.disks)
-        r.add_get("/api/net", self.net)
+        r.add_get("/api/net", self.netstate)
         r.add_post("/api/wifi", self.wifi)
         r.add_post("/api/connect", self.connect)
         r.add_post("/api/start", self.start)
         r.add_get("/api/progress", self.progress)
         r.add_get("/api/log", self.protocol)
         r.add_post("/api/reboot", self.reboot)
+        r.add_get("/qr.svg", self.qr)
         r.add_get("/", self.page)
         r.add_get("/{name}", self.page)
         return app

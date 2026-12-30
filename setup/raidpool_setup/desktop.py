@@ -6,6 +6,8 @@ import os
 import re
 import shlex
 
+from . import net
+
 T = "/target"
 PKGS = "/usr/share/raidpool-setup/packages"
 CLIENT = "http://localhost:8790/"   # Adresse der Startseite auf dem fertigen Gerät, für die gilt die Anmeldung
@@ -152,6 +154,9 @@ async def install(p, run, step, catalog):
     await run("chmod", "600", T + "/swapfile")
     await run("mkswap", T + "/swapfile")
 
+    if wlan := net.saved():   # der Laptop kennt das Heim-WLAN dann schon
+        run.write(T + "/etc/NetworkManager/system-connections/raidpool-wlan.nmconnection", wlan, 0o600)
+
     # Die Begrüßungstour der Grundlage passt nicht zur eigenen Oberfläche
     tour = "zorin-gnome-tour-autostart.desktop"
     await run("rm", "-f", f"{T}/etc/skel/.config/autostart/{tour}", f"{T}/usr/share/gnome/autostart/{tour}")
@@ -175,6 +180,13 @@ async def install(p, run, step, catalog):
     for d in debs:
         await run("cp", f"{PKGS}/{d}", f"{T}/var/cache/raidpool-debs/{d}")
     await inside("apt-get", "install", "-y", *["/var/cache/raidpool-debs/" + d for d in debs])
+    # Programmverzeichnis gleich mitnehmen, damit der Marktplatz auch ohne Internet etwas zeigt
+    step(note="Programmverzeichnis")
+    try:
+        await inside("flatpak", "remote-add", "--system", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
+        await inside("flatpak", "update", "--system", "--appstream", "-y", "--noninteractive")
+    except Exception as x:
+        run.log(f"Programmverzeichnis: {x}")
     if p.get("windows"):
         await inside("apt-get", "install", "-y", *WINDOWS)
         await inside("usermod", "-aG", "libvirt,kvm", p["user"])

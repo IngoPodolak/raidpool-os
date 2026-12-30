@@ -19,7 +19,7 @@ jobs:
           mkdir -p debs out
       - name: Prüfen
         run: |
-          pip install -q aiohttp cryptography pytest
+          pip install -q aiohttp cryptography pytest qrcode pillow
           python3 -m pytest -q tests
       - name: Pakete bauen
         run: |
@@ -41,4 +41,4 @@ jobs:
         run: |
           v=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' setup/raidpool_setup/__init__.py)
           gh release view "v$v" >/dev/null 2>&1 || gh release create "v$v" --prerelease --title "RAIDPool OS $v" --notes "Testversion. Löscht bei der Installation den gewählten Datenträger."
-          gh release upload "v$v" out/* debs/raidpool-os_*.deb --clobber
+          gh release upload "v$v" out/* --clobber

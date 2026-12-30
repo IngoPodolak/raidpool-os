@@ -22,6 +22,9 @@ from aiohttp import web  # noqa: E402
 
 import server  # noqa: E402  (die Startseite)
 
+sys.path.insert(0, str(HERE))
+from store import Store  # noqa: E402
+
 CONFIG = Path(os.environ.get("RPOS_CONFIG", "/etc/raidpool-os/config.json"))
 BASE = f"http://localhost:{server.PORT}"
 site = web.TCPSite
@@ -59,6 +62,20 @@ def gio():
 
 
 HIDE = {"raidpool-start.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Settings.desktop"}
+
+
+def built():
+    try:
+        return (HERE.parent / "version").read_text().strip()
+    except OSError:
+        return ""
+
+
+def updates():
+    """Gefundene Updates und, falls gerade installiert wird, der Fortschritt."""
+    r = {**read("/var/lib/raidpool-os/updates.json", {"at": 0, "list": []}), "job": read("/run/raidpool-update.json", {"state": ""})}
+    r["job"]["reboot"] = os.path.exists("/run/reboot-required")
+    return r
 
 
 class Desk:
@@ -130,7 +147,9 @@ class OsStart(server.Start):
         url = read(CONFIG).get("ha", "") or read(HOME / "own.json").get("ha", "")
         secret(server.DATA / "options.json", json.dumps({"public_url": BASE, "ha_url": url, "ha_internal_url": url or "http://127.0.0.1:9"}))
         super().__init__()
-        self.desk = Desk()
+        self.desk, self.store = Desk(), Store()
+        self.asked = False
+        self.version = built()
         key = HOME / "key"
         if not key.exists():
             secret(key, secrets.token_urlsafe(32))
@@ -138,6 +157,27 @@ class OsStart(server.Start):
         if r := read(HOME / "enroll.json").get("refresh"):   # Anmeldung aus dem Setup einmalig übernehmen
             secret(HOME / "first-cookie", self.sessions.create(r))
             (HOME / "enroll.json").unlink()
+
+    def paired(self):
+        return bool(read(Path.home() / ".config/raidpool/settings.json").get("token"))
+
+    def pair(self, d):
+        """RAIDPool-Dateimanager mit dem Server verbinden. Den Code holt die Startseite mit der Anmeldung des Benutzers."""
+        sys.path.insert(0, "/usr/lib/raidpool")
+        from raidpool_linux import conn
+        code = str(d["code"])
+        if not re.fullmatch(r"\d{6}", code):
+            raise ValueError("Ungültiger Code")
+        last = ValueError("RAIDPool ist im Heimnetz nicht zu finden")
+        for f in conn.discover():
+            try:
+                j = conn.pair(f["url"], code, os.uname().nodename)
+            except (OSError, ValueError) as e:
+                last = e
+                continue
+            conn.Settings().set(token=j["token"], id=j.get("id"), server=j.get("server"), local=f["url"], public=f.get("public") or "", name=os.uname().nodename)
+            return
+        raise last
 
     @web.middleware
     async def guard(self, q, handler):
@@ -157,6 +197,9 @@ class OsStart(server.Start):
             except Exception as e:
                 logging.warning("%s: %s", q.path, e)
                 return web.json_response({"error": "Das hat nicht geklappt"}, status=500)
+        if q.path == "/x/me" and not self.asked and not self.sessions.get(q.cookies.get(self.cookie)):
+            # Ohne Anmeldung am Server bleibt der Laptop voll nutzbar. Der Anmeldebildschirm kommt erst auf Wunsch
+            return web.json_response({"in": False, "ha": self.o["ha"], "version": server.VERSION, "ready": False}, headers={"Cache-Control": "no-store"})
         if q.path in ("/", "/index.html") and q.method == "GET":
             t = (server.WEB / "index.html").read_text().replace("</body>", '<script type="module" src="/js/os.js"></script></body>')
             return web.Response(text=t, content_type="text/html", headers={"Cache-Control": "no-cache"})
@@ -168,7 +211,18 @@ class OsStart(server.Start):
         job = asyncio.to_thread
         if q.method == "GET":
             if path == "state":
-                return web.json_response(await state())
+                if built() != self.version:   # ein Update hat den Dienst ersetzt, systemd startet die neue Fassung
+                    asyncio.get_running_loop().call_later(1, os.kill, os.getpid(), 15)
+                return web.json_response({**await state(), "version": self.version, "updates": len(updates()["list"]), "paired": self.paired()})
+            if path == "store":
+                return web.json_response(await self.store.page(q.query.get("q", "")[:80], q.query.get("c", "")[:20]))
+            if path == "store/icon":
+                f = self.store.icon(q.query.get("n", ""))
+                if not f:
+                    raise web.HTTPNotFound()
+                return web.FileResponse(f, headers={"Cache-Control": "max-age=604800"})
+            if path == "updates":
+                return web.json_response(updates())
             if path == "windows":
                 return web.json_response(json.loads((await job(self.desk.shell, "List"))[0]))
             if path == "apps":
@@ -197,6 +251,16 @@ class OsStart(server.Start):
                 if d["do"] not in ("install", "start", "stop"):
                     raise ValueError("Unbekannter Befehl")
                 await asyncio.create_subprocess_exec("systemd-run", "--user", "--collect", "raidpool-windows", d["do"])
+            elif path == "store":
+                await self.store.change(str(d["id"]), bool(d["on"]))
+            elif path == "updates":
+                unit = {"run": "raidpool-update.service", "check": "raidpool-check.service"}[d["do"]]
+                if (await sh("systemctl", "start", "--no-block", unit))[0]:
+                    raise ValueError("Updates darf nur ein Benutzer mit Verwaltungsrechten installieren")
+            elif path == "login":
+                self.asked = bool(d["on"])
+            elif path == "pair":
+                await job(self.pair, d)
             elif path == "link":   # später mit einem Server verbinden; der Dienst startet mit der neuen Adresse neu
                 u = server.urlsplit(str(d["url"]).strip())
                 if u.scheme not in ("http", "https") or not u.hostname or u.username:

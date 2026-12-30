@@ -7,7 +7,7 @@ permissions: {contents: write, actions: read}
 concurrency: {group: test, cancel-in-progress: true}
 jobs:
   vm:
-    strategy: {fail-fast: false, matrix: {ziel: [install, server]}}
+    strategy: {fail-fast: false, matrix: {ziel: [install, wlan]}}
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -18,7 +18,7 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet
           sudo apt-get update -qq
-          sudo apt-get install -yqq qemu-system-x86 qemu-utils ovmf imagemagick >/dev/null
+          sudo apt-get install -yqq qemu-system-x86 qemu-utils ovmf imagemagick cryptsetup-bin >/dev/null
           sudo chmod 666 /dev/kvm; sudo mkdir -p /mnt/t && sudo chown "$USER" /mnt/t
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=stick&per_page=1" --jq '.artifacts[0].workflow_run.id')
           gh run download "$id" -n stick -D /tmp/stick

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fenster der Startseite. Größe und Lage bestimmt die Erweiterung raidpool-shell."""
+import json
 import os
 import sys
 from pathlib import Path
@@ -37,6 +38,7 @@ class View(Gtk.Application):
         v.connect("decide-policy", self.policy)
         v.connect("create", self.popup)
         v.connect("load-failed", self.again)
+        v.connect("load-changed", self.leave)
         v.connect("web-process-terminated", lambda *_: v.load_uri(URL))
         v.connect("context-menu", lambda *_: "--debug" not in sys.argv)
         w = Gtk.ApplicationWindow(application=self, title="RAIDPool", decorated=False)
@@ -71,6 +73,21 @@ class View(Gtk.Application):
     def outside(self, uri):
         if uri.startswith(("http://", "https://", "mailto:")):
             Gio.AppInfo.launch_default_for_uri_async(uri, None, None, None)
+
+    def leave(self, v, event):
+        """Der Schreibtisch selbst verlässt die Startseite nie. Suchergebnisse und Webseiten öffnet der Browser."""
+        uri = v.get_uri() or ""
+        if event != WebKit2.LoadEvent.STARTED or uri.startswith((URL, "about:")):
+            return
+        try:
+            ha = json.loads(Path("/etc/raidpool-os/config.json").read_text()).get("ha", "")
+            own = json.loads((HOME / "own.json").read_text()).get("ha", "") if (HOME / "own.json").exists() else ""
+        except (OSError, ValueError):
+            ha = own = ""
+        if any(x and uri.startswith(x + "/auth/") for x in (ha, own)):   # Anmeldung über Home Assistant
+            return
+        v.stop_loading()
+        self.outside(uri)
 
     def policy(self, v, d, kind):
         if kind != WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
