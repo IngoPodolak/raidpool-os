@@ -12,6 +12,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
+from start import start as launch  # eigener Bereich, sonst endet das Fenster mit diesem Befehl
+
 VM, URI = "raidpool-windows", "qemu:///system"
 DIR = Path("/var/lib/raidpool-os/windows")
 ISO, STATE = DIR / "Windows11.iso", DIR / "state.json"
@@ -94,7 +96,7 @@ def fetch():
     except Exception as e:
         print(e, file=sys.stderr)
         state(state="none", note="Bitte „Windows 11 (x64) Deutsch“ im Browser laden, danach hier noch einmal auf Installieren")
-        subprocess.run(["xdg-open", PAGE])
+        launch("xdg-open", PAGE)
         return False
     part = ISO.with_suffix(".part")
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=60) as r, open(part, "wb") as fh:
@@ -154,7 +156,7 @@ def start():
     virsh("net-start", "default", ok=False)
     if virsh("domstate", VM) != "running":
         virsh("start", VM)
-    subprocess.Popen(["virt-viewer", "-c", URI, "--attach", "--full-screen", "--auto-resize=always", VM], start_new_session=True)
+    launch("virt-viewer", "-c", URI, "--attach", "--full-screen", "--auto-resize=always", VM)
 
 
 def main():

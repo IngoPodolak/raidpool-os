@@ -52,8 +52,9 @@ except Exception as e:
     print("@@ Hinweis: kein Link von Microsoft:", repr(e)[:200])
 P
 D=$(sudo -u max xdg-user-dir DOWNLOAD); sudo -u max mkdir -p "$D"; sudo -u max truncate -s 5G "$D/Win11_Test.iso"
-sudo -u max env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus sg libvirt -c "raidpool-windows install" ; sleep 15
-say "windows: $(sudo -u max sg libvirt -c 'raidpool-windows status')"; virsh -c qemu:///system domstate raidpool-windows | grep -q running; ok $? "Windows-Maschine startet"
+say "über die Oberfläche: $(post vm '{"do":"install"}')"   # derselbe Weg wie ein Klick
+for _ in $(seq 60); do sleep 3; get windows | grep -qi "viewer" && break; done; get windows | grep -qi "viewer"; ok $? "Windows-Fenster öffnet sich"
+virsh -c qemu:///system domstate raidpool-windows | grep -q running; ok $? "Windows-Maschine startet"; sleep 12; get windows | grep -qi "viewer"; ok $? "Windows-Fenster bleibt offen"
 pgrep -a swtpm | head -1; say "bild 5-windows"; sleep 8
 say "über die Oberfläche: $(get vm)"
 sudo -u max XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -b --no-pager | grep -iE "raidpool|Traceback|Error" | tail -25
