@@ -15,7 +15,7 @@ concurrency: {group: "stick-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   stick:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Startseite und Linux-App holen
@@ -39,6 +39,8 @@ jobs:
           docker run --rm --privileged -v "$PWD:/w" -w /w debian:trixie bash -c \
             'apt-get update -qq && apt-get install -yqq live-build curl gpg ca-certificates xorriso >/dev/null && stick/build.sh debs out'
           sudo chown -R "$USER" out
+      - uses: actions/upload-artifact@v4
+        with: {name: stick, path: out, retention-days: 2, compression-level: 0}
       - name: In virtueller Maschine testen
         run: |
           sudo apt-get update -qq

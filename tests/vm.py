@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Echter Durchlauf in einer virtuellen Maschine: Stick starten, Laptop installieren, vom Datenträger starten.
 Aufruf: vm.py <stick.iso> <Ordner> [--install]. Braucht KVM und OVMF."""
-import http.cookiejar, json, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request  # noqa: E401
+import base64, http.cookiejar, json, re, shutil, socket, subprocess, sys, time, urllib.error, urllib.request  # noqa: E401
 from pathlib import Path
 
 ISO, OUT, FULL = sys.argv[1], Path(sys.argv[2]), "--install" in sys.argv
@@ -13,12 +13,21 @@ subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", DISK, "120G"], check=
 web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
+def cred(name, text):
+    return ["-smbios", "type=11,value=io.systemd.credential.binary:" + name + "=" + base64.b64encode(text.encode()).decode()]
+
+
+# Nur im Test: Protokoll des laufenden Systems auf die serielle Schnittstelle
+DEBUG = [*cred("systemd.extra-unit.pruefung.service", "[Unit]\nDefaultDependencies=no\nAfter=systemd-journald.service\n[Service]\nExecStart=/bin/sh -c 'exec journalctl -b -f -n all --no-hostname > /dev/ttyS0'\n"),
+         *cred("systemd.unit-dropin.sysinit.target", "[Unit]\nWants=pruefung.service\n")]
+
+
 def vm(stick):
     s = OUT / "mon.sock"
     s.unlink(missing_ok=True)
     return subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "4", "-m", "9G", "-machine", "q35", "-drive", f"if=pflash,format=raw,readonly=on,file={CODE}", "-drive", f"if=pflash,format=raw,file={OUT}/vars.fd",
                              "-drive", f"file={DISK},if=none,id=d,discard=unmap", "-device", "nvme,drive=d,serial=TEST1", *(["-drive", f"file={ISO},media=cdrom,readonly=on"] if stick else []),
-                             "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:8080-:80", "-device", "virtio-net-pci,netdev=n", "-device", "virtio-vga", "-display", "none", "-monitor", f"unix:{s},server,nowait",
+                             "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:8080-:80", "-device", "virtio-net-pci,netdev=n", "-device", "virtio-vga", "-display", "none", *DEBUG, "-monitor", f"unix:{s},server,nowait",
                              "-serial", f"file:{OUT}/serial-{'stick' if stick else 'disk'}.log"])
 
 
@@ -37,7 +46,7 @@ def shot(name):
 def api(path, data=None):
     q = urllib.request.Request("http://127.0.0.1:8080/api/" + path, json.dumps(data).encode() if data is not None else None, {"X-Setup": "1", "Content-Type": "application/json"})
     try:
-        with web.open(q, timeout=20) as r:
+        with web.open(q, timeout=8 if path == "hello" else 40) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         sys.exit(f"{path}: {e.code} {e.read().decode()[:400]}")
@@ -45,8 +54,12 @@ def api(path, data=None):
 
 p = vm(True)
 try:
-    for _ in range(80):
+    t0, n = time.time(), 0
+    while time.time() - t0 < 300:
         time.sleep(3)
+        if time.time() - t0 > 30 * (n + 1):
+            n += 1
+            shot(f"0-start-{n:02}")
         try:
             h = api("hello", {})
             break
