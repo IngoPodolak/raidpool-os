@@ -51,6 +51,10 @@ def avatar(_):
     github("IngoPodolak/Avatar", r"linux\.deb$")
 
 
+def whatsapp(_):
+    github("IngoPodolak/Whatsapp-Linux", r"^whatsapp-linux.*_amd64\.deb$")
+
+
 def flatpak(a):
     run("flatpak", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
     run("flatpak", "install", "-y", "--noninteractive", "flathub", *a["pkg"])
@@ -60,7 +64,7 @@ def apt(a):
     run("apt-get", "install", "-yq", *a["pkg"])
 
 
-HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "flatpak": flatpak, "apt": apt}
+HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "flatpak": flatpak, "apt": apt}
 
 
 def main():

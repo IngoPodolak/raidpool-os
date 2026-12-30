@@ -67,7 +67,7 @@ def gio():
     return Gio, GLib, Gtk
 
 
-HIDE = {"raidpool-start.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Settings.desktop"}
+HIDE = {"whatsapp-linux-installer.desktop", "raidpool-start.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Settings.desktop"}
 
 
 def built():

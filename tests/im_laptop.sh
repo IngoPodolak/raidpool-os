@@ -45,6 +45,9 @@ say "laden: $(post store '{"id":"com.github.tchx84.Flatseal","on":true}')"
 for _ in $(seq 120); do flatpak list --app | grep -q Flatseal && break; sleep 5; done
 flatpak list --app | grep -q Flatseal; ok $? "Flatpak ohne Passwortfrage installiert"
 say "pending: $(cat /etc/raidpool-os/pending.json 2>/dev/null)"; dpkg -l | awk '/chrome|avatar|raidpool/{print "@@ paket", $2, $3}'
+for _ in $(seq 60); do dpkg -s whatsapp-linux >/dev/null 2>&1 && break; sleep 5; done
+if dpkg -s whatsapp-linux >/dev/null 2>&1; then pkill -u max chrome; opens whatsapp-linux.desktop whatsapp "WhatsApp"; sleep 40; say "bild 4-whatsapp"; sleep 8; get windows; pkill -u max -x whatsapp; else say "Hinweis: WhatsApp noch nicht geladen (GitHub begrenzt Testrechner)"; fi
+get apps | grep -q whatsapp-linux-installer; [ $? != 0 ]; ok $? "WhatsApp-Installer bleibt ausgeblendet"
 # Updates
 say "suchen: $(post updates '{"do":"check"}')"; for _ in $(seq 60); do [ -s /var/lib/raidpool-os/updates.json ] && ! systemctl is-active -q raidpool-check && break; sleep 4; done
 say "gefunden: $(head -c 500 /var/lib/raidpool-os/updates.json)"

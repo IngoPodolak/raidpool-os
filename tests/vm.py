@@ -171,7 +171,7 @@ try:
     print(d)
     assert [x["path"] for x in d] == ["/dev/nvme0n1"] and api("net")["online"]
     if FULL:
-        api("start", {"mode": "desktop", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-zy1", "host": "testgeraet", "apps": ["vlc", "netflix", "avatar"], "windows": {"disk": 64, "ram": 4}, "crypt": CRYPT})
+        api("start", {"mode": "desktop", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-zy1", "host": "testgeraet", "apps": ["vlc", "netflix", "avatar", "whatsapp"], "windows": {"disk": 64, "ram": 4}, "crypt": CRYPT})
         last = None
         for _ in range(900):
             time.sleep(6)

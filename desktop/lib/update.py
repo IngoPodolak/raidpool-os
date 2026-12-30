@@ -19,7 +19,8 @@ APT = ["apt-get", "-y", "-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=
 # Paket, Name, Repository, Dateiname. Alles liegt öffentlich bei GitHub, die Prüfsumme liefert GitHub mit
 OWN = [("raidpool-os", "RAIDPool OS und Startseite", "IngoPodolak/raidpool-os", r"raidpool-os_[\w.+~-]+_all\.deb"),
        ("raidpool-linux", "RAIDPool Dateimanager", "IngoPodolak/RAIDPool", r"raidpool-linux_[\w.+~-]+_all\.deb"),
-       ("avatar-desktop", "Avatar", "IngoPodolak/Avatar", r"Avatar-[\w.]+-linux\.deb")]
+       ("avatar-desktop", "Avatar", "IngoPodolak/Avatar", r"Avatar-[\w.]+-linux\.deb"),
+       ("whatsapp-linux", "WhatsApp", "IngoPodolak/Whatsapp-Linux", r"whatsapp-linux_(?:[\w.+~-]+_)?amd64\.deb")]
 
 
 def out(*c, ok=False):
@@ -42,7 +43,7 @@ def newer(a, b):
 
 
 def version(name):
-    m = re.search(r"_([\w.+~-]+)_all\.deb$|Avatar-([\d.]+)-linux", name)
+    m = re.search(r"_([\w.+~-]+)_(?:all|amd64)\.deb$|Avatar-([\d.]+)-linux", name)
     return m and (m[1] or m[2])
 
 
@@ -53,7 +54,7 @@ def best(releases, pattern):
         for a in r.get("assets", []):
             if r.get("draft") or not re.fullmatch(pattern, a["name"]) or not (a.get("digest") or "").startswith("sha256:"):
                 continue
-            v = version(a["name"])
+            v = version(a["name"]) or r.get("tag_name", "").removeprefix("v")   # steht sie nicht im Dateinamen, zählt die der Ausgabe
             if v and (not top or newer(v, top["to"])):
                 top = {"to": v, "url": a["browser_download_url"], "sum": a["digest"][7:], "file": a["name"]}
     return top
