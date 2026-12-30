@@ -198,7 +198,8 @@ def test_setup_guard():
             assert (await a.get("/api/disks", headers=h)).status == 409          # erst übernehmen
             assert (await a.post("/api/hello", json={})).status == 403           # ohne eigenen Kopf
             assert (await a.post("/api/hello", json={}, headers={**h, "Host": "boese.example.com"})).status == 403
-            assert not (await (await a.post("/api/hello", json={}, headers=h)).json())["taken"]
+            assert not (await (await b.post("/api/hello", json={"local": s.local}, headers=h)).json())["taken"] and not s.owner   # nur angesehen
+            assert not (await (await a.post("/api/hello", json={"claim": True}, headers=h)).json())["taken"]
             assert (await a.get("/api/disks", headers=h)).status == 200
             r = await (await b.post("/api/hello", json={"take": True}, headers=h)).json()
             assert r["taken"] and "catalog" not in r and (await b.get("/api/disks", headers=h)).status == 409

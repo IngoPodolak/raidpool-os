@@ -70,7 +70,7 @@ try:
             n += 1
             shot(f"0-start-{n:02}")
         try:
-            h = api("hello", {})
+            h = api("hello", {"claim": True})
             break
         except (OSError, ValueError):
             continue

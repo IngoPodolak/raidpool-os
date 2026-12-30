@@ -64,14 +64,15 @@ class Setup:
         return bool(self.owner) and hmac.compare_digest(q.cookies.get("setup", ""), self.owner)
 
     async def hello(self, q):
-        """Das erste Gerät übernimmt die Bedienung. Der Bildschirm am Gerät selbst kann sie jederzeit zurückholen."""
+        """Wer zuerst auf „Los geht’s“ drückt, bedient. Nur ansehen genügt nicht, sonst sperrt der Bildschirm am Gerät alle anderen aus.
+        Der Bildschirm am Gerät selbst kann die Bedienung jederzeit zurückholen."""
         d = await q.json()
         here = hmac.compare_digest(str(d.get("local", "")), self.local)
         r = {"version": VERSION, "taken": bool(self.owner) and not self.mine(q), "here": here, "progress": self.p}
         if not self.owner or self.mine(q) or (d.get("take") and here):
             r.update(taken=False, facts=self.facts(), catalog={k: [x for x in v if not x.get("hidden")] if isinstance(v, list) else {"name": v["name"]} for k, v in self.catalog.items()})
             res = web.json_response(r)
-            if not self.mine(q):
+            if not self.mine(q) and (d.get("claim") or d.get("take")):
                 self.owner = secrets.token_urlsafe(24)
                 res.set_cookie("setup", self.owner, httponly=True, samesite="Strict")
             return res

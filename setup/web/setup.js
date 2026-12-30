@@ -57,7 +57,7 @@ let timer; const running = () => { const u = 2 * Math.PI * 100; $("#dots").inner
 
 // ---------- Bedienung
 document.addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; const d = b.dataset, has = (k) => k in d;
-  if (has("begin")) { at = 0; draw("", 1); } else if (has("next")) next(); else if (has("back")) { if (mfa) mfa = ""; else if (HA && flow()[at] === "account") HA = null; else if (at) at--; else return hello(); draw("", -1); }
+  if (has("begin")) { b.disabled = true; try { if ((await api("hello", { local, claim: true })).taken) return taken(); N = await api("net"); N.first = !N.online; at = 0; draw("", 1); } catch (x) { b.disabled = false; } } else if (has("next")) next(); else if (has("back")) { if (mfa) mfa = ""; else if (HA && flow()[at] === "account") HA = null; else if (at) at--; else return hello(); draw("", -1); }
   else if (has("take")) boot(true); else if (has("log")) { $("#log").hidden = !$("#log").hidden; } else if (has("retry")) { at = flow().indexOf("sum"); P.erase = ""; draw(); } else if (has("reboot")) { b.disabled = true; api("reboot", {}).catch(() => {}); }
   else if (has("mode")) { if (P.mode !== d.mode) { P.mode = d.mode; P.apps = new Set((C[d.mode] || []).filter((x) => x.on).map((x) => x.id)); } draw(); } else if (has("win")) { P.win = !!d.win; draw(); } else if (has("restore")) { P.restore = !!d.restore; draw(); } else if (has("remote")) { P.remote = d.remote; draw(); } else if (has("link")) { P.link = !!d.link; draw(); }
   else if (has("app")) { P.apps.has(d.app) ? P.apps.delete(d.app) : P.apps.add(d.app); draw(); } else if (has("wifi")) { P.ssid = d.wifi; P.wpw = ""; draw(); $("[data-f=wpw]")?.focus(); } else if (has("disk")) { P.disk = d.disk; P.erase = ""; draw(); } else if (has("crypt")) { P.crypt = !P.crypt; draw(); } else if (has("erase")) { P.erase = P.erase === P.disk ? "" : P.disk; draw(); } });
@@ -71,5 +71,5 @@ document.addEventListener("pointerdown", (e) => { touch = e.pointerType === "tou
 document.addEventListener("focusin", (e) => { if (local && touch && e.target.matches("input[data-f]")) { keys(); $("#kb").hidden = false; e.target.scrollIntoView({ block: "center" }); } }); document.addEventListener("focusout", () => setTimeout(() => { if (!document.activeElement?.matches("input[data-f]")) $("#kb").hidden = true; }, 80));
 
 // ---------- Start
-const boot = async (take = false) => { try { H = await api("hello", { local, take }); } catch { setTimeout(boot, 2000); return; } if (H.taken) return taken(); F = H.facts; C = H.catalog; P.wram = Math.max(4, Math.min(8, Math.floor(F.ram * 0.4))); if (H.progress.state === "run") return running(); N = await api("net"); N.first = !N.online; hello(); };
+const boot = async (take = false) => { try { H = await api("hello", { local, take }); } catch { setTimeout(boot, 2000); return; } if (H.taken) return taken(); F = H.facts; C = H.catalog; P.wram = Math.max(4, Math.min(8, Math.floor(F.ram * 0.4))); if (H.progress.state === "run") return running(); hello(); };
 boot();
