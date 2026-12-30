@@ -52,6 +52,15 @@ def api(path, data=None):
         sys.exit(f"{path}: {e.code} {e.read().decode()[:400]}")
 
 
+def look():
+    """Protokoll des installierten Systems direkt von seiner Platte lesen."""
+    r = lambda c, o=None: subprocess.run(["sudo", "bash", "-c", c], stdout=o and open(OUT / o, "w"), stderr=subprocess.STDOUT)  # noqa: E731
+    r(f"modprobe nbd max_part=8; qemu-nbd -c /dev/nbd0 {DISK}; sleep 3; mkdir -p /mnt/i; mount /dev/nbd0p3 /mnt/i")
+    r("journalctl -D /mnt/i/var/log/journal --no-pager -b -0 -o short | tail -n 6000", "journal-disk.txt")
+    r("cd /mnt/i; ls etc/xdg/autostart usr/share/gnome-shell/extensions usr/share/gnome-shell/modes usr/share/wayland-sessions etc/dconf/db/* etc/dconf/profile; cat etc/dconf/profile/*; cat etc/os-release; cat etc/pam.d/common-auth; ls -la home/max/.local/share/raidpool-os; df -h /mnt/i; ls boot", "dateien.txt")
+    r("umount /mnt/i; qemu-nbd -d /dev/nbd0")
+
+
 p = vm(True)
 try:
     t0, n = time.time(), 0
@@ -102,6 +111,13 @@ try:
         mon("sendkey ret")
         time.sleep(70)
         shot("3-schreibtisch")
+        mon("system_powerdown")
+        try:
+            p.wait(60)
+        except subprocess.TimeoutExpired:
+            mon("quit")
+            p.wait(20)
+        look()
 finally:
     if p.poll() is None:
         p.kill()

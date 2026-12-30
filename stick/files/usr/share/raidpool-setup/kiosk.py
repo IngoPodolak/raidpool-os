@@ -9,6 +9,9 @@ BASE = "http://localhost/"
 URL = BASE + "#local=" + open("/run/raidpool-setup/local").read().strip()
 v = WebKit2.WebView.new_with_context(WebKit2.WebContext.new_ephemeral())
 
+# Zeichnen ohne Grafikbeschleunigung: läuft auf jeder Hardware, und die Seite ist schlicht genug
+v.get_settings().set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+
 
 def policy(_v, d, kind):
     if kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION and not d.get_navigation_action().get_request().get_uri().startswith(BASE):
