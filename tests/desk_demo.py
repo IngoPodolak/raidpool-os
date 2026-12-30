@@ -40,7 +40,7 @@ UPD["stands"] = [{"id": "20261230-180500", "at": 1798650300, "why": "Vor dem Upd
 o.updates = lambda: UPD
 
 
-async def hello(): return {"cams": ["Integrated Webcam", "Webcam 4K"], "face": False, "job": {"state": ""}, "finger": True, "fingers": 2}  # noqa: E704
+async def hello(): return {"cams": [{"n": "Webcam 4K", "ext": True}, {"n": "Integrated Webcam", "ext": False}], "face": ["Integrated Webcam"], "job": {"state": ""}, "finger": True, "fingers": 2}  # noqa: E704
 o.hello = hello
 
 

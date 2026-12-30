@@ -11,7 +11,6 @@ import pwd
 import re
 import struct
 import sys
-import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -37,8 +36,22 @@ def infrared(name, formats):
     return bool(formats) and (formats <= GREY or bool(re.search(r"\b(IR|infrared)\b", name, re.I)))
 
 
+def external(dev, name):
+    """Angesteckt oder eingebaut? Der Rechner weiß das vom USB-Anschluss, sonst hilft der Name."""
+    if re.search(r"integrated|internal|built.?in", name, re.I):
+        return False
+    d = os.path.realpath(f"/sys/class/video4linux/{os.path.basename(dev)}/device")
+    while d.startswith("/sys/devices/"):
+        try:
+            return Path(d, "removable").read_text().strip() != "fixed"
+        except OSError:
+            d = os.path.dirname(d)
+    return False
+
+
 def cams():
-    """Alle Kameras, die nur Graustufen liefern. Das sind die Infrarot-Kameras für Windows Hello, eingebaut oder angesteckt."""
+    """Infrarot-Kameras für Windows Hello, erkennbar daran, dass sie nur Graustufen liefern. Eine angesteckte steht vorn.
+    Es schaut immer nur eine: die angesteckte, und unterwegs die eingebaute."""
     l = []
     for dev in sorted(glob.glob("/dev/video*"), key=lambda x: int(re.sub(r"\D", "", x) or 0)):
         try:
@@ -61,12 +74,12 @@ def cams():
                 fm.add(bytes(f[44:48]))
             name = cap[16:48].split(b"\0")[0].decode(errors="replace")
             if infrared(name, fm):
-                l.append({"dev": dev, "name": name})
+                l.append({"dev": dev, "name": name, "ext": external(dev, name)})
         except OSError:
             continue
         finally:
             os.close(fd)
-    return l
+    return sorted(l, key=lambda c: not c["ext"])
 
 
 def model(m, load=False):
@@ -119,19 +132,33 @@ def close(a, b):
     return sum(x * y for x, y in zip(a, b))
 
 
-def frames(dev, until):
-    """Bilder einer Kamera bis zum Zeitpunkt „until“. Eine Kamera, die klemmt, hält die anderen nicht auf."""
+def frames(l, end):
+    """Bilder der ersten Kamera, die wirklich welche liefert. Die nächste kommt nur dran, wenn diese stumm bleibt."""
     import cv2
-    c = cv2.VideoCapture(dev, cv2.CAP_V4L2)
+    for cam in l:
+        c, got, t0 = cv2.VideoCapture(cam["dev"], cv2.CAP_V4L2), False, time.monotonic()
+        try:
+            while c.isOpened() and time.monotonic() < end:
+                ok, im = c.read()
+                if ok:
+                    got = True
+                    yield cam, im
+                elif not got and time.monotonic() - t0 > 1.5:
+                    break
+                else:
+                    time.sleep(0.03)
+        finally:
+            c.release()
+        if got:
+            return
+
+
+def known(f):
+    """Angelernte Gesichter je Kamera."""
     try:
-        while c.isOpened() and time.monotonic() < until():
-            ok, im = c.read()
-            if ok:
-                yield im
-            else:
-                time.sleep(0.05)
-    finally:
-        c.release()
+        return json.loads(f.read_text())["cams"]
+    except (OSError, ValueError, KeyError):
+        return {}
 
 
 def user_file(u):
@@ -149,39 +176,28 @@ def learn(u):
     if not l:
         return tell("bad", "Keine Infrarot-Kamera gefunden")
     tell("run", "Gesichtserkennung wird geladen", 5)
-    Eye(True)
-    have, need, end = {c["dev"]: [] for c in l}, 10, time.monotonic() + 40
-    lock = threading.Lock()
-
-    def work(c):
-        eye, last = Eye(), 0
-        for im in frames(c["dev"], lambda: end):
-            v = eye.look(im)
-            if v and time.monotonic() - last > 0.35:
-                last = time.monotonic()
-                with lock:
-                    have[c["dev"]].append(v)
-                    tell("run", "Schau in die Kamera und dreh den Kopf langsam ein wenig", 10 + int(85 * min(1, sum(len(x) for x in have.values()) / (need * len(l)))))
-            if len(have[c["dev"]]) >= need:
-                return
-    tell("run", "Schau in die Kamera und dreh den Kopf langsam ein wenig", 10)
-    ts = [threading.Thread(target=work, args=(c,), daemon=True) for c in l]
-    for t in ts:
-        t.start()
-    for t in ts:
-        t.join(max(0, end + 3 - time.monotonic()))
-    good = {k: v for k, v in have.items() if len(v) >= 5}
-    if not good:
+    eye, v, last, cam, hint = Eye(True), [], 0, None, "Schau in die Kamera und dreh den Kopf langsam ein wenig"
+    tell("run", hint, 10)
+    for cam, im in frames(l, time.monotonic() + 40):
+        x = eye.look(im)
+        if x and time.monotonic() - last > 0.35:
+            last = time.monotonic()
+            v.append(x)
+            tell("run", hint, 10 + 8 * len(v))
+        if len(v) >= 11:
+            break
+    if len(v) < 6:
         return tell("bad", "Es war kein Gesicht zu erkennen. Bitte näher herangehen und noch einmal versuchen")
-    v = [x for y in good.values() for x in y]
     if min(max(close(a, b) for b in v if b is not a) for a in v) < 0.35:
         return tell("bad", "Es waren verschiedene Gesichter im Bild. Bitte allein noch einmal versuchen")
     fd = os.open(f.with_suffix(".neu"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        json.dump({"faces": v, "cams": [c["name"] for c in l if c["dev"] in good]}, fh)
+    with os.fdopen(fd, "w") as fh:   # was andere Kameras gelernt haben, bleibt
+        json.dump({"cams": {**known(f), cam["name"]: v}}, fh)
     f.with_suffix(".neu").replace(f)
-    n = len(good)
-    return tell("done", "Dein Gesicht ist angelernt" + (f", mit {n} Kameras" if n > 1 else ""), 100)
+    names = DIR / f"{u}.cams"   # nur die Namen der Kameras, für die Anzeige
+    names.write_text(json.dumps(list(known(f)), ensure_ascii=False))
+    names.chmod(0o644)
+    return tell("done", "Dein Gesicht ist angelernt", 100)
 
 
 def tries(add=None, clear=False):
@@ -202,33 +218,22 @@ def auth():
     if e.get("PAM_TYPE") != "auth" or e.get("PAM_SERVICE") != "gdm-password" or e.get("PAM_RHOST"):
         return 1
     try:
-        faces = json.loads(user_file(e.get("PAM_USER", "")).read_text())["faces"]
-    except (OSError, ValueError, KeyError):
+        faces = [x for y in known(user_file(e.get("PAM_USER", ""))).values() for x in y]
+    except (KeyError, ValueError):
         return 1
     l = cams()
     if not faces or not l or tries() >= LIMIT:
         return 1
-    hit, end, seen = threading.Event(), time.monotonic() + 5, []
-
-    def work(c):
-        eye, n = Eye(), 0
-        for im in frames(c["dev"], lambda: 0 if hit.is_set() else end):
-            v = eye.look(im)
-            if v:
-                seen.append(1)
-                n = n + 1 if max(close(v, x) for x in faces) >= SAME else 0
-                if n >= HITS:
-                    hit.set()
-                    return
-    ts = [threading.Thread(target=work, args=(c,), daemon=True) for c in l]
-    for t in ts:
-        t.start()
-    while time.monotonic() < end and not hit.is_set() and any(t.is_alive() for t in ts):
-        hit.wait(0.1)
-    if hit.is_set():
-        tries(clear=True)
-        return 0
-    if len(seen) >= HITS:   # ein fremdes Gesicht zählt, ein leerer Stuhl nicht
+    eye, n, seen = Eye(), 0, 0
+    for _, im in frames(l, time.monotonic() + 5):
+        v = eye.look(im)
+        if v:
+            seen += 1
+            n = n + 1 if max(close(v, x) for x in faces) >= SAME else 0
+            if n >= HITS:
+                tries(clear=True)
+                return 0
+    if seen >= HITS:   # ein fremdes Gesicht zählt, ein leerer Stuhl nicht
         tries(time.time())
     return 1
 
@@ -250,6 +255,7 @@ if __name__ == "__main__":
         os._exit(0)
     elif a[:1] == ["forget"] and len(a) == 2:
         user_file(a[1]).unlink(missing_ok=True)
+        (DIR / f"{a[1]}.cams").unlink(missing_ok=True)
         STATE.unlink(missing_ok=True)
     else:
         print(json.dumps(cams(), ensure_ascii=False))

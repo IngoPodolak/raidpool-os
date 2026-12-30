@@ -92,7 +92,7 @@ async def hello():
         job = {"state": ""}
     _, fp = await sh("gdbus", "call", "--system", "-d", "net.reactivated.Fprint", "-o", "/net/reactivated/Fprint/Manager", "-m", "net.reactivated.Fprint.Manager.GetDevices")
     fingers = (await sh("fprintd-list", me))[1] if "Device/" in fp else ""
-    return {"cams": [c["name"] for c in await asyncio.to_thread(cams)], "face": (FACES / f"{me}.json").exists(), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
+    return {"cams": [{"n": c["name"], "ext": c["ext"]} for c in await asyncio.to_thread(cams)], "face": read(FACES / f"{me}.cams", []), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
 
 
 class Desk:

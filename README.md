@@ -25,7 +25,7 @@ Marktplatz → Dieser Laptop. Dort stehen Grundsystem, Linux-Programme, RAIDPool
 Vor jedem Update merkt sich der Laptop das ganze System. Zurück geht es im Marktplatz unter „Dieser Laptop“ oder beim Start mit Esc, auch wenn das System nicht mehr hochkommt. Eigene Dateien bleiben unberührt.
 
 ## Finger und Gesicht
-Oben rechts im Statusmenü. Das Gesicht geht nur mit einer Infrarot-Kamera (Windows Hello), eingebaut oder angesteckt. Alles bleibt auf dem Gerät, das Passwort geht immer.
+Oben rechts im Statusmenü. Das Gesicht geht nur mit einer Infrarot-Kamera (Windows Hello), eingebaut oder angesteckt. Es schaut immer nur eine: die angesteckte, sonst die eingebaute. Alles bleibt auf dem Gerät, das Passwort geht immer.
 
 ## Aufbau
 | Ordner | Inhalt |
