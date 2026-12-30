@@ -1,8 +1,7 @@
 #!/bin/sh
 # Baut raidpool-os_<Version>_all.deb. Aufruf: build-deb.sh <Ordner der Startseite: raidpool_start/app> <Ausgabe>
 set -e
-cd "$(dirname "$0")"
-START=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2")
+START=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2"); cd "$(dirname "$0")"
 V=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../setup/raidpool_setup/__init__.py)
 B=$(mktemp -d); chmod 755 "$B"; L="$B/usr/lib/raidpool-os"
 mkdir -p "$B/DEBIAN" "$L/start" "$B/usr/bin" "$B/usr/share/gnome-shell/extensions" "$B/usr/share/gnome-shell/modes" "$B/usr/share/wayland-sessions" \

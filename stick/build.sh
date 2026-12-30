@@ -2,9 +2,8 @@
 # Baut das Abbild für den Setup-Stick in einem Debian-13-Container (als root).
 # Aufruf: build.sh <Ordner mit den Paketen raidpool-os und raidpool-linux> <Ausgabe>
 set -euo pipefail
-cd "$(dirname "$0")"
-DEBS=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2"); HERE=$PWD
-V=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../setup/raidpool_setup/__init__.py)
+DEBS=$(realpath "$1"); mkdir -p "$2"; OUT=$(realpath "$2"); HERE=$(cd "$(dirname "$0")" && pwd)
+V=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$HERE/../setup/raidpool_setup/__init__.py")
 W=$(mktemp -d /var/tmp/stick.XXXX); cd "$W"
 lb config --distribution trixie --architectures amd64 --archive-areas "main contrib non-free-firmware" --binary-images iso-hybrid \
   --bootloaders grub-efi,grub-pc --uefi-secure-boot enable --debian-installer none --memtest none --apt-recommends false --firmware-chroot true \
