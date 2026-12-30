@@ -8,7 +8,6 @@
 #dock [data-go=programs]:not(.os){display:none}
 .open #oss{top:1px;right:30px;height:24px;background:none!important;box-shadow:none;font-size:12.5px;padding:0 10px}.open #oss .i{width:16px;height:16px}
 .mto{margin-bottom:12px}.osh .oi{border-radius:9px}.oi[style*="--s:30px"]{width:30px;height:30px}
-.alone #dock [data-go=photos],.alone #dock [data-go=media],.alone #dock [data-go=house],.alone #dock [data-go=storage],.alone #dock [data-go=machines],.alone #dock [data-go=downloads],.alone #dock [data-go=apps],.alone #dock [data-go=load],.alone #dock [data-go=youtube]{opacity:.38}
 .rpos.off #dock .di{opacity:1}
 /* Kacheln im Marktplatz: In der Startseite heißt auch ein Baustein der Karte .mk und verschiebt sie */
 .mks .mk{display:flex;align-items:center;gap:12px;padding:10px 13px 10px 10px}.mks .mk span{width:auto;height:auto;border-radius:0;background:none}.mks .mk .sy{width:54px;height:54px;border-radius:50%;background:color-mix(in srgb,var(--c) 24%,transparent);flex:none}.mks .mk .tx{flex:1;min-width:0;display:grid;place-items:initial;text-align:left}.mks .mk .tx>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mks .mk .sub{display:flex;gap:8px;place-items:center}.mks .mk button.chip{display:inline-flex;font-size:14px;overflow:visible}.mks .mk span.chip{display:inline-flex;border-radius:19px;background:var(--b)}

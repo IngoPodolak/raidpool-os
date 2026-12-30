@@ -15,6 +15,9 @@ Am Gerät mit Maus, Tastatur oder Touchscreen, oder im Browser eines anderen Ger
 ## Netz beim Einrichten
 Mit Kabel geht es sofort los, auch wenn es erst später eingesteckt wird. Ohne Kabel öffnet das Gerät das WLAN „RAIDPool OS Setup“ (Passwort `raidpool-os`). Dort öffnet sich das Setup von selbst und bringt das Gerät ins Heim-WLAN. Das Passwort ist für alle Sticks gleich: Gib im Hotspot nur das WLAN-Passwort ein und erledige den Rest im Heimnetz.
 
+## Ohne Server
+Dateien, Fotos, Videos, Musik und die Suche der Startseite arbeiten mit den Ordnern dieses Laptops (`desktop/lib/pc.py`). Der Baustein dafür steckt in der Startseite selbst (`device.js`) und ist derselbe wie in der RAIDPool-App für Windows.
+
 ## Updates auf dem Laptop
 Marktplatz → Dieser Laptop. Dort stehen Grundsystem, Linux-Programme, RAIDPool OS mit Startseite, Dateimanager und Avatar zusammen.
 

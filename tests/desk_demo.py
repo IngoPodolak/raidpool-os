@@ -2,6 +2,22 @@
 import asyncio, json, os, sys, tempfile  # noqa: E401
 from pathlib import Path
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
+H = Path(os.environ.setdefault("RPOS_DEMO_HOME", tempfile.mkdtemp()))
+os.environ.update(HOME=str(H), XDG_CONFIG_HOME=str(H / ".config"), XDG_CACHE_HOME=str(H / ".cache"))
+from PIL import Image  # noqa: E402
+(H / ".config").mkdir()
+(H / ".config/user-dirs.dirs").write_text("".join(f'XDG_{k}_DIR="$HOME/{v}"\n' for k, v in {"DESKTOP": "Schreibtisch", "DOWNLOAD": "Downloads", "DOCUMENTS": "Dokumente", "MUSIC": "Musik", "PICTURES": "Bilder", "VIDEOS": "Videos"}.items()))
+for d in ("Schreibtisch", "Downloads", "Dokumente/Rechnungen", "Musik/Album Eins", "Bilder/Urlaub 2026", "Bilder/Garten", "Videos/Familie"):
+    (H / d).mkdir(parents=True)
+for i in range(24):
+    f = H / ("Bilder/Urlaub 2026" if i % 3 else "Bilder/Garten") / f"DJI_{i:04}.jpg"
+    Image.linear_gradient("L").resize((640, 420)).convert("RGB").point(lambda x, i=i: min(255, int(x * (0.4 + (i * 37 % 60) / 100)) + i * 5)).save(f)
+    os.utime(f, (1798600000 - i * 86400 * 6,) * 2)
+(H / "Dokumente/Rechnungen/Rechnung Strom.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+(H / "Dokumente/Notizen.txt").write_text("Einkaufen")
+for i in range(1, 6):
+    (H / f"Musik/Album Eins/0{i} Lied {i}.mp3").write_bytes(b"ID3" + bytes(3000 * i))
+(H / "Videos/Familie/Garten.mp4").write_bytes(bytes(90000))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop/lib"))
 import osserver as o  # noqa: E402
 A = [("Google Chrome", "Network", "google-chrome", "#5aa2ff"), ("VLC", "AudioVideo", "vlc", "#ff8a3c"), ("ArtCraft", "Graphics", "palette", "#ff7eb0"), ("LibreOffice Writer", "Office", "file-document-outline", "#5aa2ff"), ("LibreOffice Calc", "Office", "table-large", "#5fd08a"), ("Netflix", "AudioVideo", "netflix", "#f0605e"), ("YouTube", "AudioVideo", "youtube", "#f0605e"), ("RAIDPool Dateien", "Utility", "folder", "#ffb060"), ("Rechner", "Utility", "calculator", "#a98bff"), ("Steam", "Game", "steam", "#8d919b"), ("Spotify", "AudioVideo", "spotify", "#5fd08a"), ("Terminal", "System", "console", "#5a6274")]

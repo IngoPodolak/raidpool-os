@@ -23,6 +23,7 @@ from aiohttp import web  # noqa: E402
 import server  # noqa: E402  (die Startseite)
 
 sys.path.insert(0, str(HERE))
+from pc import Pc  # noqa: E402
 from store import Store  # noqa: E402
 
 CONFIG = Path(os.environ.get("RPOS_CONFIG", "/etc/raidpool-os/config.json"))
@@ -147,7 +148,7 @@ class OsStart(server.Start):
         url = read(CONFIG).get("ha", "") or read(HOME / "own.json").get("ha", "")
         secret(server.DATA / "options.json", json.dumps({"public_url": BASE, "ha_url": url, "ha_internal_url": url or "http://127.0.0.1:9"}))
         super().__init__()
-        self.desk, self.store = Desk(), Store()
+        self.desk, self.store, self.pc = Desk(), Store(), Pc()
         self.asked = False
         self.version = built()
         key = HOME / "key"
@@ -183,13 +184,13 @@ class OsStart(server.Start):
     async def guard(self, q, handler):
         if (q.host or "") != f"localhost:{server.PORT}":   # auch andere Namen für dieses Gerät sind fremd
             raise web.HTTPForbidden(text="Unbekannte Adresse")
-        if q.path.startswith("/x/os/"):
+        if q.path.startswith(("/x/os/", "/pc/")):
             if not hmac.compare_digest(q.cookies.get("rpos", ""), self.key):
                 raise web.HTTPForbidden(text="Nur in RAIDPool OS verfügbar")
             if q.method != "GET" and not self.same(q):
                 raise web.HTTPForbidden(text="Anfrage von einer fremden Seite abgelehnt")
             try:
-                return await self.os(q, q.path[6:])
+                return await (self.pc.answer(q) if q.path.startswith("/pc/") else self.os(q, q.path[6:]))
             except (ValueError, KeyError, TypeError) as e:
                 return web.json_response({"error": str(e)}, status=400)
             except web.HTTPException:
@@ -201,7 +202,7 @@ class OsStart(server.Start):
             # Ohne Anmeldung am Server bleibt der Laptop voll nutzbar. Der Anmeldebildschirm kommt erst auf Wunsch
             return web.json_response({"in": False, "ha": self.o["ha"], "version": server.VERSION, "ready": False}, headers={"Cache-Control": "no-store"})
         if q.path in ("/", "/index.html") and q.method == "GET":
-            t = (server.WEB / "index.html").read_text().replace("</body>", '<script type="module" src="/js/os.js"></script></body>')
+            t = (server.WEB / "index.html").read_text().replace("</head>", self.pc.tag(self.paired()) + "</head>").replace("</body>", '<script type="module" src="/js/os.js"></script></body>')
             return web.Response(text=t, content_type="text/html", headers={"Cache-Control": "no-cache"})
         if q.path in ("/js/os.js", "/os.css"):
             return web.FileResponse(HERE.parent / "web" / q.path.rsplit("/", 1)[-1], headers={"Cache-Control": "no-cache"})
