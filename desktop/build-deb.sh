@@ -73,6 +73,7 @@ color-scheme='prefer-dark'
 enable-hot-corners=false
 [org.gnome.shell:raidpool]
 welcome-dialog-last-shown-version='9999'
+enabled-extensions=['raidpool-shell@raidpool', 'zorin-tiling-shell@zorinos.com']
 [org.gnome.login-screen]
 logo='/usr/share/raidpool-os/logo.svg'
 [org.gnome.desktop.wm.preferences:raidpool]

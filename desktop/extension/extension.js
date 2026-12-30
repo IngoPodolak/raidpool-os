@@ -1,5 +1,7 @@
 // Macht die Startseite zum Schreibtisch: Sie liegt immer ganz unten und füllt den Bildschirm. Unten bleibt Platz für ihre Leiste.
 import Gio from "gi://Gio";
+import GLib from "gi://GLib";
+import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
@@ -19,11 +21,19 @@ export default class RaidpoolShell extends Extension {
     enable() {
         this._ids = [];
         this._start = null;
+        this._wait = 0;
+        this._tries = 0;
+        // Die obere Leiste verschwindet ganz, auch der Platz, den sie freihält
+        Main.layoutManager.removeChrome(Main.layoutManager.panelBox);
+        Main.layoutManager.addChrome(Main.layoutManager.panelBox, {affectsStruts: false, trackFullscreen: false});
         Main.layoutManager.panelBox.hide();
         // Unsichtbarer Streifen: maximierte Fenster enden darüber
         this._bar = new St.Widget({reactive: false, opacity: 0});
         Main.layoutManager.addChrome(this._bar, {affectsStruts: true, affectsInputRegion: false, trackFullscreen: true});
-        this._on(Main.layoutManager, "monitors-changed", () => this._place());
+        this._on(Main.layoutManager, "monitors-changed", () => {
+            this._tries = 0;
+            this._place();
+        });
         this._on(global.display, "window-created", (_d, w) => this._adopt(w));
         this._on(global.display, "notify::focus-window", () => this._changed());
         this._on(global.window_manager, "destroy", () => this._changed());
@@ -39,6 +49,9 @@ export default class RaidpoolShell extends Extension {
     }
 
     disable() {
+        if (this._wait)
+            GLib.source_remove(this._wait);
+        this._wait = 0;
         for (const [o, id] of this._ids)
             o.disconnect(id);
         this._ids = [];
@@ -49,6 +62,8 @@ export default class RaidpoolShell extends Extension {
         this._bar.destroy();
         this._bar = null;
         this._start = null;
+        Main.layoutManager.removeChrome(Main.layoutManager.panelBox);
+        Main.layoutManager.addChrome(Main.layoutManager.panelBox, {affectsStruts: true, trackFullscreen: true});
         Main.layoutManager.panelBox.show();
     }
 
@@ -77,6 +92,9 @@ export default class RaidpoolShell extends Extension {
                     this._start = null;
             });
             this._place();
+            // Beim ersten Anzeigen kürzt GNOME große Fenster auf den freien Platz, danach nicht mehr
+            this._on(w, "shown", () => this._place());
+            this._on(w, "size-changed", () => this._later());
         };
         take();
         // Unter Wayland steht der Name erst kurz nach dem Anlegen fest
@@ -96,9 +114,23 @@ export default class RaidpoolShell extends Extension {
         this._bar.set_position(m.x, m.y + m.height - BAR);
         this._bar.set_size(m.width, BAR);
         if (this._start) {
-            this._start.move_resize_frame(false, m.x, m.y, m.width, m.height);
+            if (this._start.maximized_horizontally || this._start.maximized_vertically)
+                this._start.unmaximize(Meta.MaximizeFlags.BOTH);
+            this._start.move_resize_frame(true, m.x, m.y, m.width, m.height);
             this._start.lower();
         }
+    }
+
+    _later() {
+        if (this._wait)
+            return;
+        this._wait = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+            this._wait = 0;
+            const m = Main.layoutManager.primaryMonitor, r = this._start?.get_frame_rect();
+            if (m && r && (r.width !== m.width || r.height !== m.height || r.x !== m.x || r.y !== m.y) && this._tries++ < 20)
+                this._place();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _windows() {

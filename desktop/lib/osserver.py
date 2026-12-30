@@ -53,6 +53,7 @@ async def sh(*cmd, timeout=12):
 def gio():
     import gi
     gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
     from gi.repository import Gio, GLib, Gtk
     return Gio, GLib, Gtk
 
@@ -62,7 +63,7 @@ HIDE = {"raidpool-start.desktop", "org.gnome.Nautilus.desktop", "org.gnome.Setti
 
 class Desk:
     def __init__(self):
-        self.icons = {}
+        self.icons, self.theme = {}, None
 
     def shell(self, method, arg=None):
         Gio, GLib, _ = gio()
@@ -86,8 +87,11 @@ class Desk:
         Gio, _, Gtk = gio()
         if i not in self.icons:
             self.apps()
+        if not self.theme:   # ohne Verbindung zum Bildschirm, der Dienst kann vor ihm starten
+            self.theme = Gtk.IconTheme.new()
+            self.theme.set_custom_theme(Gio.Settings.new("org.gnome.desktop.interface").get_string("icon-theme"))
         g = self.icons.get(i)
-        info = g and Gtk.IconTheme.get_default() and Gtk.IconTheme.get_default().lookup_by_gicon(g, 128, 0)
+        info = g and self.theme.lookup_by_gicon(g, 128, Gtk.IconLookupFlags.FORCE_SVG)
         f = info and info.get_filename()
         return f if f and os.path.isfile(f) else None
 
@@ -148,6 +152,8 @@ class OsStart(server.Start):
                 return await self.os(q, q.path[6:])
             except (ValueError, KeyError, TypeError) as e:
                 return web.json_response({"error": str(e)}, status=400)
+            except web.HTTPException:
+                raise
             except Exception as e:
                 logging.warning("%s: %s", q.path, e)
                 return web.json_response({"error": "Das hat nicht geklappt"}, status=500)
@@ -168,7 +174,7 @@ class OsStart(server.Start):
             if path == "apps":
                 return web.json_response(await job(self.desk.apps))
             if path == "icon":
-                f = await job(self.desk.icon, q.query.get("id", ""))
+                f = self.desk.icon(q.query.get("id", ""))   # GTK gehört in den Hauptfaden
                 if not f:
                     raise web.HTTPNotFound()
                 return web.FileResponse(f, headers={"Cache-Control": "max-age=86400", "Content-Type": mimetypes.guess_type(f)[0] or "image/png", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})

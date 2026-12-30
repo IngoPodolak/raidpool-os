@@ -109,7 +109,7 @@ try:
         for c in "pruefung-123":
             mon("sendkey " + {"-": "slash"}.get(c, c))   # deutsche Tastatur
         mon("sendkey ret")
-        time.sleep(70)
+        time.sleep(130)
         shot("3-schreibtisch")
         mon("system_powerdown")
         try:
