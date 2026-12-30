@@ -182,6 +182,11 @@ async def install(p, run, step, catalog):
     for d in debs:
         await run("cp", f"{PKGS}/{d}", f"{T}/var/cache/raidpool-debs/{d}")
     await inside("apt-get", "install", "-y", *["/var/cache/raidpool-debs/" + d for d in debs])
+    step(note="Neueste Startseite")
+    try:
+        await inside("python3", "/usr/lib/raidpool-os/lib/update.py", "fresh")
+    except Exception as x:   # dann bleibt die Fassung vom Stick, die Updates holen es nach
+        run.log(f"Neueste Startseite: {x}")
     # Programmverzeichnis gleich mitnehmen, damit der Marktplatz auch ohne Internet etwas zeigt
     step(note="Programmverzeichnis")
     try:

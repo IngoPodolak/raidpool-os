@@ -2,7 +2,7 @@ name: Paket für Updates
 # Baut raidpool-os neu, sobald sich hier oder an der Startseite etwas geändert hat. Laptops finden es in den Releases
 on:
   push: {branches: [main], paths: ["desktop/**", "setup/raidpool_setup/__init__.py"]}
-  schedule: [{cron: "23 4 * * *"}]
+  schedule: [{cron: "23 * * * *"}]
   workflow_dispatch:
 permissions: {contents: write}
 concurrency: {group: paket}

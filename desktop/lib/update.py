@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Updates auf dem Laptop: Grundsystem, Linux-Programme, RAIDPool OS samt Startseite, Dateimanager und Avatar.
-Läuft als Dienst mit Systemrechten und ohne Eingaben von außen. „check“ sucht nur, „run“ installiert."""
+Läuft als Dienst mit Systemrechten und ohne Eingaben von außen. „check“ sucht nur, „run“ installiert, „fresh“ gehört zur Erstinstallation."""
 import hashlib
 import json
 import os
@@ -80,6 +80,26 @@ def own():
     return l
 
 
+def fetch(x):
+    data = get(x["url"])
+    if hashlib.sha256(data).hexdigest() != x["sum"]:
+        raise ValueError("Prüfsumme stimmt nicht")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    f = CACHE / x["file"]
+    f.write_bytes(data)
+    try:
+        out(*APT, "--no-remove", "install", str(f), ok=True)
+    finally:
+        f.unlink()
+
+
+def fresh():
+    """Bei der Installation: gleich die neueste Fassung holen. Der Stick hat eine ältere dabei, falls das nicht geht."""
+    for x in own():
+        fetch(x)
+        print(f"{x['n']}: {x['from']} -> {x['to']}", flush=True)
+
+
 def system(raw):
     """Ausgabe der Probe von apt-get: Paket, alte und neue Version."""
     return [{"k": "sys", "id": m[1], "n": m[1], "from": m[2], "to": m[3]} for m in re.finditer(r"^Inst (\S+) \[([^\]]+)\] \((\S+)", raw, re.M)]
@@ -135,19 +155,8 @@ def run():
     if l is None:
         return write(STATE, {"state": "bad", "text": "Keine Verbindung zum Internet"})
     part("Grundsystem", 10, lambda: out(*APT, "dist-upgrade", ok=True))
-    CACHE.mkdir(parents=True, exist_ok=True)
     for i, x in enumerate(y for y in l if y["k"] == "own"):
-        def one(x=x):
-            data = get(x["url"])
-            if hashlib.sha256(data).hexdigest() != x["sum"]:
-                raise ValueError("Prüfsumme stimmt nicht")
-            f = CACHE / x["file"]
-            f.write_bytes(data)
-            try:
-                out(*APT, "--no-remove", "install", str(f), ok=True)
-            finally:
-                f.unlink()
-        part(x["n"], 55 + i * 8, one)
+        part(x["n"], 55 + i * 8, lambda x=x: fetch(x))
     if any(y["k"] == "app" for y in l):
         part("Programme", 82, lambda: out("flatpak", "update", "--system", "-y", "--noninteractive", ok=True))
     step("Prüfe das Ergebnis", 96)
@@ -162,5 +171,7 @@ if __name__ == "__main__":
         except Exception as e:
             write(STATE, {"state": "bad", "text": str(e)[:200]})
             raise
+    elif sys.argv[1:] == ["fresh"]:
+        fresh()
     else:
         check()
