@@ -1,0 +1,6 @@
+Name: RAIDPool (Gesicht)
+Default: yes
+Priority: 512
+Auth-Type: Primary
+Auth:
+	[success=end default=ignore]	pam_exec.so quiet /usr/lib/raidpool-os/lib/face.py auth

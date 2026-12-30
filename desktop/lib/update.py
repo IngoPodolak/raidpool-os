@@ -154,6 +154,8 @@ def run():
     l = check()
     if l is None:
         return write(STATE, {"state": "bad", "text": "Keine Verbindung zum Internet"})
+    if l and out("findmnt", "-no", "FSTYPE", "/").strip() == "btrfs":
+        part("Stand merken", 6, lambda: out("python3", str(Path(__file__).with_name("stand.py")), "make", "Vor dem Update", ok=True))
     part("Grundsystem", 10, lambda: out(*APT, "dist-upgrade", ok=True))
     for i, x in enumerate(y for y in l if y["k"] == "own"):
         part(x["n"], 55 + i * 8, lambda x=x: fetch(x))

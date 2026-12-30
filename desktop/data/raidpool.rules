@@ -6,6 +6,8 @@ polkit.addRule(function(action, subject) {
     if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("verb") == "start" &&
         (action.lookup("unit") == "raidpool-update.service" || action.lookup("unit") == "raidpool-check.service"))
         return polkit.Result.YES;
+    if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("verb") == "start" && /^raidpool-back@\d{8}-\d{6}\.service$/.test(action.lookup("unit")))
+        return polkit.Result.YES;
     if (["org.freedesktop.Flatpak.app-install", "org.freedesktop.Flatpak.runtime-install", "org.freedesktop.Flatpak.app-uninstall", "org.freedesktop.Flatpak.runtime-uninstall",
          "org.freedesktop.Flatpak.app-update", "org.freedesktop.Flatpak.runtime-update", "org.freedesktop.Flatpak.appstream-update", "org.freedesktop.Flatpak.modify-repo"].indexOf(action.id) >= 0)
         return polkit.Result.YES;

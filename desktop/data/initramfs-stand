@@ -1,0 +1,24 @@
+#!/bin/sh
+# Zurück zum vorigen Stand: tauscht das System aus, bevor es eingehängt wird. Ausgewählt wird das im Startmenü oder in der Oberfläche
+case $1 in prereqs) exit 0;; esac
+. /scripts/functions
+id=
+for x in $(cat /proc/cmdline); do case $x in raidpool.stand=*) id=${x#raidpool.stand=};; esac; done
+[ -n "$id" ] || exit 0
+case $id in *[!0-9-]*) exit 0;; esac
+dev=$ROOT
+case $dev in UUID=*) dev=/dev/disk/by-uuid/${dev#UUID=};; esac
+mkdir -p /run/stand
+modprobe -q btrfs || true
+mount -t btrfs -o subvolid=5 "$dev" /run/stand || { log_failure_msg "Der Stand lässt sich nicht öffnen"; exit 0; }
+cd /run/stand
+if [ -d "@stand/$id" ]; then
+	alt="@vorher.$(date +%s)"
+	if mv @ "$alt"; then
+		btrfs subvolume snapshot "@stand/$id" @ || { [ -d @ ] || mv "$alt" @; }
+	fi
+fi
+sync
+cd /
+umount /run/stand
+exit 0

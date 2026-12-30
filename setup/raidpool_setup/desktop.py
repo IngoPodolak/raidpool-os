@@ -11,7 +11,7 @@ from . import net
 T = "/target"
 PKGS = "/usr/share/raidpool-setup/packages"
 CLIENT = "http://localhost:8790/"   # Adresse der Startseite auf dem fertigen Gerät, für die gilt die Anmeldung
-BASE = ["console-setup", "kbd", "grub-efi-amd64-signed", "shim-signed", "cryptsetup-initramfs", "efibootmgr", "network-manager", "flatpak", "curl", "zstd",
+BASE = ["btrfs-progs", "fprintd", "libpam-fprintd", "python3-opencv", "console-setup", "kbd", "grub-efi-amd64-signed", "shim-signed", "cryptsetup-initramfs", "efibootmgr", "network-manager", "flatpak", "curl", "zstd",
         "language-pack-de", "language-pack-gnome-de", "hunspell-de-de", "linux-generic-hwe-24.04"]
 WINDOWS = ["qemu-system-x86", "qemu-utils", "ovmf", "swtpm", "swtpm-tools", "libvirt-daemon-system", "libvirt-clients", "virt-viewer"]
 LIVE = r"^(casper|ubiquity.*|ubuntu-desktop-bootstrap|calamares.*|live-boot.*|live-config.*)$"
@@ -87,10 +87,16 @@ async def unpack(run, step):
     await run("umount", "/run/rp/iso")
 
 
+# Getrennte Bereiche: Beim Zurückgehen auf einen früheren Stand wechselt nur @, alles andere bleibt, wie es ist
+SUBS = [("@", "/"), ("@home", "/home"), ("@log", "/var/log"), ("@swap", "/swap"), ("@windows", "/var/lib/raidpool-os/windows")]
+
+
 def fstab(ids, crypt):
     root = "/dev/mapper/raidpool" if crypt else f"UUID={ids['root']}"
-    return (f"# RAIDPool OS\n{root} / ext4 defaults,noatime,discard 0 1\nUUID={ids['boot']} /boot ext4 defaults,noatime 0 2\n"
-            f"UUID={ids['efi']} /boot/efi vfat umask=0077 0 1\n/swapfile none swap sw 0 0\n")
+    opt = "noatime,compress=zstd:1,discard=async"
+    subs = "".join(f"{root} {at} btrfs {opt},subvol={n} 0 0\n" for n, at in SUBS)
+    return (f"# RAIDPool OS\n{subs}UUID={ids['boot']} /boot ext4 defaults,noatime 0 2\n"
+            f"UUID={ids['efi']} /boot/efi vfat umask=0077 0 1\n/swap/swapfile none swap sw 0 0\n")
 
 
 def webapp(a):
@@ -121,10 +127,18 @@ async def install(p, run, step, catalog):
         await run("cryptsetup", "luksFormat", "--type", "luks2", "--batch-mode", "--key-file", "-", r, data=pw)
         await run("cryptsetup", "open", "--allow-discards", "--key-file", "-", r, "raidpool", data=pw)
         root = "/dev/mapper/raidpool"
-    await run("mkfs.ext4", "-qF", "-L", "raidpool", root)
+    await run("mkfs.btrfs", "-qf", "-L", "raidpool", root)
     await run("mkdir", "-p", T)
     await run("mount", root, T)
-    await run("mkdir", "-p", T + "/boot", T + "/var")
+    for n, _ in SUBS:
+        await run("btrfs", "subvolume", "create", f"{T}/{n}")
+    await run("mkdir", "-m", "700", T + "/@stand")
+    await run("chattr", "+C", T + "/@windows", T + "/@swap")
+    await run("umount", T)
+    for n, at in SUBS:
+        await run("mkdir", "-p", T + at)
+        await run("mount", "-o", f"noatime,compress=zstd:1,subvol={n}", root, T + at)
+    await run("mkdir", "-p", T + "/boot")
     await run("mount", b, T + "/boot")
     await run("mkdir", "-p", T + "/boot/efi")
     await run("mount", e, T + "/boot/efi")
@@ -152,9 +166,7 @@ async def install(p, run, step, catalog):
         await run("mount", "--bind", "/" + d, f"{T}/{d}")
     await run("mount", "--bind", "/sys/firmware/efi/efivars", T + "/sys/firmware/efi/efivars", ok=(0, 32))
     await inside("locale-gen", "de_DE.UTF-8")
-    await run("dd", "if=/dev/zero", f"of={T}/swapfile", "bs=1M", "count=4096", "status=none")
-    await run("chmod", "600", T + "/swapfile")
-    await run("mkswap", T + "/swapfile")
+    await run("btrfs", "filesystem", "mkswapfile", "--size", "4g", T + "/swap/swapfile")
 
     if wlan := net.saved():   # der Laptop kennt das Heim-WLAN dann schon
         run.write(T + "/etc/NetworkManager/system-connections/raidpool-wlan.nmconnection", wlan, 0o600)

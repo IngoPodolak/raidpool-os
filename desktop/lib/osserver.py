@@ -2,6 +2,7 @@
 """Startseite auf dem Gerät selbst. Es ist dieselbe wie auf dem Server, dazu kommen Programme, Fenster, Akku, WLAN und Windows.
 Sie läuft als Dienst des angemeldeten Benutzers und ist nur von diesem Gerät aus erreichbar."""
 import asyncio
+import getpass
 import hmac
 import json
 import logging
@@ -10,6 +11,7 @@ import os
 import re
 import secrets
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -23,7 +25,9 @@ from aiohttp import web  # noqa: E402
 import server  # noqa: E402  (die Startseite)
 
 sys.path.insert(0, str(HERE))
+from face import DIR as FACES, STATE as FACE, cams  # noqa: E402
 from pc import Pc  # noqa: E402
+from stand import ID, stands  # noqa: E402
 from start import start  # noqa: E402
 from store import Store  # noqa: E402
 
@@ -77,7 +81,18 @@ def updates():
     """Gefundene Updates und, falls gerade installiert wird, der Fortschritt."""
     r = {**read("/var/lib/raidpool-os/updates.json", {"at": 0, "list": []}), "job": read("/run/raidpool-update.json", {"state": ""})}
     r["job"]["reboot"] = os.path.exists("/run/reboot-required")
+    r["stands"] = stands()
     return r
+
+
+async def hello():
+    """Womit man sich hier außer mit dem Passwort anmelden kann."""
+    me, job = getpass.getuser(), read(FACE, {"state": ""})
+    if job.get("state") == "run" and time.time() - job.get("at", 0) > 90:
+        job = {"state": ""}
+    _, fp = await sh("gdbus", "call", "--system", "-d", "net.reactivated.Fprint", "-o", "/net/reactivated/Fprint/Manager", "-m", "net.reactivated.Fprint.Manager.GetDevices")
+    fingers = (await sh("fprintd-list", me))[1] if "Device/" in fp else ""
+    return {"cams": [c["name"] for c in await asyncio.to_thread(cams)], "face": (FACES / f"{me}.json").exists(), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
 
 
 class Desk:
@@ -225,6 +240,8 @@ class OsStart(server.Start):
                 return web.FileResponse(f, headers={"Cache-Control": "max-age=604800"})
             if path == "updates":
                 return web.json_response(updates())
+            if path == "hello":
+                return web.json_response(await hello())
             if path == "windows":
                 return web.json_response(json.loads((await job(self.desk.shell, "List"))[0]))
             if path == "apps":
@@ -259,6 +276,16 @@ class OsStart(server.Start):
                 unit = {"run": "raidpool-update.service", "check": "raidpool-check.service"}[d["do"]]
                 if (await sh("systemctl", "start", "--no-block", unit))[0]:
                     raise ValueError("Updates darf nur ein Benutzer mit Verwaltungsrechten installieren")
+            elif path == "back":
+                if not re.fullmatch(ID, str(d["id"])) or (await sh("systemctl", "start", "--no-block", f"raidpool-back@{d['id']}.service"))[0]:
+                    raise ValueError("Das darf nur ein Benutzer mit Verwaltungsrechten")
+            elif path == "hello":
+                if d["do"] == "finger":
+                    await asyncio.to_thread(start, "gnome-control-center", "system", "users")
+                else:   # fragt vorher nach dem Passwort, damit niemand am offenen Laptop sein eigenes Gesicht anlernt
+                    unit = {"learn": "raidpool-face", "forget": "raidpool-faceoff"}[d["do"]]
+                    if (await sh("systemctl", "start", "--no-block", f"{unit}@{getpass.getuser()}.service", timeout=180))[0]:
+                        raise ValueError("Ohne dein Passwort geht das nicht")
             elif path == "login":
                 self.asked = bool(d["on"])
             elif path == "pair":

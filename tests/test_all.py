@@ -64,7 +64,7 @@ def test_desktop_run():
     assert not any(p["password"] in x for x in flat)   # nie auf einer Kommandozeile
     disks = {w for c in run.calls for w in c if w.startswith("/dev/nvme") or w.startswith("/dev/sd")}
     assert disks <= {"/dev/nvme0n1", "/dev/nvme0n1p1", "/dev/nvme0n1p2", "/dev/nvme0n1p3"}
-    order = [next(i for i, x in enumerate(flat) if k in x) for k in ("wipefs", "luksFormat", "mkfs.ext4 -qF -L raidpool", "curl", "unsquashfs", "useradd", "raidpool-os.deb", "update-initramfs", "grub-install", "umount -R")]
+    order = [next(i for i, x in enumerate(flat) if k in x) for k in ("wipefs", "luksFormat", "mkfs.btrfs -qf -L raidpool", "curl", "unsquashfs", "useradd", "raidpool-os.deb", "update-initramfs", "grub-install", "umount -R")]
     assert order == sorted(order)
     assert ["write", "/target/usr/share/applications/raidpool-web-netflix.desktop"] in run.calls
 
@@ -72,7 +72,7 @@ def test_desktop_run():
 def test_layers():
     assert desktop.layers(["filesystem.squashfs", "x.squashfs"]) == ["filesystem.squashfs"]
     assert desktop.layers(["minimal.standard.live.squashfs", "minimal.standard.squashfs", "minimal.squashfs", "minimal.de.squashfs", "vmlinuz"]) == ["minimal.squashfs", "minimal.standard.squashfs"]
-    assert "/dev/mapper/raidpool / ext4" in desktop.fstab({"boot": "b", "efi": "e", "root": "r"}, True)
+    assert "/dev/mapper/raidpool / btrfs" in desktop.fstab({"boot": "b", "efi": "e", "root": "r"}, True)
 
 
 def test_answer_and_first_boot(tmp_path):

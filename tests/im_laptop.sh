@@ -10,7 +10,17 @@ K=$(cat /home/max/.local/share/raidpool-os/key)
 get() { curl -s -m 60 -b "rpos=$K" "http://localhost:8790/x/os/$1"; }
 post() { curl -s -m 60 -b "rpos=$K" -H "Origin: http://localhost:8790" -H "Content-Type: application/json" -d "$2" "http://localhost:8790/x/os/$1"; }
 opens() { post launch "{\"id\":\"$1\"}"; echo; for _ in $(seq 30); do sleep 2; get windows | grep -qi "$2" && { ok 0 "$3 öffnet sich"; return; }; done; say "Fenster: $(get windows)"; ok 1 "$3 öffnet sich"; }
-if [ -e /var/lib/pruefung-offline ]; then
+STUFE=/home/.pruefung   # liegt außerhalb des Systems und übersteht das Zurückgehen
+if [ "$(cat $STUFE 2>/dev/null)" = zurueck ]; then
+  cat /proc/cmdline; for _ in $(seq 40); do systemctl is-active -q raidpool-stand && break; systemctl is-failed -q raidpool-stand && break; [ "$(systemctl show -p Result --value raidpool-stand)$(systemctl show -p ExecMainExitTimestampMonotonic --value raidpool-stand)" != success0 ] && break; sleep 3; done
+  [ ! -e /usr/local/nach-dem-stand ]; ok $? "System ist wieder wie vorher"
+  [ -e /home/max/bleibt ]; ok $? "Eigene Dateien sind noch da"
+  get updates | grep -q "Vor dem Zurückgehen"; ok $? "Der neuere Stand bleibt erhalten"
+  [ "$(systemctl show -p Result --value raidpool-stand)" = success ]; ok $? "Aufräumen danach"
+  ls -la /boot /boot/stand; grep -c menuentry /boot/grub/custom.cfg; journalctl -b -u raidpool-stand --no-pager | tail -5
+  echo offline > $STUFE; say "bild 9-zurueck"; sleep 8; sync; say ende; echo; exit
+fi
+if [ "$(cat $STUFE 2>/dev/null)" = offline ]; then
   say "Zustand ohne Netz: $(get state)"
   get state | grep -q '"net": null'; ok $? "Laptop ist offline"
   get apps | grep -q vlc.desktop; ok $? "Programme offline da"
@@ -23,7 +33,7 @@ fi
 say "Zustand: $(get state)"
 say "Verzeichnis: $(get store | head -c 300)"
 [ "$(get store | python3 -c 'import json,sys;print(json.load(sys.stdin)["n"])')" -gt 500 ]; ok $? "Programmverzeichnis geladen"
-findmnt -no SOURCE / | grep -q mapper; ok $? "Verschlüsselt"
+findmnt -no SOURCE /; [ "$(findmnt -no FSTYPE /)" = btrfs ]; ok $? "Aufteilung mit Ständen"
 sudo -u max xdg-user-dir DOWNLOAD
 sudo -u max env XDG_CURRENT_DESKTOP=raidpool:GNOME xdg-mime query default video/x-matroska | grep -q vlc; ok $? "VLC ist der Player"
 say "bild 3-schreibtisch"; sleep 8
@@ -59,5 +69,12 @@ pgrep -a swtpm | head -1; say "bild 5-windows"; sleep 8
 say "über die Oberfläche: $(get vm)"
 sudo -u max XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -b --no-pager | grep -iE "raidpool|Traceback|Error" | tail -25
 virsh -c qemu:///system destroy raidpool-windows; rm -f "$D/Win11_Test.iso"
-touch /var/lib/pruefung-offline; sync; say ende
+# Anmeldung mit Finger und Gesicht: ohne passende Geräte muss alles ruhig bleiben
+say "Finger und Gesicht: $(get hello)"; get hello | grep -q '"cams": \[\]'; ok $? "Ohne Infrarot-Kamera kein Gesicht"
+python3 -c 'import sys;sys.path.insert(0,"/usr/lib/raidpool-os/lib");import face;face.DIR.mkdir(parents=True,exist_ok=True);face.Eye(True);print("geladen")'; ok $? "Gesichtserkennung lässt sich laden"
+grep -q face.py /etc/pam.d/common-auth; ok $? "Gesicht in der Anmeldung eingetragen"; grep -v '^#' /etc/pam.d/common-auth
+# Zurück zum vorigen Stand
+python3 /usr/lib/raidpool-os/lib/stand.py make Prüfung; ok $? "Stand gemerkt"; cat /boot/grub/custom.cfg; findmnt -t btrfs,swap; swapon --show
+touch /usr/local/nach-dem-stand; sudo -u max touch /home/max/bleibt; echo zurueck > $STUFE; I=$(get updates | python3 -c 'import json,sys;print(json.load(sys.stdin)["stands"][0]["id"])')
+sync; say neustart; sleep 3; say "zurück zu $I: $(post back "{\"id\":\"$I\"}")"; sleep 120; say "FEHL kein Neustart"; say ende
 sleep 2; echo

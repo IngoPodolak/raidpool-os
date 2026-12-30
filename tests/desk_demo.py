@@ -36,7 +36,12 @@ async def change(self, i, on):
     CALLS.append(["store", i, on])
     (HAVE.add if on else HAVE.discard)(i)
 store.Store.installed, store.Store.change = installed, change
+UPD["stands"] = [{"id": "20261230-180500", "at": 1798650300, "why": "Vor dem Update", "v": "0.2.4-0.23.3"}, {"id": "20261228-091200", "at": 1798445520, "why": "Vor dem Update", "v": "0.2.2-0.22.0"}]
 o.updates = lambda: UPD
+
+
+async def hello(): return {"cams": ["Integrated Webcam", "Webcam 4K"], "face": False, "job": {"state": ""}, "finger": True, "fingers": 2}  # noqa: E704
+o.hello = hello
 
 
 class Fake(o.Desk):

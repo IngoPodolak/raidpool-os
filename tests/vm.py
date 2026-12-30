@@ -50,6 +50,9 @@ def follow(log, kabel=None, limit=2400):
                     bad.append(x)
                 if x == "kabel":
                     mon("set_link n on")
+                if x == "neustart":   # das System startet jetzt in den früheren Stand
+                    time.sleep(25)
+                    login("zurueck")
                 if x == "ende":
                     return bad
         at = max(at, len(lines) - 1)
@@ -60,6 +63,18 @@ def keys(t):
     for c in t:
         mon("sendkey " + {"-": "slash", "z": "y", "y": "z"}.get(c, c))   # deutsche Tastatur
     mon("sendkey ret")
+
+
+def login(name):
+    time.sleep(40)
+    if CRYPT:
+        shot(f"1-entsperren-{name}")
+        keys("pruefung-zy1")
+    time.sleep(100)
+    shot(f"2-anmeldung-{name}")
+    mon("sendkey ret")
+    time.sleep(5)
+    keys("pruefung-zy1")
 
 
 def vm(stick):
@@ -96,8 +111,9 @@ def root(c, o=None):
     subprocess.run(["sudo", "bash", "-c", c], stdout=o and open(OUT / o, "w"), stderr=subprocess.STDOUT, check=not o)
 
 
-OPEN = f"modprobe nbd max_part=8; qemu-nbd -c /dev/nbd0 {DISK}; sleep 3; echo -n pruefung-zy1 | cryptsetup open --key-file - /dev/nbd0p3 rptest; mkdir -p /mnt/i; mount /dev/mapper/rptest /mnt/i"
-CLOSE = "umount /mnt/i; cryptsetup close rptest; qemu-nbd -d /dev/nbd0; sleep 2"
+CRYPT = "--crypt" in sys.argv
+OPEN = f"modprobe nbd max_part=8; qemu-nbd -c /dev/nbd0 {DISK}; sleep 3; R=/dev/nbd0p3; {CRYPT and "echo -n pruefung-zy1 | cryptsetup open --key-file - $R rptest; R=/dev/mapper/rptest" or ":"}; mkdir -p /mnt/i; mount -o subvol=@ $R /mnt/i; mount -o subvol=@log $R /mnt/i/var/log"
+CLOSE = "umount -R /mnt/i; [ -e /dev/mapper/rptest ] && cryptsetup close rptest; qemu-nbd -d /dev/nbd0; sleep 2"
 
 
 def prepare():
@@ -110,7 +126,8 @@ mkdir -p /mnt/i/etc/systemd/system/graphical.target.wants; ln -sf ../pruefung.se
 def look():
     """Protokoll des installierten Systems direkt von seiner Platte lesen."""
     root(OPEN)
-    root("journalctl -D /mnt/i/var/log/journal --no-pager -b -1 -o short | tail -n 6000", "journal-disk.txt")
+    root("journalctl -D /mnt/i/var/log/journal --no-pager -b -2 -o short | tail -n 6000", "journal-disk.txt")
+    root("journalctl -D /mnt/i/var/log/journal --no-pager -b -1 -o short | tail -n 3000", "journal-zurueck.txt")
     root("journalctl -D /mnt/i/var/log/journal --no-pager -b -0 -o short | tail -n 3000", "journal-offline.txt")
     root(CLOSE)
 
@@ -154,7 +171,7 @@ try:
     print(d)
     assert [x["path"] for x in d] == ["/dev/nvme0n1"] and api("net")["online"]
     if FULL:
-        api("start", {"mode": "desktop", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-zy1", "host": "testgeraet", "apps": ["vlc", "netflix", "avatar"], "windows": {"disk": 64, "ram": 4}, "crypt": True})
+        api("start", {"mode": "desktop", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-zy1", "host": "testgeraet", "apps": ["vlc", "netflix", "avatar"], "windows": {"disk": 64, "ram": 4}, "crypt": CRYPT})
         last = None
         for _ in range(900):
             time.sleep(6)
@@ -176,14 +193,7 @@ try:
             if not wired:
                 time.sleep(2)
                 mon("set_link n off")
-            time.sleep(40)
-            shot(f"1-entsperren-{NAME}")
-            keys("pruefung-zy1")
-            time.sleep(100)
-            shot(f"2-anmeldung-{NAME}")
-            mon("sendkey ret")
-            time.sleep(5)
-            keys("pruefung-zy1")
+            login(NAME)
             bad += follow(f"serial-{NAME}.log", limit=3000 if wired else 700)
             shot(f"8-ende-{NAME}")
             mon("system_powerdown")

@@ -21,6 +21,12 @@ Dateien, Fotos, Videos, Musik und die Suche der Startseite arbeiten mit den Ordn
 ## Updates auf dem Laptop
 Marktplatz → Dieser Laptop. Dort stehen Grundsystem, Linux-Programme, RAIDPool OS mit Startseite, Dateimanager und Avatar zusammen.
 
+## Zurück zum vorigen Stand
+Vor jedem Update merkt sich der Laptop das ganze System. Zurück geht es im Marktplatz unter „Dieser Laptop“ oder beim Start mit Esc, auch wenn das System nicht mehr hochkommt. Eigene Dateien bleiben unberührt.
+
+## Finger und Gesicht
+Oben rechts im Statusmenü. Das Gesicht geht nur mit einer Infrarot-Kamera (Windows Hello), eingebaut oder angesteckt. Alles bleibt auf dem Gerät, das Passwort geht immer.
+
 ## Aufbau
 | Ordner | Inhalt |
 |---|---|

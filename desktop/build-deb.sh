@@ -15,6 +15,9 @@ chmod 755 "$L"/lib/*.py
 ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
 cp -r extension "$B/usr/share/gnome-shell/extensions/raidpool-shell@raidpool"
 install -m 644 data/pam-raidpool "$B/usr/share/pam-configs/raidpool"
+install -m 644 data/pam-face "$B/usr/share/pam-configs/raidpool-face"
+install -D -m 755 data/initramfs-stand "$B/usr/share/initramfs-tools/scripts/local-premount/raidpool-stand"
+install -D -m 755 data/initramfs-hook "$B/usr/share/initramfs-tools/hooks/raidpool-stand"
 install -m 644 "$START/web/icon.svg" "$B/usr/share/icons/hicolor/scalable/apps/raidpool-os.svg"
 install -m 644 "$START/web/icon.svg" "$B/usr/share/icons/hicolor/scalable/apps/raidpool-web.svg"
 install -m 644 data/logo.svg "$B/usr/share/raidpool-os/logo.svg"
@@ -93,6 +96,11 @@ RandomizedDelaySec=10min
 [Install]
 WantedBy=timers.target
 X
+one() { printf '[Unit]\nDescription=RAIDPool OS: %s\n%b[Service]\nType=oneshot\nExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/%s\n%b' "$2" "$4" "$3" "$5" > "$B/usr/lib/systemd/system/$1.service"; }
+one raidpool-back@ "Zurück zum vorigen Stand" "stand.py back %i"
+one raidpool-stand "nach dem Zurückgehen aufräumen" "stand.py done" 'ConditionKernelCommandLine=raidpool.stand\nAfter=local-fs.target\n' '[Install]\nWantedBy=multi-user.target\n'
+one raidpool-face@ "Gesicht anlernen" "face.py learn %i"
+one raidpool-faceoff@ "Gesicht löschen" "face.py forget %i"
 cat > "$B/usr/share/applications/raidpool-mimeapps.list" <<'X'
 [Default Applications]
 inode/directory=raidpool-files.desktop
@@ -133,7 +141,7 @@ Section: gnome
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils
-Recommends: raidpool-linux, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
+Recommends: raidpool-linux, python3-opencv, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
  Sitzung für GNOME, in der die RAIDPool-Startseite der Schreibtisch ist.
@@ -146,13 +154,13 @@ pam-auth-update --package
 glib-compile-schemas /usr/share/glib-2.0/schemas || true
 command -v dconf >/dev/null && dconf update || true
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
-systemctl enable raidpool-pending.service raidpool-check.timer >/dev/null 2>&1 || true
+systemctl enable raidpool-pending.service raidpool-stand.service raidpool-check.timer >/dev/null 2>&1 || true
 exit 0
 X
 cat > "$B/DEBIAN/prerm" <<'X'
 #!/bin/sh
 set -e
-[ "$1" = remove ] && pam-auth-update --package --remove raidpool
+[ "$1" = remove ] && pam-auth-update --package --remove raidpool raidpool-face
 exit 0
 X
 chmod 755 "$B/DEBIAN/postinst" "$B/DEBIAN/prerm"
