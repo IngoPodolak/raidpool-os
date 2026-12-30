@@ -32,13 +32,15 @@ if WLAN:   # Prüfskript nur im Test ins laufende System geben
 
 def follow(log, kabel=None, limit=2400):
     """Liest die Meldungen aus dem System mit, macht auf Zuruf Bilder und gibt zurück, was fehlschlug."""
-    t0, at, bad = time.time(), 0, []
+    t0, at, bad, heard = time.time(), 0, [], False
     while time.time() - t0 < limit:
         time.sleep(1)
+        if not heard and time.time() - t0 > 900:   # Start hängt
+            break
         lines = (OUT / log).read_text(errors="replace").splitlines()
         for x in lines[at:-1]:
             if "@@ " in x:
-                x = x.split("@@ ", 1)[1].strip()
+                x, heard = x.split("@@ ", 1)[1].strip(), True
                 print("  ", x[:600], flush=True)
                 if x.startswith("bild "):
                     shot(x[5:])
@@ -54,7 +56,7 @@ def follow(log, kabel=None, limit=2400):
 
 def keys(t):
     for c in t:
-        mon("sendkey " + {"-": "slash"}.get(c, c))   # deutsche Tastatur
+        mon("sendkey " + {"-": "slash", "z": "y", "y": "z"}.get(c, c))   # deutsche Tastatur
     mon("sendkey ret")
 
 
@@ -92,7 +94,7 @@ def root(c, o=None):
     subprocess.run(["sudo", "bash", "-c", c], stdout=o and open(OUT / o, "w"), stderr=subprocess.STDOUT, check=not o)
 
 
-OPEN = f"modprobe nbd max_part=8; qemu-nbd -c /dev/nbd0 {DISK}; sleep 3; echo -n pruefung-123 | cryptsetup open --key-file - /dev/nbd0p3 rptest; mkdir -p /mnt/i; mount /dev/mapper/rptest /mnt/i"
+OPEN = f"modprobe nbd max_part=8; qemu-nbd -c /dev/nbd0 {DISK}; sleep 3; echo -n pruefung-zy1 | cryptsetup open --key-file - /dev/nbd0p3 rptest; mkdir -p /mnt/i; mount /dev/mapper/rptest /mnt/i"
 CLOSE = "umount /mnt/i; cryptsetup close rptest; qemu-nbd -d /dev/nbd0; sleep 2"
 
 
@@ -150,7 +152,7 @@ try:
     print(d)
     assert [x["path"] for x in d] == ["/dev/nvme0n1"] and api("net")["online"]
     if FULL:
-        api("start", {"mode": "desktop", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-123", "host": "testgeraet", "apps": ["vlc", "netflix", "avatar"], "windows": {"disk": 64, "ram": 4}, "crypt": True})
+        api("start", {"mode": "desktop", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-zy1", "host": "testgeraet", "apps": ["vlc", "netflix", "avatar"], "windows": {"disk": 64, "ram": 4}, "crypt": True})
         last = None
         for _ in range(900):
             time.sleep(6)
@@ -174,12 +176,12 @@ try:
                 mon("set_link n off")
             time.sleep(40)
             shot(f"1-entsperren-{NAME}")
-            keys("pruefung-123")
+            keys("pruefung-zy1")
             time.sleep(100)
             shot(f"2-anmeldung-{NAME}")
             mon("sendkey ret")
             time.sleep(5)
-            keys("pruefung-123")
+            keys("pruefung-zy1")
             bad += follow(f"serial-{NAME}.log", limit=3000 if wired else 700)
             shot(f"8-ende-{NAME}")
             mon("system_powerdown")
@@ -191,7 +193,7 @@ try:
         look()
         assert not bad, bad
     if SERVER:
-        api("start", {"mode": "server", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-123", "host": "testserver", "apps": ["music"], "remote": "none"})
+        api("start", {"mode": "server", "disk": d[0]["path"], "erase": d[0]["path"], "name": "Max Test", "user": "max", "password": "pruefung-zy1", "host": "testserver", "apps": ["music"], "remote": "none"})
         for _ in range(200):
             time.sleep(5)
             try:

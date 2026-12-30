@@ -11,7 +11,7 @@ from . import net
 T = "/target"
 PKGS = "/usr/share/raidpool-setup/packages"
 CLIENT = "http://localhost:8790/"   # Adresse der Startseite auf dem fertigen Gerät, für die gilt die Anmeldung
-BASE = ["grub-efi-amd64-signed", "shim-signed", "cryptsetup-initramfs", "efibootmgr", "network-manager", "flatpak", "curl", "zstd",
+BASE = ["console-setup", "kbd", "grub-efi-amd64-signed", "shim-signed", "cryptsetup-initramfs", "efibootmgr", "network-manager", "flatpak", "curl", "zstd",
         "language-pack-de", "language-pack-gnome-de", "hunspell-de-de", "linux-generic-hwe-24.04"]
 WINDOWS = ["qemu-system-x86", "qemu-utils", "ovmf", "swtpm", "swtpm-tools", "libvirt-daemon-system", "libvirt-clients", "virt-viewer"]
 LIVE = r"^(casper|ubiquity.*|ubuntu-desktop-bootstrap|calamares.*|live-boot.*|live-config.*)$"
@@ -219,6 +219,8 @@ async def install(p, run, step, catalog):
 
     step("boot", "Startvorgang einrichten")
     run.write(T + "/etc/default/grub.d/90-raidpool.cfg", 'GRUB_DISTRIBUTOR="RAIDPool OS"\nGRUB_TIMEOUT_STYLE=hidden\nGRUB_TIMEOUT=0\nGRUB_DISABLE_OS_PROBER=true\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash"\n')
+    # Ohne das gilt beim Entsperren der Festplatte die US-Belegung der Grundlage, obwohl „de“ dort steht
+    await inside("setupcon", "--save-only", "--force")
     await inside("update-initramfs", "-u", "-k", "all")
     await inside("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--bootloader-id=ubuntu", "--uefi-secure-boot", "--recheck")
     # Zweiter Startweg für Rechner, die den Eintrag im UEFI vergessen
