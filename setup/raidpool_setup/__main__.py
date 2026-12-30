@@ -94,7 +94,15 @@ class Setup:
         if self.a.offline:
             return web.json_response({"online": False, "wifi": [{"n": "Zuhause", "p": 88, "lock": True}, {"n": "Zuhause Gast", "p": 61, "lock": True}, {"n": "Nachbar 5G", "p": 34, "lock": True}]})
         try:
-            online = "full" in await self.see("nmcli", "networking", "connectivity", "check")
+            # Wirklich nachsehen statt nur auf den Netzwerkstatus zu vertrauen, mit einem der Server, die gleich gebraucht werden
+            online = False
+            for u in self.catalog["base"]["mirrors"][:3]:
+                try:
+                    await self.see("curl", "-sS", "-I", "-o", "/dev/null", "--connect-timeout", "5", "--max-time", "9", u)
+                    online = True
+                    break
+                except system.Failed:
+                    pass
             return web.json_response({"online": online, "wifi": [] if online else await system.wifi(self.see)})
         except (system.Failed, OSError):
             return web.json_response({"online": False, "wifi": []})

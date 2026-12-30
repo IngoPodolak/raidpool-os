@@ -3,7 +3,6 @@ live-boot
 live-config
 live-config-systemd
 systemd-sysv
-systemd-resolved
 dbus-user-session
 network-manager
 wpasupplicant

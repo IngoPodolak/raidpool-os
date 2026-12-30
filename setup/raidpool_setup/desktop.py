@@ -29,7 +29,8 @@ async def fetch(run, step, base, dest):
         try:
             await run("curl", "-fL", "-C", "-", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "50000", "--speed-time", "60", "-o", dest, m + base["file"], line=line)
         except Exception as e:   # nächster Spiegel
-            last = e
+            last = ValueError("Der Download ist abgebrochen. Bitte die Internetverbindung prüfen und noch einmal versuchen")
+            run.log(str(e))
             continue
         if run.dry:
             return

@@ -71,6 +71,8 @@ try:
     print("Setup läuft:", h["version"], h["facts"], flush=True)
     time.sleep(25)
     shot("1-setup")
+    time.sleep(20)
+    shot("1-setup-b")
     d = api("disks")
     print(d)
     assert [x["path"] for x in d] == ["/dev/nvme0n1"] and api("net")["online"]
