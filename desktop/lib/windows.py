@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Windows 11 als Maschine in RAIDPool OS (KVM, dieselbe Technik wie bei Proxmox). Befehle: status, install, start, stop."""
+"""Windows 11 als Maschine in RAIDPool OS (KVM, dieselbe Technik wie bei Proxmox). Befehle: status, install, start, stop.
+„load“ lädt nur das Abbild (schon während des Setups), „auto“ lädt und beginnt die Installation im Hintergrund."""
+import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -15,7 +18,7 @@ from xml.sax.saxutils import escape
 from start import start as launch  # eigener Bereich, sonst endet das Fenster mit diesem Befehl
 
 VM, URI = "raidpool-windows", "qemu:///system"
-DIR = Path("/var/lib/raidpool-os/windows")
+DIR = Path(os.environ.get("RPOS_WINDOWS", "/var/lib/raidpool-os/windows"))
 ISO, STATE = DIR / "Windows11.iso", DIR / "state.json"
 PAGE = "https://www.microsoft.com/de-de/software-download/windows11"
 AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
@@ -44,7 +47,16 @@ def status():
         return {"state": "off"}
     s = virsh("domstate", VM, ok=False)
     if s:
-        return {"state": "running" if s == "running" else "ready"}
+        r = {"state": "running" if s == "running" else "ready"}
+        try:   # die Größe auf der Festplatte verrät, wie weit die Einrichtung ist
+            gb = (DIR / "windows.qcow2").stat().st_blocks * 512 / 1e9
+        except OSError:
+            return r
+        if gb < 1:
+            r["note"] = "Wartet auf dich: Lizenz eingeben und Bedingungen bestätigen"
+        elif gb < 9 and s == "running":
+            r["note"] = "Richtet sich ein"
+        return r
     try:
         d = json.loads(STATE.read_text())
         if d.get("state") == "load" and time.time() - STATE.stat().st_mtime > 180:
@@ -86,8 +98,8 @@ def own_iso():
     return max(l, key=lambda f: f.stat().st_mtime, default=None)
 
 
-def fetch():
-    if f := own_iso():
+def fetch(quiet=False):
+    if not quiet and (f := own_iso()):
         state(state="load", pct=99, note="Abbild aus Downloads wird übernommen")
         subprocess.run(["cp", "--reflink=auto", f, ISO], check=True)
         return True
@@ -96,24 +108,68 @@ def fetch():
     except Exception as e:
         print(e, file=sys.stderr)
         state(state="none", note="Bitte „Windows 11 (x64) Deutsch“ im Browser laden, danach hier noch einmal auf Installieren")
-        launch("xdg-open", PAGE)
+        if not quiet:
+            launch("xdg-open", PAGE)
         return False
-    part = ISO.with_suffix(".part")
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=60) as r, open(part, "wb") as fh:
-        size, got, last = int(r.headers["Content-Length"]), 0, -1
-        while b := r.read(4 << 20):
-            fh.write(b)
-            got += len(b)
-            if (p := got * 100 // size) != last:
-                last = p
-                state(state="load", pct=min(p, 99))
+    part = ISO.with_suffix(".part")   # nach einem Abbruch oder Neustart geht es an derselben Stelle weiter
+    got = part.stat().st_size if part.exists() else 0
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT, **({"Range": f"bytes={got}-"} if got else {})}), timeout=60) as r:
+        if r.status != 206:
+            got = 0
+        size, last = got + int(r.headers["Content-Length"]), -1
+        note = DIR / "size"
+        if got and (not note.exists() or note.read_text() != str(size)):   # inzwischen gibt es ein anderes Abbild
+            part.unlink()
+            raise RuntimeError("Der Download beginnt neu")
+        note.write_text(str(size))
+        with open(part, "ab" if got else "wb") as fh:
+            while b := r.read(4 << 20):
+                fh.write(b)
+                got += len(b)
+                if (p := got * 100 // size) != last:
+                    last = p
+                    state(state="load", pct=min(p, 99))
     if got != size:
         raise RuntimeError("Der Download ist unvollständig")
     part.replace(ISO)
     return True
 
 
-def domain(ram, cores, iso, disk):
+def answers(name):
+    """Antworten für die Windows-Einrichtung. Lizenzschlüssel, Ausgabe und Lizenzbedingungen fehlen mit Absicht: Danach fragt Windows
+    am Anfang selbst, und nur der Benutzer kann das bestätigen. Der Rest läuft von allein, Datenabfragen werden abgelehnt."""
+    name = escape(re.sub(r'["/\\\[\]:;|=,+*?<>@%]', "", name).strip()[:20] or "Benutzer")
+    comp = lambda n, x: f'<component name="Microsoft-Windows-{n}" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">{x}</component>'  # noqa: E731
+    lang = "<InputLocale>0407:00000407</InputLocale><SystemLocale>de-DE</SystemLocale><UILanguage>de-DE</UILanguage><UserLocale>de-DE</UserLocale>"
+    part = lambda i, t, x: f'<CreatePartition wcm:action="add"><Order>{i}</Order><Type>{t}</Type>{x}</CreatePartition>'  # noqa: E731
+    disk = ('<DiskConfiguration><Disk wcm:action="add"><DiskID>0</DiskID><WillWipeDisk>true</WillWipeDisk><CreatePartitions>'
+            + part(1, "EFI", "<Size>300</Size>") + part(2, "MSR", "<Size>16</Size>") + part(3, "Primary", "<Extend>true</Extend>")
+            + '</CreatePartitions><ModifyPartitions><ModifyPartition wcm:action="add"><Order>1</Order><PartitionID>1</PartitionID><Format>FAT32</Format></ModifyPartition>'
+              '<ModifyPartition wcm:action="add"><Order>2</Order><PartitionID>3</PartitionID><Format>NTFS</Format><Letter>C</Letter></ModifyPartition></ModifyPartitions></Disk></DiskConfiguration>'
+              '<ImageInstall><OSImage><InstallTo><DiskID>0</DiskID><PartitionID>3</PartitionID></InstallTo></OSImage></ImageInstall>')
+    user = (f'<UserAccounts><LocalAccounts><LocalAccount wcm:action="add"><Name>{name}</Name><DisplayName>{name}</DisplayName><Group>Administrators</Group>'
+            '<Password><Value></Value><PlainText>true</PlainText></Password></LocalAccount></LocalAccounts></UserAccounts>'
+            f'<AutoLogon><Enabled>true</Enabled><LogonCount>1</LogonCount><Username>{name}</Username><Password><Value></Value><PlainText>true</PlainText></Password></AutoLogon>'
+            '<OOBE><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE><TimeZone>W. Europe Standard Time</TimeZone>')
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">'
+            '<settings pass="windowsPE">' + comp("International-Core-WinPE", "<SetupUILanguage><UILanguage>de-DE</UILanguage></SetupUILanguage>" + lang) + comp("Setup", disk)
+            + '</settings><settings pass="oobeSystem">' + comp("International-Core", lang) + comp("Shell-Setup", user) + "</settings></unattend>\n")
+
+
+def helper(name):
+    """Kleine CD mit den Antworten. Ohne sie fragt Windows wie gewohnt alles einzeln."""
+    d, iso = DIR / "antworten", DIR / "antworten.iso"
+    try:
+        d.mkdir(exist_ok=True)
+        (d / "autounattend.xml").write_text(answers(name))
+        subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-J", "-r", "-V", "ANTWORTEN", "-o", str(iso), str(d)], check=True, capture_output=True)
+        return iso
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"Antworten: {e}", file=sys.stderr)
+        return None
+
+
+def domain(ram, cores, iso, disk, extra=None):
     """Gewöhnliche PC-Hardware (SATA, Intel-Netzwerk), damit Windows ohne zusätzliche Treiber läuft. TPM und Secure Boot, wie Windows 11 es verlangt."""
     return f"""<domain type='kvm'><name>{VM}</name><title>Windows 11</title>
 <memory unit='GiB'>{ram}</memory><vcpu>{cores}</vcpu>
@@ -124,7 +180,7 @@ def domain(ram, cores, iso, disk):
 <pm><suspend-to-mem enabled='no'/><suspend-to-disk enabled='no'/></pm>
 <devices>
 <disk type='file' device='disk'><driver name='qemu' type='qcow2' cache='none' io='native' discard='unmap' detect_zeroes='unmap'/><source file='{escape(str(disk))}'/><target dev='sda' bus='sata' rotation_rate='1'/><boot order='1'/></disk>
-<disk type='file' device='cdrom'><source file='{escape(str(iso))}'/><target dev='sdb' bus='sata'/><readonly/><boot order='2'/></disk>
+<disk type='file' device='cdrom'><source file='{escape(str(iso))}'/><target dev='sdb' bus='sata'/><readonly/><boot order='2'/></disk>{f"<disk type='file' device='cdrom'><source file='{escape(str(extra))}'/><target dev='sdc' bus='sata'/><readonly/></disk>" if extra else ""}
 <interface type='network'><source network='default'/><model type='e1000e'/></interface>
 <tpm model='tpm-crb'><backend type='emulator' version='2.0'/></tpm>
 <graphics type='spice' autoport='yes'><listen type='address' address='127.0.0.1'/><clipboard copypaste='yes'/></graphics>
@@ -134,22 +190,46 @@ def domain(ram, cores, iso, disk):
 </devices></domain>"""
 
 
-def install():
-    c = json.loads(Path("/etc/raidpool-os/config.json").read_text())["windows"]
+def install(show=True):
+    cfg = json.loads(Path("/etc/raidpool-os/config.json").read_text())
+    c = cfg["windows"]
     if virsh("domstate", VM, ok=False):
-        return start()
-    state(state="load", pct=0)
-    if not ISO.exists() and not fetch():
+        return start() if show else None
+    lock = open(DIR / "lock", "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:   # lädt oder installiert schon
         return None
+    if not ISO.exists():
+        state(state="load", pct=0)
+        if not fetch(not show):
+            return None
     disk = DIR / "windows.qcow2"
     if not disk.exists():
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(disk), f"{int(c['disk'])}G"], check=True)
     virsh("net-autostart", "default", ok=False)
     f = DIR / "domain.xml"
-    f.write_text(domain(int(c["ram"]), max(2, (os.cpu_count() or 4) // 2), ISO, disk))
+    f.write_text(domain(int(c["ram"]), max(2, (os.cpu_count() or 4) // 2), ISO, disk, helper(cfg.get("name") or "")))
     virsh("define", str(f))
     STATE.unlink(missing_ok=True)
-    return start()
+    virsh("net-start", "default", ok=False)
+    virsh("start", VM)
+    if show:
+        start()
+    for _ in range(12):   # „Taste drücken, um von CD zu starten“
+        virsh("send-key", VM, "KEY_SPACE", ok=False)
+        time.sleep(1)
+
+
+def auto():
+    """Beim ersten Start des fertigen Laptops. Klappt etwas nicht, versucht es der Dienst später erneut."""
+    for f in DIR.iterdir():   # aus dem Setup, gehört noch root allein
+        shutil.chown(f, group="libvirt")
+        f.chmod(f.stat().st_mode | 0o060)
+    install(show=False)
+    if not virsh("domstate", VM, ok=False):
+        raise RuntimeError("Windows ist noch nicht geladen")
+    (DIR / "auto").unlink(missing_ok=True)
 
 
 def start():
@@ -163,9 +243,12 @@ def main():
     do = sys.argv[1] if len(sys.argv) > 1 else "status"
     if do == "status":
         print(json.dumps(status(), ensure_ascii=False))
-    elif do in ("install", "start"):
+    elif do == "load":
+        DIR.mkdir(parents=True, exist_ok=True)
+        ISO.exists() or fetch(True) or sys.exit(1)
+    elif do in ("install", "start", "auto"):
         try:
-            {"install": install, "start": start}[do]()
+            {"install": install, "start": start, "auto": auto}[do]()
         except Exception as e:
             state(state="none", note=str(e)[:160])
             raise

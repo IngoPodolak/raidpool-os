@@ -44,6 +44,10 @@ for _ in $(seq 60); do systemctl is-active -q raidpool-pending || break; sleep 5
 say "laden: $(post store '{"id":"com.github.tchx84.Flatseal","on":true}')"
 for _ in $(seq 120); do flatpak list --app | grep -q Flatseal && break; sleep 5; done
 flatpak list --app | grep -q Flatseal; ok $? "Flatpak ohne Passwortfrage installiert"
+! dpkg -l | grep -qE "^ii +(brave|libreoffice-(core|writer))"; ok $? "Brave und LibreOffice sind weg"
+dpkg -s gnome-shell gdm3 google-chrome-stable >/dev/null 2>&1; ok $? "GNOME und Chrome sind da"
+sudo -u max XDG_CURRENT_DESKTOP=raidpool:zorin:ubuntu:GNOME xdg-mime query default x-scheme-handler/https | grep -q google-chrome; ok $? "Chrome ist der Standardbrowser"
+say "groesse: $(get screen)"; ls -l /var/lib/raidpool-os/windows | tail -n +2
 say "pending: $(cat /etc/raidpool-os/pending.json 2>/dev/null)"; dpkg -l | awk '/chrome|avatar|raidpool/{print "@@ paket", $2, $3}'
 for _ in $(seq 60); do dpkg -s whatsapp-linux >/dev/null 2>&1 && break; sleep 5; done
 if dpkg -s whatsapp-linux >/dev/null 2>&1; then pkill -u max chrome; opens whatsapp-linux.desktop whatsapp "WhatsApp"; sleep 40; say "bild 4-whatsapp"; sleep 8; get windows; pkill -u max -x whatsapp; else say "Hinweis: WhatsApp noch nicht geladen (GitHub begrenzt Testrechner)"; fi

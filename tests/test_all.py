@@ -1,4 +1,4 @@
-import sys
+import os
 import asyncio, base64, gzip, importlib.util, json, re, subprocess, sys, tomllib, types  # noqa: E401
 from pathlib import Path
 
@@ -59,7 +59,8 @@ def test_desktop_run():
     seen, step = steps()
     p = plan(ha=None)
     asyncio.run(desktop.install(p, run, step, CAT))
-    assert seen == ["disk", "load", "unpack", "configure", "packages", "boot"]
+    assert seen == ["disk", "load", "unpack", "configure", "packages", "boot", "windows"]
+    assert ["write", "/target/var/lib/raidpool-os/windows/auto"] in run.calls and any(desktop.LOADER in c and "load" in c for c in run.calls)
     flat = [" ".join(c) for c in run.calls]
     assert not any(p["password"] in x for x in flat)   # nie auf einer Kommandozeile
     disks = {w for c in run.calls for w in c if w.startswith("/dev/nvme") or w.startswith("/dev/sd")}
@@ -186,9 +187,60 @@ def test_windows():
     import xml.dom.minidom
     m = load("win", "desktop/lib/windows.py")
     xml.dom.minidom.parseString(m.domain(6, 4, "/a/b&c.iso", "/d.qcow2"))
+    assert "antworten.iso" in m.domain(6, 4, "/a.iso", "/d.qcow2", "/x/antworten.iso")
+    x = m.answers('Max "M" <Test> & Co')
+    xml.dom.minidom.parseString(x)
+    assert "Eula" not in x and "ProductKey" not in x and "Max M Test &amp; Co" in x   # das bestätigt nur der Benutzer
     assert m.choose({"Skus": [{"Id": 1, "Language": "English"}, {"Id": 2, "Language": "German"}]}) == "2"
     with pytest.raises(LookupError):
         m.choose(None, {"ProductDownloadOptions": [{"Uri": "https://example.com/Win11_x64.iso"}]})
+
+
+def test_windows_download(tmp_path, monkeypatch):
+    """Ein abgebrochener Download geht an derselben Stelle weiter."""
+    import http.server
+    import threading
+    monkeypatch.setenv("RPOS_WINDOWS", str(tmp_path))
+    m, data, asked = load("win2", "desktop/lib/windows.py"), os.urandom(9 << 20), []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            a = int((self.headers.get("Range") or "bytes=0-")[6:-1])
+            asked.append(a)
+            self.send_response(206 if a else 200)
+            self.send_header("Content-Length", str(len(data) - a))
+            self.end_headers()
+            self.wfile.write(data[a:])
+
+        def log_message(self, *_):
+            pass
+    s = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    m.find_link = lambda: f"http://127.0.0.1:{s.server_port}/x.iso"
+    (tmp_path / "Windows11.iso.part").with_name("Windows11.part").write_bytes(data[:5 << 20])
+    (tmp_path / "size").write_text(str(len(data)))
+    assert m.fetch(True) and m.ISO.read_bytes() == data and asked == [5 << 20]
+    s.shutdown()
+
+
+def test_migrate(tmp_path, monkeypatch):
+    m = load("pend", "desktop/lib/pending.py")
+    m.LIST, m.WEB = tmp_path / "pending.json", tmp_path / "web.desktop"
+    m.migrate()
+    assert [a["id"] for a in json.loads(m.LIST.read_text())["apps"]] == ["brave"]
+    m.WEB.touch()
+    m.migrate()
+    assert [a["how"] for a in json.loads(m.LIST.read_text())["apps"]] == ["brave", "swap"]
+    with pytest.raises(ValueError):
+        m.craft({"id": "../boese"})
+
+
+def test_catalog():
+    ids = {a["id"] for a in CAT["desktop"]}
+    assert "libreoffice" not in ids and {"wordcraft", "gridcraft", "deckcraft", "chrome"} <= ids
+    m = load("pend2", "desktop/lib/pending.py")
+    assert {a["how"] for a in CAT["desktop"]} - {"web"} <= set(m.HOW)
+    assert [a["id"] for a in plan(apps=["wordcraft"])["apps"]] == ["chrome", "artcraft", "wordcraft"]
 
 
 def test_setup_guard():

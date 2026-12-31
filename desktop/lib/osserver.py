@@ -11,6 +11,7 @@ import mimetypes
 import os
 import re
 import secrets
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -29,6 +30,7 @@ import server  # noqa: E402  (die Startseite)
 
 sys.path.insert(0, str(HERE))
 from face import DIR as FACES, STATE as FACE, cams  # noqa: E402
+import screen  # noqa: E402
 from pc import Pc  # noqa: E402
 from stand import ID, stands  # noqa: E402
 from start import start  # noqa: E402
@@ -116,6 +118,18 @@ async def hello():
     return {"cams": [{"n": c["name"], "ext": c["ext"]} for c in await asyncio.to_thread(cams)], "face": read(FACES / f"{me}.cams", []), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
 
 
+def browser():
+    """Chrome einmalig als Standard setzen. Wer später einen anderen wählt, behält ihn."""
+    done = HOME / "browser"
+    if done.exists() or not Path("/usr/share/applications/google-chrome.desktop").exists():
+        return
+    try:
+        subprocess.run(["xdg-settings", "set", "default-web-browser", "google-chrome.desktop"], timeout=20, check=True, env={**os.environ, "XDG_CURRENT_DESKTOP": "GNOME"})
+        done.touch()
+    except (OSError, subprocess.SubprocessError) as e:
+        logging.warning("Standardbrowser: %s", e)
+
+
 class Desk:
     def __init__(self):
         self.icons, self.theme = {}, None
@@ -191,6 +205,7 @@ class OsStart(server.Start):
         key = HOME / "key"
         if not key.exists():
             secret(key, secrets.token_urlsafe(32))
+        browser()
         self.key = key.read_text()
         if r := read(HOME / "enroll.json").get("refresh"):   # Anmeldung aus dem Setup einmalig übernehmen
             secret(HOME / "first-cookie", self.sessions.create(r))
@@ -274,6 +289,8 @@ class OsStart(server.Start):
                 if not f:
                     raise web.HTTPNotFound()
                 return web.FileResponse(f, headers={"Cache-Control": "max-age=86400", "Content-Type": mimetypes.guess_type(f)[0] or "image/png", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+            if path == "screen":
+                return web.json_response(await job(screen.show, gio))
             if path == "vm":
                 return web.json_response(json.loads((await sh("raidpool-windows", "status"))[1] or '{"state":"none"}'))
         else:
@@ -287,6 +304,8 @@ class OsStart(server.Start):
                 await job(self.desk.shell, "Home")
             elif path == "volume":
                 await sh("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{max(0, min(100, int(d['v'])))}%")
+            elif path == "screen":
+                await job(screen.change, gio, str(d["id"]), int(d["pct"]))
             elif path == "power":
                 await sh(*POWER[d["do"]])
             elif path == "vm":

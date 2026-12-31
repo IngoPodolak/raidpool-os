@@ -25,7 +25,7 @@ S=config/includes.chroot/usr/share/raidpool-setup
 cp -r "$HERE/files/." config/includes.chroot/
 mkdir -p "$S/packages" "$S/server"
 cp -r "$HERE/../setup/raidpool_setup" "$HERE/../setup/web" "$HERE/../setup/catalog.json" "$S/"
-cp "$HERE/../server/raidpool-server.py" "$S/server/"; cp "$DEBS"/*.deb "$S/packages/"
+cp "$HERE/../server/raidpool-server.py" "$S/server/"; cp "$HERE/../desktop/lib/windows.py" "$HERE/../desktop/lib/start.py" "$S/"; cp "$DEBS"/*.deb "$S/packages/"
 find "$S" -name __pycache__ -prune -exec rm -rf {} +
 install -m 755 "$HERE/hook.sh" config/hooks/normal/9000-raidpool.hook.chroot
 lb build

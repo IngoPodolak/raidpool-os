@@ -1,4 +1,5 @@
 """Installiert RAIDPool OS auf einen Laptop oder PC: Zorin OS vom Hersteller laden, prüfen, auspacken, eigene Pakete dazu."""
+import asyncio
 import glob
 import hashlib
 import json
@@ -13,7 +14,9 @@ PKGS = "/usr/share/raidpool-setup/packages"
 CLIENT = "http://localhost:8790/"   # Adresse der Startseite auf dem fertigen Gerät, für die gilt die Anmeldung
 BASE = ["btrfs-progs", "fprintd", "libpam-fprintd", "python3-opencv", "console-setup", "kbd", "grub-efi-amd64-signed", "shim-signed", "cryptsetup-initramfs", "efibootmgr", "network-manager", "flatpak", "curl", "zstd",
         "language-pack-de", "language-pack-gnome-de", "hunspell-de-de", "linux-generic-hwe-24.04"]
-WINDOWS = ["qemu-system-x86", "qemu-utils", "ovmf", "swtpm", "swtpm-tools", "libvirt-daemon-system", "libvirt-clients", "virt-viewer"]
+WINDOWS = ["qemu-system-x86", "qemu-utils", "ovmf", "swtpm", "swtpm-tools", "libvirt-daemon-system", "libvirt-clients", "virt-viewer", "xorriso"]
+# Aus der Grundlage: Chrome statt Brave, die ArtCraft-Suite statt LibreOffice
+DROP = r"^(brave-.*|libreoffice.*)$"
 LIVE = r"^(casper|ubiquity.*|ubuntu-desktop-bootstrap|calamares.*|live-boot.*|live-config.*)$"
 
 
@@ -143,6 +146,8 @@ async def install(p, run, step, catalog):
     await run("mkdir", "-p", T + "/boot/efi")
     await run("mount", e, T + "/boot/efi")
 
+    win = asyncio.create_task(windows(run)) if p.get("windows") else None   # lädt neben allem anderen her
+
     step("load", "System laden", catalog["base"]["name"])
     await fetch(run, step, catalog["base"], T + "/var/raidpool-base.iso")
     step("unpack", "System auspacken")
@@ -183,7 +188,7 @@ async def install(p, run, step, catalog):
 
     step("packages", "RAIDPool und Programme installieren")
     installed = (await inside("dpkg-query", "-W", "-f", "${Package}\\n")).split()
-    if live := [x for x in installed if re.match(LIVE, x)]:
+    if live := [x for x in installed if re.match(LIVE, x) or re.match(DROP, x)]:
         await inside("apt-get", "purge", "-y", *live)
     await inside("apt-get", "update")
     await inside("apt-get", "install", "-y", *BASE)
@@ -227,7 +232,7 @@ async def install(p, run, step, catalog):
             left.append(a["id"])
     run.write(T + "/etc/raidpool-os/pending.json", json.dumps({"apps": [a for a in apps if a["id"] in left]}, ensure_ascii=False))
     ha = p.get("ha") or {}
-    run.write(T + "/etc/raidpool-os/config.json", json.dumps({"ha": ha.get("url", ""), "windows": p.get("windows"), "users": {p["user"]: ha.get("user", "")}}, ensure_ascii=False))
+    run.write(T + "/etc/raidpool-os/config.json", json.dumps({"ha": ha.get("url", ""), "windows": p.get("windows"), "name": p["name"], "users": {p["user"]: ha.get("user", "")}}, ensure_ascii=False))
     if ha.get("refresh"):   # einmalige Übergabe der Anmeldung an die Startseite, dort verschlüsselt abgelegt und hier gelöscht
         path = f"/home/{p['user']}/.local/share/raidpool-os/enroll.json"
         run.write(T + path, json.dumps({"refresh": ha["refresh"]}), 0o600)
@@ -243,7 +248,46 @@ async def install(p, run, step, catalog):
     # Zweiter Startweg für Rechner, die den Eintrag im UEFI vergessen
     await inside("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi", "--uefi-secure-boot", "--removable", "--no-nvram")
     await inside("update-grub")
+    if win:
+        step("windows", "Windows 11 laden", "Fast fertig")
+        t = 0
+        while not win.done() and t < 45 * 60:
+            pct = share()
+            step(note=f"{pct} % von rund 7 GB", share=pct / 100)
+            await asyncio.wait({win}, timeout=2)
+            t += 2
+        await stop(run, win)
+        run.write(WIN + "/auto", "")   # beim ersten Start geht es im Hintergrund weiter
     await finish(run, crypt)
+
+
+WIN = T + "/var/lib/raidpool-os/windows"
+LOADER = "/usr/share/raidpool-setup/windows.py"
+
+
+async def windows(run):
+    """Windows direkt bei Microsoft laden. Klappt das nicht, holt es der fertige Laptop nach."""
+    for _ in range(3):
+        try:
+            return await run("env", "RPOS_WINDOWS=" + WIN, "python3", LOADER, "load")
+        except Exception as x:
+            run.log(f"Windows 11: {x}")
+            await asyncio.sleep(0 if run.dry else 5)
+
+
+def share():
+    try:
+        with open(WIN + "/state.json") as fh:
+            return int(json.load(fh).get("pct", 0))
+    except (OSError, ValueError):
+        return 0
+
+
+async def stop(run, win):
+    """Der Download darf den Datenträger beim Aushängen nicht mehr benutzen. Ein angefangener geht später weiter."""
+    win.cancel()
+    await asyncio.gather(win, return_exceptions=True)
+    await run("pkill", "-f", LOADER, ok=(0, 1))
 
 
 async def finish(run, crypt):
@@ -257,7 +301,7 @@ async def finish(run, crypt):
 
 async def clean(run):
     """Nach einem Fehler aufräumen, damit ein neuer Versuch sauber beginnt."""
-    for c in (["umount", "-R", "-l", T], ["umount", "-R", "-l", "/run/rp/all"], ["umount", "-l", "/run/rp/iso"], ["cryptsetup", "close", "raidpool"]):
+    for c in (["pkill", "-f", LOADER], ["umount", "-R", "-l", T], ["umount", "-R", "-l", "/run/rp/all"], ["umount", "-l", "/run/rp/iso"], ["cryptsetup", "close", "raidpool"]):
         try:
             await run(*c)
         except Exception:

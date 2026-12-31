@@ -20,7 +20,7 @@ for i in range(1, 6):
 (H / "Videos/Familie/Garten.mp4").write_bytes(bytes(90000))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop/lib"))
 import osserver as o  # noqa: E402
-A = [("Google Chrome", "Network", "google-chrome", "#5aa2ff"), ("VLC", "AudioVideo", "vlc", "#ff8a3c"), ("ArtCraft", "Graphics", "palette", "#ff7eb0"), ("LibreOffice Writer", "Office", "file-document-outline", "#5aa2ff"), ("LibreOffice Calc", "Office", "table-large", "#5fd08a"), ("Netflix", "AudioVideo", "netflix", "#f0605e"), ("YouTube", "AudioVideo", "youtube", "#f0605e"), ("RAIDPool Dateien", "Utility", "folder", "#ffb060"), ("Rechner", "Utility", "calculator", "#a98bff"), ("Steam", "Game", "steam", "#8d919b"), ("Spotify", "AudioVideo", "spotify", "#5fd08a"), ("Terminal", "System", "console", "#5a6274")]
+A = [("Google Chrome", "Network", "google-chrome", "#5aa2ff"), ("VLC", "AudioVideo", "vlc", "#ff8a3c"), ("ArtCraft", "Graphics", "palette", "#ff7eb0"), ("WordCraft", "Office", "file-document-outline", "#5aa2ff"), ("LibreOffice Calc", "Office", "table-large", "#5fd08a"), ("Netflix", "AudioVideo", "netflix", "#f0605e"), ("YouTube", "AudioVideo", "youtube", "#f0605e"), ("RAIDPool Dateien", "Utility", "folder", "#ffb060"), ("Rechner", "Utility", "calculator", "#a98bff"), ("Steam", "Game", "steam", "#8d919b"), ("Spotify", "AudioVideo", "spotify", "#5fd08a"), ("Terminal", "System", "console", "#5a6274")]
 CALLS = []
 exec((Path(__file__).parent / "fake_flathub.py").read_text(), {})
 import store  # noqa: E402
@@ -50,7 +50,7 @@ class Fake(o.Desk):
     def launch(self, i): CALLS.append(["launch", i])  # noqa: E704
     def shell(self, m, a=None):
         if m != "List": CALLS.append([m, a])  # noqa: E701
-        return [json.dumps([{"id": 11, "title": "Bericht – Writer", "app": "LibreOffice Writer", "name": "LibreOffice Writer", "active": True, "min": False}, {"id": 12, "title": "Neuer Tab", "app": "Google Chrome", "name": "Chrome", "active": False, "min": True}])]
+        return [json.dumps([{"id": 11, "title": "Bericht – WordCraft", "app": "WordCraft", "name": "WordCraft", "active": True, "min": False}, {"id": 12, "title": "Neuer Tab", "app": "Google Chrome", "name": "Chrome", "active": False, "min": True}])]
 
 
 async def state(): return {"battery": 82, "charging": False, "net": {"kind": "wifi", "name": "Zuhause"}, "volume": 45, "mute": False}  # noqa: E704
@@ -70,6 +70,12 @@ class S(o.OsStart):
         return await super().os(q, path)
 
 
+SCR = [{"id": "eDP-1", "n": "Eingebaut", "inside": True, "now": 100, "steps": [100, 125, 150, 175, 200]}, {"id": "DP-3", "n": "DELL 27", "inside": False, "now": 150, "steps": [100, 125, 150, 175, 200, 250, 300]}]
+o.screen.show = lambda _g: SCR
+
+
+def scale(_g, i, p): next(x for x in SCR if x["id"] == i)["now"] = p  # noqa: E704
+o.screen.change = scale
 s = S()
 print(s.key, flush=True)
 asyncio.run(s.run())

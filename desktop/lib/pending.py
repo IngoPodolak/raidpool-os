@@ -4,11 +4,15 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import urllib.request
 from pathlib import Path
 
 LIST = Path("/etc/raidpool-os/pending.json")
 KEY, SRC = Path("/usr/share/keyrings/google-chrome.asc"), Path("/etc/apt/sources.list.d/google-chrome.list")
+
+
+WAIT, WEB = ["-o", "DPkg::Lock::Timeout=1800"], Path("/usr/share/applications/raidpool-web-whatsapp.desktop")
 
 
 def run(*c):
@@ -23,8 +27,8 @@ def get(url):
 def chrome(_):
     KEY.write_bytes(get("https://dl.google.com/linux/linux_signing_key.pub"))
     SRC.write_text(f"deb [arch=amd64 signed-by={KEY}] https://dl.google.com/linux/chrome/deb/ stable main\n")
-    run("apt-get", "update", "-q")
-    run("apt-get", "install", "-yq", "google-chrome-stable")
+    run("apt-get", *WAIT, "update", "-q")
+    run("apt-get", *WAIT, "install", "-yq", "google-chrome-stable")
 
 
 def asset(rel, pattern):
@@ -39,7 +43,7 @@ def github(repo, pattern):
         raise ValueError(f"Prüfsumme von {repo} fehlt oder stimmt nicht")
     f = Path("/var/cache/raidpool-os-paket.deb")
     f.write_bytes(data)
-    run("apt-get", "install", "-yq", str(f))
+    run("apt-get", *WAIT, "install", "-yq", str(f))
     f.unlink()
 
 
@@ -55,16 +59,59 @@ def whatsapp(_):
     github("IngoPodolak/Whatsapp-Linux", r"^whatsapp-linux.*_amd64\.deb$")
 
 
+def craft(a):
+    """Programm der ArtCraft-Suite. Updates bietet später der ArtCraft Launcher an."""
+    if not re.fullmatch(r"[a-z]+", a["id"]):
+        raise ValueError("Unbekanntes Programm")
+    github("storytold/" + a["id"], rf"^{a['id']}-[\d.]+-linux-x86_64\.deb$")
+
+
+def brave(_):
+    """Chrome ist der Browser. Brave aus der Grundlage geht erst, wenn Chrome da ist."""
+    if not Path("/usr/bin/google-chrome-stable").exists():
+        chrome(_)
+    purge(r"brave-.*")
+
+
+def purge(pattern):
+    r = subprocess.run(["dpkg-query", "-W", "-f", "${Package}\n"], capture_output=True, text=True).stdout.split()
+    if l := [x for x in r if re.fullmatch(pattern, x)]:
+        gone = set(re.findall(r"^(?:Remv|Purg) (\S+)", subprocess.run(["apt-get", "-s", "purge", *l], capture_output=True, text=True).stdout, re.M))
+        if gone & {"gnome-shell", "gdm3", "raidpool-os", "network-manager", "google-chrome-stable"}:
+            raise ValueError("Entfernen würde das System beschädigen")
+        run("apt-get", *WAIT, "purge", "-yq", *l)
+
+
+def swap(a):
+    """WhatsApp im Browserfenster durch die eigene App ersetzen."""
+    whatsapp(a)
+    WEB.unlink(missing_ok=True)
+
+
 def flatpak(a):
     run("flatpak", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo")
     run("flatpak", "install", "-y", "--noninteractive", "flathub", *a["pkg"])
 
 
 def apt(a):
-    run("apt-get", "install", "-yq", *a["pkg"])
+    run("apt-get", *WAIT, "install", "-yq", *a["pkg"])
 
 
-HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "flatpak": flatpak, "apt": apt}
+HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "craft": craft, "brave": brave, "swap": swap, "flatpak": flatpak, "apt": apt}
+
+
+def migrate():
+    """Nach einem Update aus älteren Fassungen: vormerken, was dort noch fehlte. Der Dienst erledigt es danach."""
+    try:
+        l = json.loads(LIST.read_text())["apps"]
+    except (OSError, ValueError, KeyError):
+        l = []
+    have = {a["id"] for a in l}
+    if "brave" not in have:
+        l.append({"id": "brave", "n": "Chrome statt Brave", "how": "brave"})
+    if WEB.exists() and "whatsapp" not in have:
+        l.append({"id": "whatsapp", "n": "WhatsApp", "how": "swap"})
+    LIST.write_text(json.dumps({"apps": l}, ensure_ascii=False))
 
 
 def main():
@@ -82,4 +129,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    migrate() if sys.argv[1:] == ["migrate"] else main()

@@ -16,7 +16,7 @@ from . import VERSION, desktop, ha, net, proxmox, system
 from .plan import Bad, check
 
 HERE = Path(__file__).resolve().parents[1]
-STEPS = {"desktop": [("disk", 2), ("load", 30), ("unpack", 14), ("configure", 4), ("packages", 40), ("boot", 10)], "server": [("load", 70), ("prepare", 25), ("handover", 5)]}
+STEPS = {"desktop": [("disk", 2), ("load", 30), ("unpack", 14), ("configure", 4), ("packages", 36), ("boot", 6), ("windows", 8)], "server": [("load", 70), ("prepare", 25), ("handover", 5)]}
 
 
 class Setup:
@@ -189,7 +189,7 @@ class Setup:
         try:
             if self.a.demo and self.a.slow:
                 for k, _ in STEPS[self.mode]:
-                    self.step(k, {"disk": "Datenträger vorbereiten", "load": "System laden", "unpack": "System auspacken", "configure": "System einrichten", "packages": "RAIDPool und Programme installieren", "boot": "Startvorgang einrichten", "prepare": "Antworten beilegen", "handover": "Installer starten"}[k])
+                    self.step(k, {"disk": "Datenträger vorbereiten", "load": "System laden", "unpack": "System auspacken", "configure": "System einrichten", "packages": "RAIDPool und Programme installieren", "boot": "Startvorgang einrichten", "windows": "Windows 11 laden", "prepare": "Antworten beilegen", "handover": "Installer starten"}[k])
                     for i in range(10):
                         self.step(share=i / 10)
                         await asyncio.sleep(self.a.slow)

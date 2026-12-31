@@ -73,6 +73,22 @@ RestartSec=120
 [Install]
 WantedBy=multi-user.target
 X
+cat > "$B/usr/lib/systemd/system/raidpool-windows.service" <<'X'
+[Unit]
+Description=RAIDPool OS: Windows 11 im Hintergrund laden und installieren
+After=network-online.target libvirtd.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/raidpool-os/windows/auto
+[Service]
+Type=oneshot
+UMask=0002
+ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/windows.py auto
+TimeoutStartSec=6h
+Restart=on-failure
+RestartSec=300
+[Install]
+WantedBy=multi-user.target
+X
 for u in update:run check:check; do
 HOLD=; [ "$u" = update:run ] && HOLD="/usr/bin/systemd-inhibit --what=sleep:shutdown:handle-lid-switch --who=RAIDPool --why=Updates "
 cat > "$B/usr/lib/systemd/system/raidpool-${u%:*}.service" <<X
@@ -103,6 +119,9 @@ one raidpool-face@ "Gesicht anlernen" "face.py learn %i"
 one raidpool-faceoff@ "Gesicht löschen" "face.py forget %i"
 cat > "$B/usr/share/applications/raidpool-mimeapps.list" <<'X'
 [Default Applications]
+x-scheme-handler/http=google-chrome.desktop
+x-scheme-handler/https=google-chrome.desktop
+text/html=google-chrome.desktop
 inode/directory=raidpool-files.desktop
 video/mp4=vlc.desktop
 video/x-matroska=vlc.desktop
@@ -141,7 +160,7 @@ Section: gnome
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils
-Recommends: raidpool-linux, python3-opencv, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
+Recommends: raidpool-linux, xorriso, python3-opencv, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
  Sitzung für GNOME, in der die RAIDPool-Startseite der Schreibtisch ist.
@@ -154,7 +173,11 @@ pam-auth-update --package
 glib-compile-schemas /usr/share/glib-2.0/schemas || true
 command -v dconf >/dev/null && dconf update || true
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
-systemctl enable raidpool-pending.service raidpool-stand.service raidpool-check.timer >/dev/null 2>&1 || true
+systemctl enable raidpool-windows.service raidpool-pending.service raidpool-stand.service raidpool-check.timer >/dev/null 2>&1 || true
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.4.0; then
+  python3 /usr/lib/raidpool-os/lib/pending.py migrate || true
+  systemctl start --no-block raidpool-pending.service >/dev/null 2>&1 || true
+fi
 exit 0
 X
 cat > "$B/DEBIAN/prerm" <<'X'
