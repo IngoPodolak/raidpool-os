@@ -47,7 +47,7 @@ export default class RaidpoolShell extends Extension {
         this._on(Main.layoutManager, "monitors-changed", () => {
             this._tries = 0;
             this._place();
-            this._dock?.place();
+            this._dock?._safe(() => this._dock.place());
         });
         this._on(global.display, "window-created", (_d, w) => this._adopt(w));
         this._on(global.display, "notify::focus-window", () => this._changed());
@@ -71,16 +71,43 @@ export default class RaidpoolShell extends Extension {
         this._place();
     }
 
-    // Etwas ist schiefgegangen: Die Leiste der Startseite übernimmt
+    // Was die Startseite zuletzt geschickt hat, reicht für eine neue Leiste, auch wenn die Startseite selbst gerade nicht antwortet
+    _feed(d) {
+        Object.assign(this._pics ??= {}, d.pics);
+        if (d.l)
+            this._last = d;
+        this._dock?.take(d, this._wins?.scale ?? 1);
+    }
+
+    // Etwas ist schiefgegangen, etwa beim Aufwachen des Bildschirms: Leiste neu aufbauen. Klappt das mehrmals nicht, übernimmt die der Startseite
     dockGone() {
-        const d = this._dock;
+        const d = this._dock, now = GLib.get_monotonic_time();
         this._dock = null;
+        this._falls = (this._falls ?? []).filter(t => now - t < 60e6);
+        this._falls.push(now);
+        if (this._falls.length < 4 && !this._again) {
+            this._again = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
+                this._again = 0;
+                try {
+                    this._dock = new Leiste(this);
+                    if (this._last) {
+                        this._dock.take({...this._last, pics: this._pics}, this._wins?.scale ?? 1);
+                        this._ready && this._dock?.show();
+                    }
+                } catch (e) {
+                    logError(e, "Leiste neu");
+                    this.dockGone();
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        }
         try {
             d?.destroy();
         } catch (e) {
             logError(e, "Leiste");
         }
-        this.tell({k: "dock", do: "gone"});
+        if (!this._again)
+            this.tell({k: "dock", do: "gone"});
     }
 
     get ready() {
@@ -115,6 +142,9 @@ export default class RaidpoolShell extends Extension {
     }
 
     disable() {
+        if (this._again)
+            GLib.source_remove(this._again);
+        this._again = 0;
         this._dock?.destroy();
         this._dock = null;
         this._wins.destroy();
@@ -188,7 +218,7 @@ export default class RaidpoolShell extends Extension {
             this._own.set(d.own.path, {key: d.own.key, id: d.own.id, r: d.own.r});
         this._wins?.run(d, id => id ? this._find(id) : null);
         if (d.dock)
-            this._dock?.take(d.dock, this._wins?.scale ?? 1);
+            this._feed(d.dock);
         if (d.hello)
             this._changed();
     }

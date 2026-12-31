@@ -39,6 +39,8 @@ def codecs():
 
 
 os.environ.setdefault("GST_PLUGIN_FEATURE_RANK", ",".join(f"{x}:300" for x in ("vah264dec", "vah265dec", "vavp9dec", "vaav1dec")))   # Grafik vor Prozessor
+# WebKit zeichnet sonst im Takt des Bildschirms. Schaltet der sich ab, bleibt die Seite auch nach dem Aufwecken stehen
+os.environ.setdefault("WEBKIT_FORCE_VBLANK_TIMER", "1")
 CODECS = codecs()
 URL = os.environ.get("RPOS_URL", "http://localhost:8790/")
 HOME = Path(GLib.get_user_data_dir()) / "raidpool-os"
@@ -91,6 +93,7 @@ class View(Gtk.Application):
             v.evaluate_javascript("(b=>{b.style.outline='1px solid transparent';b.style.transform='translateZ(0)';requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.outline=b.style.transform=''}))})(document.getElementById('wp')||document.body)", -1, None, None, None, None)
             return False
         w.connect("size-allocate", sized)
+        w.get_screen().connect("monitors-changed", lambda *_: self.wake())
         w.add(v)
         w.show_all()
         todo = [("rpos", HOME / "key", False), ("rps", HOME / "first-cookie", True)]
@@ -189,6 +192,42 @@ class View(Gtk.Application):
             del self.kids[k.key]
         if self.spare is k:
             self.spare = None
+
+    waking = 0
+
+    def wake(self):
+        """Bildschirm ging aus, an oder wurde gewechselt: Zeichnet jede Ansicht noch? Wenn nicht, wird sie neu geladen."""
+        if self.waking:
+            GLib.source_remove(self.waking)
+
+        def look():
+            self.waking = 0
+            if Gdk.Display.get_default().get_n_monitors() > 0:
+                for v in [self.view, *(k.view for k in self.kids.values())]:
+                    self.alive(v)
+            return False
+        self.waking = GLib.timeout_add(3000, look)
+
+    def alive(self, v):
+        seen = []
+
+        def done(_v, r):
+            try:
+                seen.append(v.call_async_javascript_function_finish(r).to_boolean())
+            except GLib.Error:
+                pass
+
+        def check():
+            if not seen:
+                print("Ansicht steht nach dem Aufwachen still, wird neu geladen", flush=True)
+                for k in self.kids.values():
+                    if k.view is v:   # bekommt danach wieder denselben Inhalt
+                        k.ready, k.todo = False, [k.now] if k.now else []
+                v.load_uri(URL)
+            return False
+        v.queue_draw()
+        v.call_async_javascript_function("return await new Promise((y)=>{requestAnimationFrame(()=>requestAnimationFrame(()=>y(true)))})", -1, None, None, None, None, done)
+        GLib.timeout_add(6000, check)
 
     def fresh_kids(self, _v, event):
         """Lädt die Startseite neu, etwa nach einem Update, dann auch ihre Fenster."""
