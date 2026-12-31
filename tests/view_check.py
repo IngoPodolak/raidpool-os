@@ -160,6 +160,15 @@ for(let k=0;k<d.length-8;k+=4)if((k/4)%w<w-1)m=Math.max(m,Math.abs(d[k+1]-d[k+5]
     yield 2500
     say("Fremde Seite geht an den Browser", OUT == [fremd])
     say("Schreibtisch bleibt stehen", app.view.get_uri().startswith(view.URL) and (yield from js("return window.__mark")) == 2)
+    # Ruhezustand: Danach wird die Ansicht erneuert, außer es steht gerade Text in einem Feld
+    yield from js("window.alt = 1; const t = document.createElement('textarea'); t.id = 'probe'; document.body.append(t); t.value = 'halber Satz'; return 1")
+    app.alive(app.view, True)
+    yield 4000
+    say("Angefangener Text übersteht das Aufwachen", (yield from js("return [window.alt ?? 0, document.querySelector('#probe')?.value ?? '']")) == [1, "halber Satz"])
+    yield from js("document.querySelector('#probe').remove(); return 1")
+    app.alive(app.view, True)
+    yield 9000
+    say("Nach dem Aufwachen ist die Ansicht frisch geladen", (yield from js("return [window.alt ?? 0, !!document.querySelector('#dock')]")) == [0, True])
     app.quit()
 
 

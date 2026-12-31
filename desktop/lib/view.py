@@ -42,6 +42,12 @@ os.environ.setdefault("GST_PLUGIN_FEATURE_RANK", ",".join(f"{x}:300" for x in ("
 # WebKit zeichnet sonst im Takt des Bildschirms. Schaltet der sich ab, bleibt die Seite auch nach dem Aufwecken stehen
 os.environ.setdefault("WEBKIT_FORCE_VBLANK_TIMER", "1")
 CODECS = codecs()
+# Zeichnet die Seite noch? „leer“: ein gemaltes Quadrat kommt leer zurück. „text“: Der Benutzer schreibt gerade etwas
+ALIVE = """await new Promise((y)=>requestAnimationFrame(()=>requestAnimationFrame(y)));
+const c=document.createElement("canvas");c.width=c.height=600;const g=c.getContext("2d");g.fillStyle="#f00";g.fillRect(0,0,600,600);
+if(g.getImageData(300,300,1,1).data[0]<200)return "leer";
+const all=(d)=>[...d.querySelectorAll("textarea,input,[contenteditable]")].concat(...[...d.querySelectorAll("iframe")].map((f)=>{try{return f.contentDocument?all(f.contentDocument):[]}catch{return []}}));
+return all(document).some((e)=>e.isContentEditable?e.textContent.trim():!["checkbox","radio","range","color","hidden","button","submit"].includes(e.type)&&e.value&&e.value!==e.defaultValue)?"text":"gut";"""
 URL = os.environ.get("RPOS_URL", "http://localhost:8790/")
 HOME = Path(GLib.get_user_data_dir()) / "raidpool-os"
 LOADS = Path(GLib.get_user_runtime_dir()) / "raidpool-downloads.json"
@@ -94,6 +100,11 @@ class View(Gtk.Application):
             return False
         w.connect("size-allocate", sized)
         w.get_screen().connect("monitors-changed", lambda *_: self.wake())
+        try:
+            self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+            self.bus.signal_subscribe("org.freedesktop.login1", "org.freedesktop.login1.Manager", "PrepareForSleep", "/org/freedesktop/login1", None, Gio.DBusSignalFlags.NONE, self.slept)
+        except GLib.Error as e:
+            print("Ruhezustand wird nicht gemeldet:", e.message, flush=True)
         w.add(v)
         w.show_all()
         todo = [("rpos", HOME / "key", False), ("rps", HOME / "first-cookie", True)]
@@ -131,7 +142,7 @@ class View(Gtk.Application):
         v.connect("create", self.popup)
         v.connect("load-failed", self.again)
         v.connect("load-changed", self.leave)
-        v.connect("web-process-terminated", lambda *_: v.load_uri(URL))
+        v.connect("web-process-terminated", self.reborn)
         v.connect("context-menu", lambda *_: "--debug" not in sys.argv)
         return v
 
@@ -208,26 +219,39 @@ class View(Gtk.Application):
             return False
         self.waking = GLib.timeout_add(3000, look)
 
-    def alive(self, v):
+    def slept(self, _c, _s, _p, _i, _n, args):
+        """Aus dem Ruhezustand zurück: Was in der Grafikkarte lag, kann verloren sein. Dann fehlen Schrift und Symbole, obwohl die Seite sonst läuft."""
+        if not args.unpack()[0]:
+            GLib.timeout_add(2000, lambda: [self.alive(v, True) for v in self.views()] and False)
+
+    def views(self):
+        return [self.view, *(k.view for k in self.kids.values()), *([self.spare.view] if self.spare else [])]
+
+    def alive(self, v, slept=False):
+        """Zeichnet die Ansicht noch? Nach dem Ruhezustand wird sie immer erneuert, außer es steht gerade Text in einem Feld, der sonst weg wäre."""
         seen = []
 
         def done(_v, r):
             try:
-                seen.append(v.call_async_javascript_function_finish(r).to_boolean())
+                seen.append(v.call_async_javascript_function_finish(r).to_string())
             except GLib.Error:
                 pass
 
         def check():
-            if not seen:
-                print("Ansicht steht nach dem Aufwachen still, wird neu geladen", flush=True)
-                for k in self.kids.values():
-                    if k.view is v:   # bekommt danach wieder denselben Inhalt
-                        k.ready, k.todo = False, [k.now] if k.now else []
-                v.load_uri(URL)
+            if not seen or seen[0] == "leer" or (slept and seen[0] != "text"):
+                print("Ansicht nach dem Aufwachen erneuert:", seen[0] if seen else "steht still", flush=True)
+                v.terminate_web_process()   # meldet sich gleich über reborn
             return False
         v.queue_draw()
-        v.call_async_javascript_function("return await new Promise((y)=>{requestAnimationFrame(()=>requestAnimationFrame(()=>y(true)))})", -1, None, None, None, None, done)
-        GLib.timeout_add(6000, check)
+        v.call_async_javascript_function(ALIVE, -1, None, None, None, None, done)
+        GLib.timeout_add(1500 if slept else 6000, check)
+
+    def reborn(self, v, *_):
+        """Der Prozess hinter einer Ansicht ist weg. Sie lädt neu und bekommt danach wieder denselben Inhalt."""
+        for k in [*self.kids.values(), *([self.spare] if self.spare else [])]:
+            if k.view is v:
+                k.ready, k.todo = False, [k.now] if k.now else []
+        v.load_uri(URL)
 
     def fresh_kids(self, _v, event):
         """Lädt die Startseite neu, etwa nach einem Update, dann auch ihre Fenster."""

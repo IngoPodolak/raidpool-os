@@ -120,6 +120,8 @@ export class Leiste {
                 return this.tell({do: "here", neu: 2});
             for (const [n, b] of Object.entries(d.pics ?? {}))
                 this._pics.set(n, this._picture(b));
+            if (Object.keys(d.pics ?? {}).length)
+                this._skey = "";   // neue Bilder, also auch das Statusfeld neu zeichnen
             if (d.apps)
                 this.apps = d.apps;
             if (d.more)

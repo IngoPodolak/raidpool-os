@@ -6,6 +6,7 @@ import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Keyboard from "resource:///org/gnome/shell/ui/status/keyboard.js";
+import * as LoginManager from "resource:///org/gnome/shell/misc/loginManager.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
 import {Aufnahme} from "./aufnahme.js";
@@ -82,6 +83,8 @@ export default class RaidpoolShell extends Extension {
             };
         if (!keep)
             this._keys();
+        this._on(global.display, "gl-video-memory-purged", () => this._woke());
+        this._on(LoginManager.getLoginManager(), "prepare-for-sleep", (_m, down) => down || this._woke());
         this._place();
         if (keep) {
             if (this._last)
@@ -133,6 +136,27 @@ export default class RaidpoolShell extends Extension {
         if (d.l)
             this._last = d;
         this._dock?.take(d, this._wins?.scale ?? 1);
+    }
+
+    // Nach dem Ruhezustand kann der Speicher der Grafikkarte leer sein. GNOME erneuert dann nur seine eigenen Bilder, unsere Symbole blieben weg
+    _fresh() {
+        if (this._last)
+            this._feed({...this._last, pics: this._pics});
+        this._feed({hello: 1});
+        global.stage.queue_redraw();
+    }
+
+    _woke() {
+        if (this._up)
+            GLib.source_remove(this._up);
+        let n = 0;
+        this._up = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {   // einmal gleich und noch einmal, wenn alles zur Ruhe gekommen ist
+            this._fresh();
+            if (++n < 4)
+                return GLib.SOURCE_CONTINUE;
+            this._up = 0;
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     // Etwas ist schiefgegangen, etwa beim Aufwachen des Bildschirms: Leiste neu aufbauen. Klappt das mehrmals nicht, übernimmt die der Startseite
@@ -204,6 +228,9 @@ export default class RaidpoolShell extends Extension {
         if (this._first)
             GLib.source_remove(this._first);
         this._first = 0;
+        if (this._up)
+            GLib.source_remove(this._up);
+        this._up = 0;
         if (this._back)
             GLib.source_remove(this._back);
         this._back = 0;

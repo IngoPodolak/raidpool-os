@@ -157,6 +157,11 @@ is_("Nach dem Entsperren ist die Leiste wieder da", "true,true" in str(ev("(d =>
 n = own("files")["min"]
 dock("files")
 is_("und sie kennt die offenen Fenster", soon(lambda: own("files")["min"] != n, 4))
+PICS = "const D = Main.extensionManager.lookup('raidpool-shell@raidpool').stateObj._dock, all = (a, l = []) => {if (/ImageContent/.test(String(a.content))) l.push(a.content); a.get_children().forEach(x => all(x, l)); return l;}, now = [...all(D._stat), ...all(D._front), ...all(D._root)];"
+ev(PICS + "global._old = new Set(now); 1")
+ev("global.display.emit('gl-video-memory-purged'); 1")   # Grafikspeicher weg, wie nach dem Ruhezustand
+time.sleep(6)
+is_("Nach dem Ruhezustand sind alle Symbole neu", "0,true" in str(ev(PICS + "[now.filter(x => global._old.has(x)).length, now.length > 9].join()")))
 ev("Main.extensionManager.lookup('raidpool-shell@raidpool').stateObj.dockGone(); 1")
 time.sleep(1)
 is_("Ohne native Leiste geht alles weiter", own("settings") is not None)
