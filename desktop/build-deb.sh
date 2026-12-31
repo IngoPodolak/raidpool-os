@@ -10,9 +10,24 @@ mkdir -p "$B/DEBIAN" "$L/start" "$B/usr/bin" "$B/usr/share/gnome-shell/extension
   "$B/usr/share/icons/hicolor/scalable/apps" "$B/etc/raidpool-os" "$B/usr/share/glib-2.0/schemas" "$B/usr/lib/tmpfiles.d" "$B/usr/share/raidpool-os" "$B/etc/dconf/db/gdm.d" "$B/usr/share/polkit-1/rules.d" "$B/usr/share/applications"
 echo "$V" > "$L/version"
 install -m 644 data/raidpool.rules "$B/usr/share/polkit-1/rules.d/40-raidpool.rules"
-cp -r "$START/." "$L/start/"; cp -r lib web "$L/"; find "$L" -name __pycache__ -prune -exec rm -rf {} +
+cp -r "$START/." "$L/start/"; cp -r lib web player "$L/"; find "$L" -name __pycache__ -prune -exec rm -rf {} +
 chmod 755 "$L"/lib/*.py
 ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
+ln -s ../lib/raidpool-os/lib/player.py "$B/usr/bin/raidpool-player"
+install -D -m 644 data/hintergrund.jpg "$B/usr/share/raidpool-os/hintergrund.jpg"
+cat > "$B/usr/share/applications/raidpool-player.desktop" <<'X'
+[Desktop Entry]
+Type=Application
+Name=RAIDPool Player
+Comment=Videos in jedem Format
+Exec=raidpool-player %U
+Icon=raidpool-web
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/webm;video/mpeg;video/mp2t;video/x-ms-wmv;
+X-RAIDPool-Icon=play-circle
+X-RAIDPool-Color=#5aa2ff
+StartupWMClass=raidpool-player
+X
 cp -r extension "$B/usr/share/gnome-shell/extensions/raidpool-shell@raidpool"
 install -m 644 data/pam-raidpool "$B/usr/share/pam-configs/raidpool"
 install -m 644 data/pam-face "$B/usr/share/pam-configs/raidpool-face"
@@ -21,7 +36,21 @@ install -D -m 755 data/initramfs-hook "$B/usr/share/initramfs-tools/hooks/raidpo
 install -m 644 "$START/web/icon.svg" "$B/usr/share/icons/hicolor/scalable/apps/raidpool-os.svg"
 install -m 644 "$START/web/icon.svg" "$B/usr/share/icons/hicolor/scalable/apps/raidpool-web.svg"
 install -m 644 data/logo.svg "$B/usr/share/raidpool-os/logo.svg"
-printf "[org/gnome/login-screen]\nlogo='/usr/share/raidpool-os/logo.svg'\n" > "$B/etc/dconf/db/gdm.d/95-raidpool"
+P=file:///var/lib/raidpool-os/bild/hintergrund.jpg
+cat > "$B/etc/dconf/db/gdm.d/95-raidpool" <<X
+[org/gnome/login-screen]
+logo='/usr/share/raidpool-os/logo.svg'
+[com/ubuntu/login-screen]
+background-picture-uri='$P'
+background-size='cover'
+background-repeat='no-repeat'
+background-color='#0b0f18'
+[org/gnome/desktop/background]
+picture-uri='$P'
+picture-uri-dark='$P'
+picture-options='zoom'
+primary-color='#0b0f18'
+X
 cat > "$B/usr/share/gnome-shell/modes/raidpool.json" <<'X'
 {"parentMode": "user", "enabledExtensions": ["raidpool-shell@raidpool"], "panel": {"left": [], "center": [], "right": []}}
 X
@@ -123,14 +152,14 @@ x-scheme-handler/http=google-chrome.desktop
 x-scheme-handler/https=google-chrome.desktop
 text/html=google-chrome.desktop
 inode/directory=raidpool-files.desktop
-video/mp4=vlc.desktop
-video/x-matroska=vlc.desktop
-video/x-msvideo=vlc.desktop
-video/quicktime=vlc.desktop
-video/webm=vlc.desktop
-video/mpeg=vlc.desktop
-video/mp2t=vlc.desktop
-video/x-ms-wmv=vlc.desktop
+video/mp4=raidpool-player.desktop;vlc.desktop
+video/x-matroska=raidpool-player.desktop;vlc.desktop
+video/x-msvideo=raidpool-player.desktop;vlc.desktop
+video/quicktime=raidpool-player.desktop;vlc.desktop
+video/webm=raidpool-player.desktop;vlc.desktop
+video/mpeg=raidpool-player.desktop;vlc.desktop
+video/mp2t=raidpool-player.desktop;vlc.desktop
+video/x-ms-wmv=raidpool-player.desktop;vlc.desktop
 audio/mpeg=vlc.desktop
 audio/flac=vlc.desktop
 audio/x-wav=vlc.desktop
@@ -138,10 +167,20 @@ audio/mp4=vlc.desktop
 audio/ogg=vlc.desktop
 X
 echo 'd /var/lib/raidpool-os/windows 2775 root libvirt -' > "$B/usr/lib/tmpfiles.d/raidpool-windows.conf"
+printf 'd /var/lib/raidpool-os/bild 0775 root sudo -\nC /var/lib/raidpool-os/bild/hintergrund.jpg 0644 root sudo - /usr/share/raidpool-os/hintergrund.jpg\n' > "$B/usr/lib/tmpfiles.d/raidpool-bild.conf"
 cat > "$B/usr/share/glib-2.0/schemas/95_raidpool.gschema.override" <<'X'
 [org.gnome.desktop.interface:raidpool]
 color-scheme='prefer-dark'
 enable-hot-corners=false
+[org.gnome.desktop.input-sources:raidpool]
+sources=[('xkb', 'de')]
+[org.gnome.desktop.background:raidpool]
+picture-uri='file:///usr/share/raidpool-os/hintergrund.jpg'
+picture-uri-dark='file:///usr/share/raidpool-os/hintergrund.jpg'
+picture-options='zoom'
+primary-color='#0b0f18'
+[org.gnome.mutter:raidpool]
+attach-modal-dialogs=false
 [org.gnome.shell:raidpool]
 welcome-dialog-last-shown-version='9999'
 enabled-extensions=['raidpool-shell@raidpool', 'zorin-tiling-shell@zorinos.com']
@@ -160,7 +199,7 @@ Section: gnome
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils
-Recommends: raidpool-linux, xorriso, python3-opencv, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
+Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
  Sitzung für GNOME, in der die RAIDPool-Startseite der Schreibtisch ist.
@@ -171,7 +210,10 @@ cat > "$B/DEBIAN/postinst" <<'X'
 set -e
 pam-auth-update --package
 glib-compile-schemas /usr/share/glib-2.0/schemas || true
+T=$(sed -n 's/^XKBLAYOUT="\{0,1\}\([a-z]*\).*/\1/p' /etc/default/keyboard 2>/dev/null)
+printf "[org/gnome/desktop/input-sources]\nsources=[('xkb', '%s')]\n" "${T:-de}" > /etc/dconf/db/gdm.d/96-raidpool-tastatur || true
 command -v dconf >/dev/null && dconf update || true
+systemd-tmpfiles --create raidpool-bild.conf || true
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
 systemctl enable raidpool-windows.service raidpool-pending.service raidpool-stand.service raidpool-check.timer >/dev/null 2>&1 || true
 if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.4.0; then

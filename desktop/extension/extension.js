@@ -1,4 +1,5 @@
 // Macht die Startseite zum Schreibtisch: Sie liegt immer ganz unten und füllt den Bildschirm. Unten bleibt Platz für ihre Leiste.
+import Clutter from "gi://Clutter";
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import Meta from "gi://Meta";
@@ -14,6 +15,7 @@ const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="Minimize"><arg type="t" direction="in"/></method>
 <method name="Close"><arg type="t" direction="in"/></method>
 <method name="Home"/>
+<method name="Ready"/>
 <signal name="Changed"/>
 </interface></node>`;
 
@@ -23,6 +25,9 @@ export default class RaidpoolShell extends Extension {
         this._start = null;
         this._wait = 0;
         this._tries = 0;
+        this._ready = false;
+        this._calm = 0;
+        this._late = 0;
         // Die obere Leiste verschwindet ganz, auch der Platz, den sie freihält
         Main.layoutManager.removeChrome(Main.layoutManager.panelBox);
         Main.layoutManager.addChrome(Main.layoutManager.panelBox, {affectsStruts: false, trackFullscreen: false});
@@ -52,6 +57,12 @@ export default class RaidpoolShell extends Extension {
         if (this._wait)
             GLib.source_remove(this._wait);
         this._wait = 0;
+        if (this._late)
+            GLib.source_remove(this._late);
+        this._late = 0;
+        const a = this._start?.get_compositor_private();
+        if (a)
+            a.opacity = 255;
         for (const [o, id] of this._ids)
             o.disconnect(id);
         this._ids = [];
@@ -84,6 +95,7 @@ export default class RaidpoolShell extends Extension {
             if (this._start === w || !this._isStart(w))
                 return;
             this._start = w;
+            this._veil();
             w.stick();
             this._on(w, "raised", () => w.lower());
             this._on(w, "unmanaged", () => {
@@ -93,7 +105,10 @@ export default class RaidpoolShell extends Extension {
             });
             this._place();
             // Beim ersten Anzeigen kürzt GNOME große Fenster auf den freien Platz, danach nicht mehr
-            this._on(w, "shown", () => this._place());
+            this._on(w, "shown", () => {
+                this._veil();
+                this._place();
+            });
             this._on(w, "size-changed", () => this._later());
         };
         take();
@@ -105,6 +120,28 @@ export default class RaidpoolShell extends Extension {
         });
         void gone;
         this._changed();
+    }
+
+    // Bis die Startseite fertig gezeichnet ist, steht nur der Hintergrund da. Danach blendet sie weich ein
+    _veil() {
+        const a = this._ready ? null : this._start?.get_compositor_private();
+        if (!a)
+            return;
+        a.opacity = 0;
+        if (!this._late) {
+            this._late = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 9000, () => {
+                this._late = 0;
+                this.Ready();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    Ready() {
+        if (this._ready)
+            return;
+        this._ready = true;
+        this._start?.get_compositor_private()?.ease({opacity: 255, duration: 900, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD});
     }
 
     _place() {
@@ -126,6 +163,9 @@ export default class RaidpoolShell extends Extension {
             return;
         this._wait = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
             this._wait = 0;
+            if (GLib.get_monotonic_time() - this._calm > 2e6)
+                this._tries = 0;   // nach einer Pause zählt ein neuer Anlass, etwa ein Dialog
+            this._calm = GLib.get_monotonic_time();
             const m = Main.layoutManager.primaryMonitor, r = this._start?.get_frame_rect();
             if (m && r && (r.width !== m.width || r.height !== m.height || r.x !== m.x || r.y !== m.y) && this._tries++ < 20)
                 this._place();

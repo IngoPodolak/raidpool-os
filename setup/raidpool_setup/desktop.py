@@ -12,7 +12,7 @@ from . import net
 T = "/target"
 PKGS = "/usr/share/raidpool-setup/packages"
 CLIENT = "http://localhost:8790/"   # Adresse der Startseite auf dem fertigen Gerät, für die gilt die Anmeldung
-BASE = ["btrfs-progs", "fprintd", "libpam-fprintd", "python3-opencv", "console-setup", "kbd", "grub-efi-amd64-signed", "shim-signed", "cryptsetup-initramfs", "efibootmgr", "network-manager", "flatpak", "curl", "zstd",
+BASE = ["btrfs-progs", "fprintd", "libpam-fprintd", "python3-opencv", "mpv", "fonts-roboto", "console-setup", "kbd", "grub-efi-amd64-signed", "shim-signed", "cryptsetup-initramfs", "efibootmgr", "network-manager", "flatpak", "curl", "zstd",
         "language-pack-de", "language-pack-gnome-de", "hunspell-de-de", "linux-generic-hwe-24.04"]
 WINDOWS = ["qemu-system-x86", "qemu-utils", "ovmf", "swtpm", "swtpm-tools", "libvirt-daemon-system", "libvirt-clients", "virt-viewer", "xorriso"]
 # Aus der Grundlage: Chrome statt Brave, die ArtCraft-Suite statt LibreOffice

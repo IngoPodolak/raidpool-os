@@ -10,7 +10,7 @@ from aiohttp import web
 
 from start import start
 
-SHIM = """<script>window.rpLinux={version:%s};window.chrome=window.chrome||{};window.chrome.webview={postMessage:(m)=>{fetch("/pc/host",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(m)}).catch(()=>{});},addEventListener(){},removeEventListener(){}};</script>"""
+SHIM = """<script>window.rpLinux={version:%s};window.chrome=window.chrome||{};window.chrome.webview={postMessage:(m)=>{if(m&&m.cmd==="download"){const a=document.createElement("a");a.href=m.url;a.download=m.name||"";document.body.append(a);a.click();a.remove();return}fetch("/pc/host",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(m)}).catch(()=>{});},addEventListener(){},removeEventListener(){}};</script>"""
 KEEP = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition", "Cache-Control", "ETag", "Last-Modified")
 
 

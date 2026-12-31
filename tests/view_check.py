@@ -1,0 +1,150 @@
+"""Das echte Fenster (WebKitGTK) mit echter Maus: Seitentasten, Download, Video. Braucht Xvfb, openbox und xdotool.
+Aufruf: xvfb-run -s "-screen 0 1500x950x24" python3.12 tests/view_check.py STARTSEITE"""
+import json, os, subprocess, sys, tempfile, time  # noqa: E401
+from pathlib import Path
+R = Path(__file__).resolve().parents[1]
+T = Path(tempfile.mkdtemp())
+demo = T / "demo"
+demo.mkdir()
+srv = subprocess.Popen(["python3", str(R / "tests/desk_demo.py")], env={**os.environ, "RPOS_START": sys.argv[1], "RPOS_DEMO_HOME": str(demo), "XDG_RUNTIME_DIR": str(T)}, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+key = srv.stdout.readline().strip()
+os.environ.update(HOME=str(demo), XDG_DATA_HOME=str(T / "data"), XDG_RUNTIME_DIR=str(T), XDG_CONFIG_HOME=str(demo / ".config"), WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="1", WEBKIT_DISABLE_COMPOSITING_MODE="1", GDK_BACKEND="x11")
+(T / "data/raidpool-os").mkdir(parents=True)
+(T / "data/raidpool-os/key").write_text(key)
+wm = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)
+sys.path.insert(0, str(R / "desktop/lib"))
+import view  # noqa: E402
+from gi.repository import GLib  # noqa: E402
+app, ok, OUT = view.View(), True, []
+app.outside = OUT.append
+
+
+def js(code):
+    box = []
+    app.view.evaluate_javascript(f"JSON.stringify((()=>{{{code}}})()??null)", -1, None, None, None, lambda v, r: box.append(v.evaluate_javascript_finish(r).to_string()))
+    end = time.time() + 5
+    while not box and time.time() < end:
+        yield 20
+    return json.loads(box[0]) if box else None
+
+
+def until(code, sec=12):
+    end = time.time() + sec
+    while time.time() < end:
+        if v := (yield from js(code)):
+            return v
+        yield 250
+    return None
+
+
+def say(t, v):
+    global ok
+    ok = ok and bool(v)
+    print("ok  " if v else "FEHL", t, "" if v else repr(v), flush=True)
+
+
+FR = "const f=[...document.querySelectorAll('iframe')].find(x=>x.src.includes('/pc/'))?.contentDocument;if(!f)return null;"
+
+
+def at(expr):
+    return (yield from until(FR + f"const e={expr};if(!e)return null;const r=e.getBoundingClientRect(),q=[...document.querySelectorAll('iframe')].find(x=>x.src.includes('/pc/')).getBoundingClientRect();return r.width?[r.x+r.width/2+q.x,r.y+r.height/2+q.y]:null"))
+
+
+def click(p, *b):
+    subprocess.run(["xdotool", "mousemove", str(int(p[0])), str(int(p[1])), *b])
+
+
+def work():
+    yield 1500
+    say("Startseite steht", (yield from until("return !!document.querySelector('#dock .ow')")))
+    yield 1200
+    yield from js("document.querySelector('#dock [data-go=files]').click()")
+    row = "[...f.querySelectorAll('.fm-dn')].find(e=>e.textContent.includes('%s')&&e.getBoundingClientRect().height)"
+    tree = "[...f.querySelectorAll('.fm-tn *')].filter(e=>e.textContent.trim()==='%s'&&e.getBoundingClientRect().height).pop()"
+    for name in ("Videos", "Familie"):
+        p = yield from at((tree if name == "Videos" else row) % name)
+        say(f"Ordner {name} zu sehen", p)
+        if not p:
+            break
+        click(p, "click", "--repeat", "2", "--delay", "90", "1")
+        yield 1500
+    p = yield from at(row % "Garten.mp4")
+    say("Video zu sehen", p)
+    subprocess.run(["import", "-window", "root", "/tmp/view1.png"])
+    if p:
+        click(p, "click", "--repeat", "2", "--delay", "90", "1")
+        yield 1800
+        say("Video geht an den Player", (yield from until("const x=new XMLHttpRequest();x.open('GET','/x/os/calls',false);x.send();return x.responseText.includes('Garten.mp4')")))
+        say("Betrachter wieder zu", (yield from until(FR + "return !!f.querySelector('.fm-viewer[hidden]')")))
+        yield 500
+        click(p, "click", "8")
+        yield 1200
+        say("Maustaste Zurück", (yield from until(FR + f"return !({row % 'Garten.mp4'})&&!!({row % 'Familie'})", 4)))
+        click(p, "click", "9")
+        yield 1200
+        say("Maustaste Vor", (yield from until(FR + f"return !!({row % 'Garten.mp4'})", 4)))
+        yield from js("const a=document.createElement('a');" + "window.__mark=1;return 1")
+        p = yield from at(row % "Garten.mp4")
+        click(p, "click", "3")
+        yield 700
+        q = yield from at("[...f.querySelectorAll('button,a,li,div')].filter(e=>e.children.length<3&&/^\\s*(Herunterladen|Download)\\s*$/.test(e.textContent)&&e.getBoundingClientRect().height).pop()")
+        say("Menü mit Herunterladen", q)
+        subprocess.run(["import", "-window", "root", "/tmp/view2.png"])
+        if q:
+            click(q, "click", "1")
+            end = time.time() + 8
+            f = demo / "Downloads/Garten.mp4"
+            while time.time() < end and not (f.exists() and f.stat().st_size == 90000):
+                yield 200
+            say("Datei liegt in Downloads", f.exists() and f.stat().st_size == 90000)
+            yield 600
+            say("Download gemeldet", view.LOADS.exists() and json.loads(view.LOADS.read_text())[-1]["state"] == "done")
+            say("Seite nicht neu geladen", (yield from js("return window.__mark||0")) == 1)
+            yield 2500
+            yield from js("document.querySelector('#oss').click()")
+            yield 700
+            subprocess.run(["import", "-window", "root", "/tmp/view3.png"])
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(b"<h1>Fremd</h1>")
+
+        def log_message(self, *_):
+            pass
+    h = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=h.serve_forever, daemon=True).start()
+    fremd = f"http://127.0.0.1:{h.server_port}/search?q=wetter"
+    yield from js(f"window.__mark=2;location.href='{fremd}';return 1")
+    yield 2500
+    say("Fremde Seite geht an den Browser", OUT == [fremd])
+    say("Schreibtisch bleibt stehen", app.view.get_uri().startswith(view.URL) and (yield from js("return window.__mark")) == 2)
+    app.quit()
+
+
+gen = work()
+
+
+def tick():
+    try:
+        GLib.timeout_add(next(gen), tick)
+    except StopIteration:
+        app.quit()
+    except Exception as e:
+        say(repr(e), 0)
+        app.quit()
+    return False
+
+
+GLib.timeout_add(500, tick)
+GLib.timeout_add_seconds(100, lambda: (say("Zeit", 0), app.quit()) and False)
+try:
+    app.run([])
+finally:
+    srv.kill()
+    wm.kill()
+sys.exit(0 if ok else 1)

@@ -76,6 +76,7 @@ o.screen.show = lambda _g: SCR
 
 def scale(_g, i, p): next(x for x in SCR if x["id"] == i)["now"] = p  # noqa: E704
 o.screen.change = scale
+o.play = lambda url, name, cookie: CALLS.append(["play", url.split("?")[0], name, "rpos=" in cookie])
 s = S()
 print(s.key, flush=True)
 asyncio.run(s.run())

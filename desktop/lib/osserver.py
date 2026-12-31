@@ -130,6 +130,40 @@ def browser():
         logging.warning("Standardbrowser: %s", e)
 
 
+def play(url, name, cookie):
+    """Video in einem eigenen Fenster öffnen. Der Zugang steht in einer Datei, die nur der Benutzer lesen kann, nie auf der Kommandozeile."""
+    if not url.startswith(("/pc/", "/api/hassio_ingress/")) or re.search(r"[\x00-\x1f]", url + name + cookie):
+        raise ValueError("Dieses Video lässt sich nicht öffnen")
+    conf = Path(os.environ.get("XDG_RUNTIME_DIR") or HOME) / f"raidpool-player-{secrets.token_hex(4)}.conf"
+    for old in conf.parent.glob("raidpool-player-*.conf"):
+        if time.time() - old.stat().st_mtime > 60:
+            old.unlink(missing_ok=True)
+    quote = lambda v: f"%{len(v.encode())}%{v}"  # noqa: E731
+    secret(conf, f"http-header-fields-append={quote('Cookie: ' + cookie)}\nforce-media-title={quote(name[:200])}\n")
+    start(sys.executable, str(HERE / "player.py"), f"--conf={conf}", BASE + url)
+
+
+LOGIN = Path("/var/lib/raidpool-os/bild")
+LOADS = Path(os.environ.get("XDG_RUNTIME_DIR") or HOME) / "raidpool-downloads.json"   # schreibt view.py
+
+
+def keyboard():
+    """GNOME merkt sich beim ersten Anmelden manchmal die US-Belegung der Grundlage. Es gilt, was beim Einrichten eingestellt wurde."""
+    done = HOME / "tastatur"
+    try:
+        want = re.search(r'^XKBLAYOUT="?([a-z]{2,3})', Path("/etc/default/keyboard").read_text(), re.M)[1]
+        if done.exists() or want == "us":
+            return
+        get = subprocess.run(["gsettings", "get", "org.gnome.desktop.input-sources", "sources"], capture_output=True, text=True, timeout=10, check=True).stdout
+        have = re.findall(r"'xkb', '([^']+)'", get)
+        if not have or have[0].split("+")[0] == "us":   # eine zweite Belegung bleibt als Auswahl erhalten
+            l = [want, *[x for x in have if x.split("+")[0] not in (want, "us")]]
+            subprocess.run(["gsettings", "set", "org.gnome.desktop.input-sources", "sources", "[" + ", ".join(f"('xkb', '{x}')" for x in l) + "]"], timeout=10, check=True)
+        done.touch()
+    except (OSError, TypeError, subprocess.SubprocessError) as e:
+        logging.warning("Tastatur: %s", e)
+
+
 class Desk:
     def __init__(self):
         self.icons, self.theme = {}, None
@@ -206,6 +240,7 @@ class OsStart(server.Start):
         if not key.exists():
             secret(key, secrets.token_urlsafe(32))
         browser()
+        keyboard()
         self.key = key.read_text()
         if r := read(HOME / "enroll.json").get("refresh"):   # Anmeldung aus dem Setup einmalig übernehmen
             secret(HOME / "first-cookie", self.sessions.create(r))
@@ -264,11 +299,29 @@ class OsStart(server.Start):
 
     async def os(self, q, path):
         job = asyncio.to_thread
+        if path == "wall" and q.method == "POST":   # dasselbe Bild auch hinter der Startseite, für den Moment beim Anmelden
+            data = await q.content.read(12_000_000)
+            if not data.startswith(b"\xff\xd8"):
+                raise ValueError("Kein Bild")
+            f = HOME / f"hintergrund-{secrets.token_hex(3)}.jpg"
+            for old in HOME.glob("hintergrund-*.jpg"):
+                old.unlink()
+            f.write_bytes(data)
+            try:   # und auf dem Anmeldebildschirm, dann steht es vom Passwort bis zum Schreibtisch
+                (LOGIN / "neu.jpg").write_bytes(data)
+                (LOGIN / "neu.jpg").chmod(0o644)
+                (LOGIN / "neu.jpg").replace(LOGIN / "hintergrund.jpg")
+            except OSError as e:
+                logging.info("Bild für den Anmeldebildschirm: %s", e)
+            for k in ("picture-uri", "picture-uri-dark"):
+                await sh("gsettings", "set", "org.gnome.desktop.background", k, f.as_uri())
+            await sh("gsettings", "set", "org.gnome.desktop.background", "picture-options", "zoom")
+            return web.json_response({"ok": True})
         if q.method == "GET":
             if path == "state":
                 if built() != self.version:   # ein Update hat den Dienst ersetzt, systemd startet die neue Fassung
                     asyncio.get_running_loop().call_later(1, os.kill, os.getpid(), 15)
-                return web.json_response({**await state(), "version": self.version, "updates": len(updates()["list"]), "paired": self.paired()})
+                return web.json_response({**await state(), "version": self.version, "updates": len(updates()["list"]), "paired": self.paired(), "loads": read(LOADS, [])})
             if path == "store":
                 return web.json_response(await self.store.page(q.query.get("q", "")[:80], q.query.get("c", "")[:20]))
             if path == "store/icon":
@@ -300,6 +353,18 @@ class OsStart(server.Start):
             elif path == "window":
                 m = {"activate": "Activate", "minimize": "Minimize", "close": "Close"}[d["do"]]
                 await job(self.desk.shell, m, int(d["id"]))
+            elif path == "play":
+                await job(play, str(d["url"]), str(d.get("name") or "Video"), q.headers.get("Cookie", ""))
+            elif path == "ready":   # die Startseite steht, der Schreibtisch darf eingeblendet werden
+                await job(self.desk.shell, "Ready")
+            elif path == "load":
+                f = next((x["file"] for x in read(LOADS, []) if x["id"] == d["id"]), None)
+                if not f:
+                    raise ValueError("Diesen Download gibt es nicht mehr")
+                if d["do"] == "stop":
+                    LOADS.with_name(f"raidpool-stop-{int(d['id'])}").touch()
+                else:
+                    await job(start, "gio", "open", f if d["do"] == "open" else str(Path(f).parent))
             elif path == "home":
                 await job(self.desk.shell, "Home")
             elif path == "volume":

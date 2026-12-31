@@ -2,10 +2,15 @@
 """Fenster der Startseite. Größe und Lage bestimmt die Erweiterung raidpool-shell."""
 import json
 import os
+import re
 import sys
+import time
 from pathlib import Path
 
 import gi
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from start import start  # noqa: E402
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -15,6 +20,11 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Soup, WebKit2  # noqa: E402
 
 URL = os.environ.get("RPOS_URL", "http://localhost:8790/")
 HOME = Path(GLib.get_user_data_dir()) / "raidpool-os"
+LOADS = Path(GLib.get_user_runtime_dir()) / "raidpool-downloads.json"
+# Zurück und Vor an der Maus: WebKit reicht diese Tasten nicht weiter. Also bekommt die Stelle unter dem Zeiger sie von hier, auch in eingebetteten Seiten
+SIDE = """((x,y,n)=>{let d=document,e;for(;;){e=d.elementFromPoint(x,y);if(!e||e.tagName!=="IFRAME")break;let k;try{k=e.contentDocument}catch{}if(!k)break;
+const r=e.getBoundingClientRect();x-=r.left;y-=r.top;d=k}if(!e)return;const w=e.ownerDocument.defaultView;
+for(const t of["mousedown","mouseup"])e.dispatchEvent(new w.MouseEvent(t,{bubbles:true,cancelable:true,composed:true,view:w,button:n,buttons:t==="mousedown"?(n===3?8:16):0,clientX:x,clientY:y}))})(%d,%d,%d)"""
 
 
 class View(Gtk.Application):
@@ -26,6 +36,7 @@ class View(Gtk.Application):
             return
         data = WebKit2.WebsiteDataManager(base_data_directory=str(HOME / "web"), base_cache_directory=str(Path(GLib.get_user_cache_dir()) / "raidpool-os"))
         ctx = WebKit2.WebContext.new_with_website_data_manager(data)
+        ctx.connect("download-started", self.download)
         jar = ctx.get_cookie_manager()
         jar.set_persistent_storage(str(HOME / "web-cookies.sqlite"), WebKit2.CookiePersistentStorage.SQLITE)
         self.view = v = WebKit2.WebView.new_with_context(ctx)
@@ -35,6 +46,7 @@ class View(Gtk.Application):
         s.set_media_playback_requires_user_gesture(False)
         s.set_enable_back_forward_navigation_gestures(False)
         v.set_background_color(Gdk.RGBA(0.043, 0.059, 0.094, 1))
+        v.connect("button-press-event", self.side)
         v.connect("decide-policy", self.policy)
         v.connect("create", self.popup)
         v.connect("load-failed", self.again)
@@ -43,6 +55,9 @@ class View(Gtk.Application):
         v.connect("context-menu", lambda *_: "--debug" not in sys.argv)
         w = Gtk.ApplicationWindow(application=self, title="RAIDPool", decorated=False)
         w.set_wmclass("raidpool-start", "raidpool-start")
+        css = Gtk.CssProvider()   # sonst blitzt das leere Fenster weiß auf
+        css.load_from_data(b"window{background:#0b0f18}")
+        w.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         g = Gdk.Display.get_default().get_monitor(0).get_geometry()
         w.set_default_size(g.width, g.height)
         w.connect("delete-event", lambda *_: True)   # der Schreibtisch lässt sich nicht schließen
@@ -64,32 +79,111 @@ class View(Gtk.Application):
             v.load_uri(URL)
         cookie()
 
-    def again(self, v, _e, uri, _err):
+    def side(self, v, e):
+        if e.button not in (8, 9):
+            return False
+        if e.type == Gdk.EventType.BUTTON_PRESS:
+            z = v.get_zoom_level()
+            v.evaluate_javascript(SIDE % (e.x / z, e.y / z, e.button - 5), -1, None, None, None, None)
+        return True
+
+    def download(self, _ctx, d):
+        """Nach „Downloads“ speichern. Den Stand zeigt das Statusmenü der Startseite."""
+        me = {"id": int(time.time() * 1000) % 10**12, "name": "", "file": "", "pct": 0, "size": 0, "state": "run"}
+        stop = LOADS.with_name(f"raidpool-stop-{me['id']}")
+
+        def show():
+            tmp = LOADS.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.loads[-8:]))
+            tmp.replace(LOADS)
+
+        def name(d, hint):
+            folder = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) or Path.home() / "Downloads")
+            folder.mkdir(parents=True, exist_ok=True)
+            hint = re.sub(r"[/\x00-\x1f]", "_", hint or "Download").strip(". ")[:180] or "Download"
+            f, n = folder / hint, 1
+            while f.exists():
+                f, n = folder / f"{Path(hint).stem} ({n}){Path(hint).suffix}", n + 1
+            me.update(name=f.name, file=str(f))
+            self.loads.append(me)
+            show()
+            d.set_destination(f.as_uri() if WebKit2.get_minor_version() < 40 else str(f))
+            return True
+
+        def step(d, _n):
+            if stop.exists():
+                stop.unlink()
+                d.cancel()
+                return
+            r, p = d.get_response(), int(d.get_estimated_progress() * 100)
+            if p != me["pct"] or not me["size"]:
+                me.update(pct=p, size=r.get_content_length() if r else 0)
+                show()
+
+        def end(state):
+            if me["state"] != "run":
+                return
+            me.update(state=state, pct=100 if state == "done" else me["pct"])
+            stop.unlink(missing_ok=True)
+            show()
+
+        def bad(_d, e):
+            end("stop" if e.matches(WebKit2.DownloadError.quark(), WebKit2.DownloadError.CANCELLED_BY_USER) else "bad")
+        d.connect("decide-destination", name)
+        d.connect("received-data", step)
+        d.connect("failed", bad)
+        d.connect("finished", lambda *_: end("done"))
+
+    def again(self, v, _e, uri, err):
+        if err.matches(WebKit2.PolicyError.quark(), WebKit2.PolicyError.FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE):   # wurde ein Download
+            return True
         if uri.startswith(URL):   # der Dienst braucht nach der Anmeldung einen Moment
             GLib.timeout_add(700, lambda: v.load_uri(URL) and False)
             return True
         return False
 
+    loads = []
+
     def outside(self, uri):
-        if uri.startswith(("http://", "https://", "mailto:")):
+        if not uri.startswith(("http://", "https://", "mailto:")):
+            return
+        a = Gio.AppInfo.get_default_for_uri_scheme("https")
+        if a and a.get_id() == "google-chrome.desktop" and not uri.startswith("mailto:"):   # eigenes Fenster, sonst landet die Seite unbemerkt in einem offenen
+            start("google-chrome-stable", "--new-window", uri)
+        else:
             Gio.AppInfo.launch_default_for_uri_async(uri, None, None, None)
 
+    def ours(self, uri):
+        """Seiten, die im Schreibtisch selbst stehen dürfen: die Startseite und die Anmeldung bei Home Assistant."""
+        if uri.startswith((URL, "about:", "blob:")):
+            return True
+        ha = []
+        for f in (Path("/etc/raidpool-os/config.json"), HOME / "own.json"):
+            try:
+                ha.append(json.loads(f.read_text()).get("ha", ""))
+            except (OSError, ValueError):
+                pass
+        return any(x and uri.startswith(x + "/auth/") for x in ha)
+
     def leave(self, v, event):
-        """Der Schreibtisch selbst verlässt die Startseite nie. Suchergebnisse und Webseiten öffnet der Browser."""
+        """Sicherheitsnetz: Steht doch einmal eine fremde Seite da, kommt die Startseite zurück."""
         uri = v.get_uri() or ""
-        if event != WebKit2.LoadEvent.STARTED or uri.startswith((URL, "about:")):
-            return
-        try:
-            ha = json.loads(Path("/etc/raidpool-os/config.json").read_text()).get("ha", "")
-            own = json.loads((HOME / "own.json").read_text()).get("ha", "") if (HOME / "own.json").exists() else ""
-        except (OSError, ValueError):
-            ha = own = ""
-        if any(x and uri.startswith(x + "/auth/") for x in (ha, own)):   # Anmeldung über Home Assistant
-            return
-        v.stop_loading()
-        self.outside(uri)
+        if event == WebKit2.LoadEvent.COMMITTED and uri and not self.ours(uri):
+            self.outside(uri)
+            GLib.idle_add(lambda: v.load_uri(URL) and False)
 
     def policy(self, v, d, kind):
+        if kind == WebKit2.PolicyDecisionType.RESPONSE:
+            uri = d.get_request().get_uri()
+            if d.is_main_frame_main_resource() and not self.ours(uri):   # etwa die Google-Suche: ab in den Browser, der Schreibtisch bleibt stehen
+                d.ignore()
+                self.outside(uri)
+                return True
+            h = d.get_response().get_http_headers()
+            if (h and (h.get_one("Content-Disposition") or "").lower().startswith("attachment")) or not d.is_mime_type_supported():
+                d.download()
+                return True
+            return False
         if kind != WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
             return False
         a = d.get_navigation_action()

@@ -35,7 +35,7 @@ say "Verzeichnis: $(get store | head -c 300)"
 [ "$(get store | python3 -c 'import json,sys;print(json.load(sys.stdin)["n"])')" -gt 500 ]; ok $? "Programmverzeichnis geladen"
 findmnt -no SOURCE /; [ "$(findmnt -no FSTYPE /)" = btrfs ]; ok $? "Aufteilung mit Ständen"
 sudo -u max xdg-user-dir DOWNLOAD
-sudo -u max env XDG_CURRENT_DESKTOP=raidpool:GNOME xdg-mime query default video/x-matroska | grep -q vlc; ok $? "VLC ist der Player"
+sudo -u max env XDG_CURRENT_DESKTOP=raidpool:GNOME xdg-mime query default video/x-matroska | grep -q raidpool-player; ok $? "RAIDPool Player ist der Player"; command -v mpv >/dev/null; ok $? "mpv ist da"
 say "bild 3-schreibtisch"; sleep 8
 opens raidpool-files.desktop raidpool "Dateimanager"; opens google-chrome.desktop chrome "Chrome"; sleep 6; say "bild 4-programme"; sleep 8
 N=$(pgrep -fc raidpool_linux); sudo -u max env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart raidpool-start; sleep 8; [ "$N" -gt 0 ] && [ "$(pgrep -fc raidpool_linux)" -ge "$N" ]; ok $? "Programme überleben den Neustart der Startseite"
