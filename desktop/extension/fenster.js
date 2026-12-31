@@ -565,11 +565,17 @@ export class Fenster {
         });
     }
 
+    /** Chrome setzt seine Knöpfe bis in die Ecken. Mit der großen Rundung wären sie angeschnitten oder stünden schief darin. */
+    _round(w) {
+        return Math.round(/chrom|brave|edge/i.test(w.wm_class ?? "") ? Math.min(this._r, 13 * this._px) : this._r);
+    }
+
     _sew(w, k) {
-        const a = w.get_compositor_private(), s = this._shell.actor(), r = Math.round(this._r);
+        const a = w.get_compositor_private(), s = this._shell.actor(), r = this._round(w);
         if (!a?.get_parent() || !s)
             return;
-        a.add_effect_with_name("raidpoolform", new Open());
+        if (!this._shell.own(w))   // eigene Fenster sind von sich aus rund und durchsichtig
+            a.add_effect_with_name("raidpoolform", new Open());
         k.box = new St.Widget({reactive: false});
         k.rim = new St.Widget({reactive: false, style: `border: 1px solid rgba(255,255,255,.13); border-radius: ${r}px;`});
         k.box.add_child(k.rim);
@@ -603,7 +609,7 @@ export class Fenster {
         if (!k?.box || !s)
             return;
         const all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), under = all.slice(0, Math.max(0, all.indexOf(w))).reverse();
-        const f = w.get_frame_rect(), r = Math.round(this._r), [sx, sy] = s.get_transformed_position();
+        const f = w.get_frame_rect(), r = this._round(w), [sx, sy] = s.get_transformed_position();
         k.box.set({x: f.x, y: f.y, width: f.width, height: f.height});
         k.rim.set({width: f.width, height: f.height, visible: !this._cuts.get(w)?.cut});
         for (const {c, g, x, y} of k.ends) {
@@ -669,7 +675,7 @@ export class Fenster {
         c.box.set({x: f.x, y: f.y, width: f.width, height: f.height, scale_x: a.scale_x, scale_y: a.scale_y, translation_x: a.translation_x, translation_y: a.translation_y});
         c.clone.set({x: b.x - f.x, y: b.y - f.y, width: s.width || b.width, height: s.height || b.height});
         c.effect.set(s.width || b.width, s.height || b.height, over.map(r => [r[0] - b.x, r[1] - b.y, r[2], r[3], r[4] ?? 0]),
-            this._skins.get(w)?.box ? [f.x - b.x, f.y - b.y, f.width, f.height, Math.round(this._r)] : null);
+            this._skins.get(w)?.box ? [f.x - b.x, f.y - b.y, f.width, f.height, this._round(w)] : null);
         const more = rest.slice(1);
         while (c.strips.length > more.length)
             c.strips.pop().destroy();

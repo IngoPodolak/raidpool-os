@@ -205,7 +205,7 @@ Section: gnome
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg
-Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
+Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good, gir1.2-gstreamer-1.0, va-driver-all
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
  Sitzung für GNOME, in der die RAIDPool-Startseite der Schreibtisch ist.

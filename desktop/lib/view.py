@@ -19,6 +19,27 @@ gi.require_version("WebKit2", "4.1")
 gi.require_version("Soup", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Soup, WebKit2  # noqa: E402
 
+
+def codecs():
+    """YouTube liefert am liebsten AV1 oder VP9. Kann die Grafik das nicht selbst, rechnet der Prozessor, dann ruckelt das Bild und läuft dem Ton
+    hinterher. Darum bekommt YouTube nur genannt, was dieses Gerät in Hardware kann. H.264 bleibt immer, das schafft auch der Prozessor."""
+    try:
+        gi.require_version("Gst", "1.0")
+        from gi.repository import Gst
+        Gst.init(None)
+        have = lambda *l: any(Gst.ElementFactory.find(x) for x in l)  # noqa: E731
+        no = [n for n, ok in (("av01", have("vaav1dec", "nvav1dec")), ("vp0?9|vp8", have("vavp9dec", "nvvp9dec", "vaapivp9dec"))) if not ok]
+    except (ImportError, ValueError):
+        no = ["av01", "vp0?9|vp8"]
+    if not no:
+        return ""
+    return "(()=>{const no=/%s/i,M=window.MediaSource||window.ManagedMediaSource;for(const m of new Set([window.MediaSource,window.ManagedMediaSource]))if(m){const f=m.isTypeSupported.bind(m);m.isTypeSupported=t=>!no.test(t)&&f(t)}" \
+        "const c=navigator.mediaCapabilities;if(c){const d=c.decodingInfo.bind(c);c.decodingInfo=o=>no.test(o?.video?.contentType||'')?Promise.resolve({supported:false,smooth:false,powerEfficient:false}):d(o)}" \
+        "const p=HTMLMediaElement.prototype,q=p.canPlayType;p.canPlayType=function(t){return no.test(t)?'':q.call(this,t)}})()" % "|".join(no)
+
+
+os.environ.setdefault("GST_PLUGIN_FEATURE_RANK", ",".join(f"{x}:300" for x in ("vah264dec", "vah265dec", "vavp9dec", "vaav1dec")))   # Grafik vor Prozessor
+CODECS = codecs()
 URL = os.environ.get("RPOS_URL", "http://localhost:8790/")
 HOME = Path(GLib.get_user_data_dir()) / "raidpool-os"
 LOADS = Path(GLib.get_user_runtime_dir()) / "raidpool-downloads.json"
@@ -92,6 +113,8 @@ class View(Gtk.Application):
         """Eine Ansicht mit allem, was die Startseite braucht. script läuft vor der Seite."""
         ucm = WebKit2.UserContentManager()
         ucm.add_script(WebKit2.UserScript.new(f"window.__rp='{self.token}';window.rpKann=1;{script}", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
+        if CODECS:
+            ucm.add_script(WebKit2.UserScript.new(CODECS, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.START, ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"], None))
         ucm.connect("script-message-received::fenster", order)
         ucm.register_script_message_handler("fenster")
         v = WebKit2.WebView(web_context=self.ctx, user_content_manager=ucm)

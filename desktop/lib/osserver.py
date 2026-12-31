@@ -35,6 +35,7 @@ import screen  # noqa: E402
 import claude  # noqa: E402
 import geraete  # noqa: E402
 import kleid  # noqa: E402
+from nebenan import Nebenan  # noqa: E402
 import schnell  # noqa: E402
 import vms  # noqa: E402
 from pc import Pc  # noqa: E402
@@ -130,7 +131,8 @@ def report():
     import mcp
     rows = "\n".join(f"{c['dev']} {c['name']} {c['usb'] or 'ohne USB'} {' '.join(c['fm'])}{' IR' if c['ir'] else ''}{' extern' if c['ext'] else ''}" for c in cams(True))
     log = mcp.out("journalctl", "-b", "--no-pager", "-o", "short", "-n", "40", "-u", "raidpool-face@*")
-    return mcp.clean(f"{mcp.device()}\n\n## Kameras im Einzelnen\n{rows or 'nichts gefunden'}\n\n## Gesicht\n{json.dumps(read(FACE, {}), ensure_ascii=False)}\n{log}")[-60000:]
+    film = mcp.out(sys.executable, "-c", "import gi;gi.require_version('Gst','1.0');from gi.repository import Gst;Gst.init(None);print(' '.join(sorted(f.get_name() for f in Gst.ElementFactory.list_get_elements(Gst.ELEMENT_FACTORY_TYPE_DECODER,Gst.Rank.MARGINAL) if 'Hardware' in (f.get_metadata('klass') or ''))) or 'keine')")
+    return mcp.clean(f"{mcp.device()}\n\n## Video in Hardware\n{film}\n\n## Kameras im Einzelnen\n{rows or 'nichts gefunden'}\n\n## Gesicht\n{json.dumps(read(FACE, {}), ensure_ascii=False)}\n{log}")[-60000:]
 
 
 def browser():
@@ -273,6 +275,7 @@ class OsStart(server.Start):
         browser()
         keyboard()
         self.key = key.read_text()
+        self.jd = Nebenan(server.PORT + 1, BASE, self.key.strip())
         if r := read(HOME / "enroll.json").get("refresh"):   # Anmeldung aus dem Setup einmalig übernehmen
             secret(HOME / "first-cookie", self.sessions.create(r))
             (HOME / "enroll.json").unlink()
@@ -355,6 +358,9 @@ class OsStart(server.Start):
                 if built() != self.version:   # ein Update hat den Dienst ersetzt, systemd startet die neue Fassung
                     asyncio.get_running_loop().call_later(1, os.kill, os.getpid(), 15)
                 return web.json_response({**await state(), "version": self.version, "updates": len(updates()["list"]), "paired": self.paired(), "loads": read(LOADS, [])})
+            if path == "jd":   # JDownloader von deinem Server, siehe nebenan.py
+                s = self.session(q)
+                return web.json_response({"url": await self.jd.open(q.query.get("u", "")[:300], self.o["ha"], s["id"], lambda: self.token(s))})
             if path == "store":
                 return web.json_response(await self.store.page(q.query.get("q", "")[:80], q.query.get("c", "")[:20]))
             if path == "store/icon":
@@ -484,4 +490,13 @@ class OsStart(server.Start):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    asyncio.run(OsStart().run())
+
+    async def main():
+        o = OsStart()
+        try:
+            await o.jd.start()
+        except OSError as e:
+            logging.warning("JDownloader im Fenster: %s", e)
+        await o.run()
+
+    asyncio.run(main())
