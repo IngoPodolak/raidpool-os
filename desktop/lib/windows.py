@@ -150,7 +150,7 @@ TAKEN = {"benutzer", "users", "user", "administrator", "administratoren", "admin
 
 
 def account(name):
-    n = re.sub(r'["/\\\[\]:;|=,+*?<>@%&\x00-\x1f]', "", name or "").strip(" .")[:20].strip(" .")
+    n = re.sub(r'["/\\\[\]:;|=,+*?<>@%\x00-\x1f]', "", name or "").strip(" .")[:20].strip(" .")
     return n if n and n.lower() not in TAKEN else "Mein PC"
 
 
