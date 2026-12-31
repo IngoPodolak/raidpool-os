@@ -9,6 +9,7 @@ import json
 import logging
 import mimetypes
 import os
+import pwd
 import re
 import secrets
 import subprocess
@@ -33,6 +34,8 @@ from face import DIR as FACES, STATE as FACE, cams  # noqa: E402
 import screen  # noqa: E402
 import claude  # noqa: E402
 import geraete  # noqa: E402
+import kleid  # noqa: E402
+import schnell  # noqa: E402
 from pc import Pc  # noqa: E402
 from stand import ID, stands  # noqa: E402
 from start import start  # noqa: E402
@@ -196,6 +199,11 @@ class Desk:
         if not self.theme:   # ohne Verbindung zum Bildschirm, der Dienst kann vor ihm starten
             self.theme = Gtk.IconTheme.new()
             self.theme.set_custom_theme(Gio.Settings.new("org.gnome.desktop.interface").get_string("icon-theme"))
+        if i not in self.icons:   # in der Liste versteckt, das offene Fenster braucht trotzdem ein Symbol
+            try:
+                self.icons[i] = Gio.DesktopAppInfo.new(i).get_icon()
+            except (TypeError, AttributeError):
+                self.icons[i] = None
         g = self.icons.get(i)
         info = g and self.theme.lookup_by_gicon(g, 128, Gtk.IconLookupFlags.FORCE_SVG)
         f = info and info.get_filename()
@@ -206,11 +214,13 @@ class Desk:
         a = Gio.DesktopAppInfo.new(i)
         if not a:
             raise ValueError("Das Programm gibt es nicht mehr")
+        if "chrome" in i.lower():
+            kleid.chrome()
         start("gio", "launch", a.get_filename())
 
 
 async def state():
-    out = {"battery": None, "charging": False}
+    out = {"battery": None, "charging": False, "user": pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0] or getpass.getuser()}
     ps = Path("/sys/class/power_supply")
     for b in ps.glob("BAT*") if ps.is_dir() else []:
         try:
@@ -230,6 +240,8 @@ POWER = {"lock": ["loginctl", "lock-session"], "sleep": ["systemctl", "suspend"]
 
 
 class OsStart(server.Start):
+    apart = True   # die Google-Anmeldung läuft in Chrome, siehe tube.py
+
     def __init__(self):
         HOME.mkdir(parents=True, exist_ok=True)
         HOME.chmod(0o700)
@@ -334,6 +346,8 @@ class OsStart(server.Start):
                 return web.FileResponse(f, headers={"Cache-Control": "max-age=604800"})
             if path == "updates":
                 return web.json_response(updates())
+            if path == "quick":
+                return web.json_response(await schnell.state())
             if path == "claude":
                 return web.json_response(claude.state())
             if path == "hello":
@@ -355,6 +369,10 @@ class OsStart(server.Start):
             d = await q.json()
             if path == "launch":
                 await job(self.desk.launch, str(d["id"]))
+            elif path == "web":   # nur für die Google-Anmeldung
+                if not str(d["url"]).startswith("https://accounts.google.com/"):
+                    raise ValueError("Diese Adresse öffnet sich hier nicht")
+                await job(start, "google-chrome-stable" if Path("/usr/bin/google-chrome-stable").exists() else "xdg-open", *(["--new-window"] if Path("/usr/bin/google-chrome-stable").exists() else []), str(d["url"]))
             elif path == "window":
                 m = {"activate": "Activate", "minimize": "Minimize", "close": "Close"}[d["do"]]
                 await job(self.desk.shell, m, int(d["id"]))
@@ -391,6 +409,12 @@ class OsStart(server.Start):
             elif path == "back":
                 if not re.fullmatch(ID, str(d["id"])) or (await sh("systemctl", "start", "--no-block", f"raidpool-back@{d['id']}.service"))[0]:
                     raise ValueError("Das darf nur ein Benutzer mit Verwaltungsrechten")
+            elif path == "wear":
+                await job(kleid.wear, {k: d[k] for k in ("acc", "dark", "round")})
+            elif path == "quick":
+                await schnell.change(d)
+            elif path == "shot":
+                await job(self.desk.shell, "Film" if d.get("film") else "Photo")
             elif path == "claude":
                 if d["do"] == "look":
                     claude.look(bool(d["on"]))
@@ -417,7 +441,7 @@ class OsStart(server.Start):
                 secret(HOME / "own.json", json.dumps({"ha": f"{u.scheme}://{u.netloc}"}))
                 asyncio.get_running_loop().call_later(1, os.kill, os.getpid(), 15)
             elif path == "settings":
-                await asyncio.to_thread(start, "gnome-control-center", *([d["p"]] if d.get("p") in ("wifi", "power", "sound", "display", "bluetooth") else []))
+                await asyncio.to_thread(start, "gnome-control-center", *([d["p"]] if d.get("p") in ("wifi", "power", "sound", "display", "bluetooth", "keyboard") else []))
             else:
                 raise web.HTTPNotFound()
             return web.json_response({"ok": True})

@@ -7,6 +7,7 @@ import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
+import {Aufnahme} from "./aufnahme.js";
 import {Fenster} from "./fenster.js";
 
 const START = "raidpool-start", BAR = 116;
@@ -17,6 +18,8 @@ const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="Close"><arg type="t" direction="in"/></method>
 <method name="Home"/>
 <method name="Ready"/>
+<method name="Photo"/>
+<method name="Film"/>
 <method name="Look"><arg type="b" direction="out"/></method>
 <method name="Do"><arg type="s" direction="in"/></method>
 <signal name="Changed"/>
@@ -48,6 +51,7 @@ export default class RaidpoolShell extends Extension {
         this._on(global.window_manager, "destroy", () => this._changed());
         this._on(global.window_manager, "minimize", () => this._changed());
         this._wins = new Fenster(this);
+        this._shots = new Aufnahme();
         for (const a of global.get_window_actors())
             this._adopt(a.meta_window);
         this._bus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
@@ -60,6 +64,8 @@ export default class RaidpoolShell extends Extension {
 
     disable() {
         this._wins.destroy();
+        this._shots.destroy();
+        this._shots = null;
         this._wins = null;
         if (this._soon)
             GLib.source_remove(this._soon);
@@ -110,6 +116,11 @@ export default class RaidpoolShell extends Extension {
     // Nachricht an die Startseite, ihr Fenster hört auf dem Bus mit
     tell(d) {
         this._bus?.emit_signal("Say", new GLib.Variant("(s)", [JSON.stringify(d)]));
+    }
+
+    // Bild der Startseite, aus dem die Ecken der Programmfenster genommen werden
+    actor() {
+        return this._start?.get_compositor_private()?.get_first_child();
     }
 
     frame() {
@@ -199,6 +210,15 @@ export default class RaidpoolShell extends Extension {
             logError(e, "Bildschirmfoto");
         }
         call.return_value(new GLib.Variant("(b)", [ok]));
+    }
+
+    // Auswahl für Bildschirmfotos und Videos, auch mit der Druck-Taste
+    Photo() {
+        this._shots.open(false);
+    }
+
+    Film() {
+        this._shots.open(true);
     }
 
     Ready() {

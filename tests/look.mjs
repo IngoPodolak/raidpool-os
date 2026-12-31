@@ -1,0 +1,10 @@
+// Bilder der Oberfläche: node tests/look.mjs <Ausgabe> <Startseite> [Breite Höhe]
+import { createRequire } from "node:module"; import { spawn } from "node:child_process"; import { mkdirSync } from "node:fs";
+const { chromium } = createRequire("/opt/npm-tools/node_modules/")("playwright"), [, , out, app, W = "1760", H = "990"] = process.argv; mkdirSync(out, { recursive: true });
+const s = spawn("python3", ["tests/desk_demo.py"], { env: { ...process.env, RPOS_START: app }, stdio: ["ignore", "pipe", "ignore"] }), key = String(await new Promise((r) => s.stdout.once("data", r))).trim().split("\n").pop(); await new Promise((r) => setTimeout(r, 1500));
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome" }), c = await b.newContext({ viewport: { width: +W, height: +H }, locale: "de-DE" }); await c.addCookies([{ name: "rpos", value: key, domain: "localhost", path: "/", httpOnly: true, sameSite: "Strict" }]);
+const p = await c.newPage(); p.on("pageerror", (e) => console.log("FEHLER", e.message, (e.stack || "").split("\n")[1])); await p.goto("http://localhost:8790/"); await p.waitForSelector("#dock .ow", { timeout: 9000 }); await p.waitForTimeout(3000);
+const shot = async (n, t = 900) => { await p.waitForTimeout(t); await p.screenshot({ path: `${out}/${n}.png` }); };
+await shot("1-schreibtisch"); await p.click("[data-a=osprog]"); await p.waitForTimeout(130); await shot("2-waechst", 0); await shot("2-programme", 1500); await p.keyboard.press("Escape"); await p.waitForTimeout(500);
+await p.click("#oss"); await shot("3-status", 1300); await p.mouse.click(300, 300); await p.click("#q"); await p.waitForTimeout(140); await shot("4-suche-start", 0); await p.keyboard.type("rechnung"); await shot("5-suche", 2500); await p.keyboard.press("Escape"); await p.waitForTimeout(500);
+await p.click("#dock [data-go=settings]"); await shot("6-einstellungen", 1500); await p.click("#dock [data-go=files]"); await shot("7-dateien", 4500); await b.close(); s.kill(); process.exit(0);

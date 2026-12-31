@@ -183,6 +183,9 @@ primary-color='#0b0f18'
 [org.gnome.mutter:raidpool]
 attach-modal-dialogs=false
 edge-tiling=false
+[org.gnome.shell.keybindings:raidpool]
+show-screenshot-ui=['Print', '<Shift><Super>s']
+show-screen-recording-ui=['<Ctrl><Shift><Alt>R', '<Shift><Super>r']
 [org.gnome.shell:raidpool]
 welcome-dialog-last-shown-version='9999'
 enabled-extensions=['raidpool-shell@raidpool']
@@ -200,8 +203,8 @@ Version: $V
 Section: gnome
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils
-Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
+Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg
+Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
  Sitzung für GNOME, in der die RAIDPool-Startseite der Schreibtisch ist.

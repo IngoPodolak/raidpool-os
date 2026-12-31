@@ -55,7 +55,7 @@ class Fake(o.Desk):
         return [json.dumps([{"id": 11, "title": "Bericht – WordCraft", "app": "WordCraft", "name": "WordCraft", "active": True, "min": False}, {"id": 12, "title": "Neuer Tab", "app": "Google Chrome", "name": "Chrome", "active": False, "min": True}])]
 
 
-async def state(): return {"battery": 82, "charging": False, "net": {"kind": "wifi", "name": "Zuhause"}, "volume": 45, "mute": False}  # noqa: E704
+async def state(): return {"battery": 82, "charging": False, "net": {"kind": "wifi", "name": "Zuhause"}, "volume": 45, "mute": False, "user": "Max"}  # noqa: E704
 o.Desk, o.state = Fake, state
 
 
@@ -67,9 +67,11 @@ class S(o.OsStart):
             CALLS.append(["updates", (await q.json())["do"]])
             UPD["job"] = {"state": "run", "text": "Grundsystem", "pct": 40}
             return o.web.json_response({})
+        if path == "quick" and q.method == "GET":
+            return o.web.json_response({"bt": True, "btn": "Kopfhörer", "light": 74, "mode": "balanced", "modeName": "Ausgewogen", "night": False, "quiet": False})
         if path == "claude-da":
             CL["have"] = True
-            return web.json_response({})
+            return o.web.json_response({})
         if path == "calls":
             return o.web.json_response(CALLS)
         return await super().os(q, path)

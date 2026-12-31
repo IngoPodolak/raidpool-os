@@ -40,6 +40,20 @@ const Holes = GObject.registerClass(class RaidpoolHoles extends Shell.GLSLEffect
     }
 });
 
+// Ecke eines Fensters: Außerhalb des Bogens kommt zu sehen, was dahinter liegt
+const Round = GObject.registerClass(class RaidpoolRound extends Shell.GLSLEffect {
+    vfunc_build_pipeline() {
+        this.add_glsl_snippet(Shell.SnippetHook?.FRAGMENT ?? Cogl.SnippetHook.FRAGMENT, "uniform float r; uniform vec2 c;",
+            "float d = distance(cogl_tex_coord_in[0].xy * r, c); cogl_color_out *= smoothstep(r - .6, r + .6, d);", false);
+    }
+
+    set(r, x, y) {
+        this.set_uniform_float(this.get_uniform_location("r"), 1, [r]);
+        this.set_uniform_float(this.get_uniform_location("c"), 2, [x * r, y * r]);
+        this.queue_repaint();
+    }
+});
+
 // Tut nichts. Aber was unter einem Fenster mit Effekt liegt, zeichnet der Schreibtisch immer mit, auch dort, wo er es für verdeckt hält
 const Open = GObject.registerClass(class RaidpoolOpen extends Clutter.Effect {});
 
@@ -58,11 +72,19 @@ export class Fenster {
         this._cuts = new Map();   // Fenster -> {over, box, effect, strips}
         this._watch = new Map();
         this._keys = new Map();
+        this._skins = new Map();
+        this._r = 20;
         this._px = 1;
         this._grab = null;
         this._on(global.display, "grab-op-begin", (...a) => this._begin(...a));
         this._on(global.display, "grab-op-end", (...a) => this._end(...a));
         this._on(Main.extensionManager, "extension-state-changed", (_m, e) => this._noTiler(e));
+        this._on(global.display, "restacked", () => {
+            for (const [w, k] of this._skins) {
+                this._above(w, k);
+                this._fit(w);
+            }
+        });
         this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._idle = 0;
             for (const e of Main.extensionManager._extensions?.values?.() ?? [])
@@ -136,12 +158,18 @@ export class Fenster {
             return;
         const ids = ["position-changed", "size-changed"].map(s => w.connect(s, () => this._moved(w)));
         for (const s of ["notify::minimized", "notify::maximized-horizontally", "notify::fullscreen", "notify::title"])
-            ids.push(w.connect(s, () => this._shell.changed()));
+            ids.push(w.connect(s, () => {
+                this._shell.changed();
+                if (s !== "notify::title")
+                    this._dress(w, 280);
+            }));
         ids.push(w.connect("unmanaging", () => this.drop(w)));
         this._watch.set(w, ids);
+        this._dress(w, 280);
     }
 
     drop(w) {
+        this._undress(w);
         this._uncut(w);
         for (const id of this._watch.get(w) ?? [])
             w.disconnect(id);
@@ -161,6 +189,8 @@ export class Fenster {
             this._glide(w, g);
         }
         this._cut(w);
+        for (const o of this._skins.keys())   // auch die Ecken der Fenster darüber zeigen dieses hier
+            this._fit(o);
     }
 
     // Zeiger in den Maßen der Startseite
@@ -230,6 +260,11 @@ export class Fenster {
                 this._cut(w);
             }
         }
+        if (d.look > 0 && d.look * this._px !== this._r) {
+            this._r = d.look * this._px;
+            for (const w of this._watch.keys())
+                this._dress(w, 0);
+        }
         if ("lay" in d)
             this._draw(d.lay);
         if ("ghost" in d)
@@ -255,6 +290,7 @@ export class Fenster {
         const act = w.get_compositor_private(), b = w.get_frame_rect();
         if (!act || !b.width || !b.height)
             return;
+        this._dress(w, 400);
         act.remove_all_transitions();
         act.set_pivot_point(0, 0);
         act.set({scale_x: a.width / b.width, scale_y: a.height / b.height, translation_x: a.x - b.x, translation_y: a.y - b.y});
@@ -309,6 +345,82 @@ export class Fenster {
         g.ease({...b, opacity: 255, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_QUINT});
     }
 
+    // ---------- Gleiche Form für alle: runde Ecken und ein feiner Rand, egal was das Programm selbst zeichnet
+    _undress(w) {
+        const k = this._skins.get(w);
+        if (!k)
+            return;
+        if (k.wait)
+            GLib.source_remove(k.wait);
+        k.box?.destroy();
+        w.get_compositor_private()?.remove_effect_by_name("raidpoolform");
+        this._skins.delete(w);
+    }
+
+    _dress(w, ms) {
+        this._undress(w);
+        if (w.window_type !== Meta.WindowType.NORMAL || w.minimized || w.is_fullscreen())
+            return;
+        const k = {box: null, wait: 0};
+        this._skins.set(w, k);
+        if (!ms)
+            return this._sew(w, k);
+        k.wait = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {   // erst, wenn das Fenster nach einer Bewegung steht
+            k.wait = 0;
+            this._sew(w, k);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _sew(w, k) {
+        const a = w.get_compositor_private(), s = this._shell.actor(), r = Math.round(this._r);
+        if (!a?.get_parent() || !s)
+            return;
+        a.add_effect_with_name("raidpoolform", new Open());
+        k.box = new St.Widget({reactive: false});
+        k.rim = new St.Widget({reactive: false, style: `border: 1px solid rgba(255,255,255,.13); border-radius: ${r}px;`});
+        k.box.add_child(k.rim);
+        k.ends = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => {
+            const c = new St.Widget({reactive: false, clip_to_allocation: true, width: r, height: r}), g = new Clutter.Clone({source: s}), e = new Round();
+            c.add_child(g);
+            c.add_effect(e);
+            e.set(r, 1 - x, 1 - y);
+            k.box.add_child(c);
+            return {c, g, x, y};
+        });
+        a.get_parent().add_child(k.box);
+        this._above(w, k);
+        this._fit(w);
+    }
+
+    _above(w, k) {
+        const a = w.get_compositor_private();
+        if (k.box && a?.get_parent() === k.box.get_parent())
+            k.box.get_parent().set_child_above_sibling(k.box, this._cuts.get(w)?.box ?? a);
+    }
+
+    _fit(w) {
+        const k = this._skins.get(w), s = this._shell.actor();
+        if (!k?.box || !s)
+            return;
+        const all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), under = all.slice(0, Math.max(0, all.indexOf(w))).reverse();
+        const f = w.get_frame_rect(), r = Math.round(this._r), [sx, sy] = s.get_transformed_position();
+        k.box.set({x: f.x, y: f.y, width: f.width, height: f.height});
+        k.rim.set({width: f.width, height: f.height, visible: !this._cuts.get(w)?.cut});
+        for (const {c, g, x, y} of k.ends) {
+            const px = x ? f.width - r : 0, py = y ? f.height - r : 0;
+            c.set({x: px, y: py});
+            // Liegt an dieser Ecke ein anderes Programm darunter, scheint dieses durch, sonst der Schreibtisch
+            const at = [f.x + (x ? f.width - 2 : 2), f.y + (y ? f.height - 2 : 2)], o = under.find(q => {
+                const b = q.get_frame_rect();
+                return at[0] >= b.x && at[0] < b.x + b.width && at[1] >= b.y && at[1] < b.y + b.height;
+            }), from = o?.get_compositor_private()?.get_first_child() ?? s, b = o?.get_buffer_rect();
+            if (g.source !== from)
+                g.source = from;
+            g.set(b ? {x: b.x - f.x - px, y: b.y - f.y - py} : {x: sx - f.x - px, y: sy - f.y - py});
+        }
+    }
+
     // ---------- Ausschneiden
     _uncut(w) {
         const c = this._cuts.get(w), a = w.get_compositor_private();
@@ -320,6 +432,7 @@ export class Fenster {
         for (const s of c.strips ?? [])
             s.destroy();
         Object.assign(c, {cut: false, box: null, effect: null, strips: []});
+        this._fit(w);
     }
 
     _cut(w) {
@@ -370,5 +483,10 @@ export class Fenster {
             a.get_parent().set_child_above_sibling(c.strips[i], a);
         });
         c.cut = true;
+        const k = this._skins.get(w);
+        if (k?.box) {
+            this._above(w, k);
+            this._fit(w);
+        }
     }
 }

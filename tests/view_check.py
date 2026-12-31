@@ -9,6 +9,9 @@ demo.mkdir()
 srv = subprocess.Popen(["python3", str(R / "tests/desk_demo.py")], env={**os.environ, "RPOS_START": sys.argv[1], "RPOS_DEMO_HOME": str(demo), "XDG_RUNTIME_DIR": str(T)}, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 key = srv.stdout.readline().strip()
 os.environ.update(HOME=str(demo), XDG_DATA_HOME=str(T / "data"), XDG_RUNTIME_DIR=str(T), XDG_CONFIG_HOME=str(demo / ".config"), WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="1", WEBKIT_DISABLE_COMPOSITING_MODE="1", GDK_BACKEND="x11")
+FILMS = {"Film.mkv": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "ac3"], "Handy.mkv": ["-c:v", "libx265", "-pix_fmt", "yuv420p", "-x265-params", "log-level=error", "-c:a", "aac"], "Kurz.mp4": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"], "Alt.avi": ["-c:v", "mpeg4", "-c:a", "mp3"]}
+for name, how in FILMS.items():
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=440", "-t", "12", *how, "-y", str(demo / "Videos/Familie" / name)], check=True)
 (T / "data/raidpool-os").mkdir(parents=True)
 (T / "data/raidpool-os/key").write_text(key)
 wm = subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL)
@@ -90,14 +93,26 @@ for(let k=0;k<d.length-8;k+=4)if((k/4)%w<w-1)m=Math.max(m,Math.abs(d[k+1]-d[k+5]
             break
         click(p, "click", "--repeat", "2", "--delay", "90", "1")
         yield 1500
+    for name in (*FILMS, "Handy.mkv", "Alt.avi"):   # Umwandlungen auch mehrmals nacheinander
+        p = yield from at(row % name)
+        if not p:
+            say(f"{name} zu sehen", p)
+            continue
+        subprocess.run(["xdotool", "mousemove", "1200", "60"])   # sonst liegt der Hinweistext im Weg
+        yield 1200
+        click(p, "click", "--repeat", "2", "--delay", "90", "1")
+        v = yield from until(FR + "const v=f.querySelector('.fm-viewer:not([hidden]) video');return v&&v.videoWidth&&v.currentTime>1.5?[v.videoWidth,v.duration]:null", 25)
+        say(f"{name} läuft im Dateimanager", v)
+        if name == "Film.mkv":
+            subprocess.run(["import", "-window", "root", "/tmp/view_film.png"])
+        yield from js("window.__mark=1;" + FR + "f.querySelector('.fm-viewer [data-a=v-close]')?.click();return 1")
+        say("Betrachter wieder zu", (yield from until(FR + "return !!f.querySelector('.fm-viewer[hidden]')")))
+        yield 500
+    say("Kein fremdes Fenster", (yield from js("const x=new XMLHttpRequest();x.open('GET','/x/os/calls',false);x.send();return !x.responseText.includes('play')")))
     p = yield from at(row % "Garten.mp4")
     say("Video zu sehen", p)
     subprocess.run(["import", "-window", "root", "/tmp/view1.png"])
     if p:
-        click(p, "click", "--repeat", "2", "--delay", "90", "1")
-        yield 1800
-        say("Video geht an den Player", (yield from until("const x=new XMLHttpRequest();x.open('GET','/x/os/calls',false);x.send();return x.responseText.includes('Garten.mp4')")))
-        say("Betrachter wieder zu", (yield from until(FR + "return !!f.querySelector('.fm-viewer[hidden]')")))
         yield 500
         click(p, "click", "8")
         yield 1200
@@ -163,7 +178,7 @@ def tick():
 
 
 GLib.timeout_add(500, tick)
-GLib.timeout_add_seconds(100, lambda: (say("Zeit", 0), app.quit()) and False)
+GLib.timeout_add_seconds(150, lambda: (say("Zeit", 0), app.quit()) and False)
 try:
     app.run([])
 finally:

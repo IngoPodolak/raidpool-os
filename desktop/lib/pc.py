@@ -3,15 +3,19 @@ Er kennt die Ordner des Geräts, was offline verfügbar ist, und mit Verbindung 
 import asyncio
 import json
 import os
+import re
+import subprocess
 import sys
 
 import aiohttp
 from aiohttp import web
 
+import film
 from start import start
 
 SHIM = """<script>window.rpLinux={version:%s};window.chrome=window.chrome||{};window.chrome.webview={postMessage:(m)=>{if(m&&m.cmd==="download"){const a=document.createElement("a");a.href=m.url;a.download=m.name||"";document.body.append(a);a.click();a.remove();return}fetch("/pc/host",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(m)}).catch(()=>{});},addEventListener(){},removeEventListener(){}};</script>"""
 KEEP = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition", "Cache-Control", "ETag", "Last-Modified")
+FILM = {"/pc/api/fm/" + x for x in ("probe", "stream", "subs", "vframe")}
 
 
 class Ui:
@@ -44,6 +48,7 @@ class Ui:
 class Pc:
     def __init__(self):
         self.app = self.host = self.http = None
+        self.movie = film.Transcoder()
         try:
             sys.path.insert(0, os.environ.get("RPOS_CLIENT", "/usr/lib/raidpool"))
             from raidpool_linux.conn import Server, Settings
@@ -83,6 +88,36 @@ class Pc:
         d = {"base": "/pc/", "name": "Dieser Laptop", "app": "os", "all": bool(paired)}
         return f"<script>window.rpDevice={json.dumps(d)}</script>" if self.ready else ""
 
+    async def film(self, q, what):
+        """Abspielplan, umgewandelter Strom, Untertitel und Standbild für Videos auf diesem Gerät."""
+        from raidpool_linux import localfs
+        g, num = q.query, lambda k, t, d=None: t(q.query[k]) if re.fullmatch(r"\d{1,7}(\.\d+)?", q.query.get(k, "")) else d
+        caps = [c for c in g.get("caps", "").split(",") if c]
+        try:
+            full = localfs.resolve(g["root"], g.get("path", ""))[1]
+            if what == "probe":
+                return web.json_response(await asyncio.to_thread(self.movie.probe, full, caps, num("a", int)))
+            if what == "subs":
+                return web.Response(body=await asyncio.to_thread(self.movie.subtitle, full, num("i", int, 0)), headers={"Content-Type": "text/vtt; charset=utf-8"})
+            if what == "vframe":
+                return web.Response(body=await asyncio.to_thread(self.movie.frame, full, num("t", float, 0)), headers={"Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400"})
+            proc, b = await asyncio.to_thread(self.movie.open, full, num("t", float, 0), caps, num("a", int))
+        except (ValueError, OSError, subprocess.SubprocessError) as e:
+            return web.json_response({"error": str(e)}, status=400)
+        out = web.StreamResponse(headers={"Content-Type": "video/mp4", "Cache-Control": "no-store"})
+        try:
+            await out.prepare(q)
+            while b:
+                await out.write(b)
+                b = await asyncio.to_thread(proc.stdout.read1, 1 << 16)
+            await out.write_eof()
+        except (ConnectionError, aiohttp.ClientError):
+            pass   # weggeklickt oder gespult
+        finally:
+            proc.kill()
+            await asyncio.to_thread(proc.wait)
+        return out
+
     async def answer(self, q):
         if not self.ready:
             raise web.HTTPNotFound()
@@ -96,6 +131,8 @@ class Pc:
             elif m.get("cmd") != "win":
                 await asyncio.to_thread(self.host.handle, m)
             return web.json_response({"ok": True})
+        if q.path in FILM and q.query.get("root", "").startswith("local:"):
+            return await self.film(q, q.path[11:])
         self.http = self.http or aiohttp.ClientSession(auto_decompress=False, timeout=aiohttp.ClientTimeout(total=None, sock_connect=5), cookie_jar=aiohttp.DummyCookieJar())
         head = {k: q.headers[k] for k in ("Content-Type", "Content-Length", "Range", "If-None-Match", "If-Modified-Since", "Accept") if k in q.headers}
         head["Cookie"] = "rpk=" + self.app.key
