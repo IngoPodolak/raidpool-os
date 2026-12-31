@@ -178,7 +178,9 @@ export class Fenster {
         for (const s of ["notify::minimized", "notify::maximized-horizontally", "notify::fullscreen", "notify::title"])
             ids.push(w.connect(s, () => {
                 this._shell.changed();
-                if (s === "notify::minimized" || s === "notify::fullscreen")
+                if (s === "notify::minimized")
+                    this._sink(w);
+                if (s === "notify::fullscreen")
                     this._pane(w);
                 if (s !== "notify::title")
                     this._dress(w, 280);
@@ -457,6 +459,47 @@ export class Fenster {
             x.ease({opacity: 255, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         }
         this.panes();
+    }
+
+    /** Ablegen und Zurückholen: Glas und Schatten gleiten mit dem Fenster zum Symbol, gleich lang und gleich schnell wie bei GNOME. */
+    _sink(w) {
+        const s = this._shell.spot(w), f = w.get_frame_rect(), low = w.minimized, soft = s && f.width && St.Settings.get().enable_animations;
+        const old = this._panes.get(w);
+        if (!soft || low && !old)
+            return this._pane(w);
+        if (low)
+            this._panes.delete(w);
+        else
+            this._pane(w);
+        const p = low ? old : this._panes.get(w), a = w.get_compositor_private();
+        if (low) {   // genau der Bewegung folgen, die GNOME dem Fenster gibt
+            const x0 = a.x, y0 = a.y, ids = [], go = () => {
+                for (const q of [p.glass, p.shade]) {
+                    const e = q === p.glass ? 2 : 0;
+                    q.set({scale_x: a.scale_x, scale_y: a.scale_y, translation_x: a.x - x0 + a.translation_x - e * a.scale_x, translation_y: a.y - y0 + a.translation_y - e * a.scale_y, opacity: a.opacity});
+                }
+            }, end = () => {
+                for (const id of ids.splice(0))
+                    a.disconnect(id);
+                p.glass.destroy();
+                p.shade.destroy();
+            };
+            for (const q of [p.glass, p.shade]) {
+                q.remove_all_transitions();
+                q.set_pivot_point(0, 0);
+            }
+            for (const n of ["scale-x", "x", "y", "opacity"])
+                ids.push(a.connect(`notify::${n}`, go));
+            ids.push(a.connect("hide", end), a.connect("destroy", end));
+            return;
+        }
+        for (const q of p ? [p.glass, p.shade] : []) {
+            const e = q === p.glass ? 2 : 0;
+            q.remove_all_transitions();
+            q.set_pivot_point(0, 0);
+            q.set({scale_x: s.width / f.width, scale_y: s.height / f.height, translation_x: s.x - f.x, translation_y: s.y - f.y, opacity: 255});
+            q.ease({scale_x: 1, scale_y: 1, translation_x: -e, translation_y: -e, duration: 400, mode: Clutter.AnimationMode.EASE_OUT_EXPO});
+        }
     }
 
     panes() {

@@ -230,6 +230,7 @@ export default class RaidpoolShell extends Extension {
         this._ids.push([w, at]);
         const gone = w.connect("unmanaging", () => {
             this._ids = this._ids.filter(([o]) => o !== w || o === this._start);
+            this._changed();   // abgelegte Fenster schließen sich ohne eigenes Zeichen
         });
         void gone;
         this._changed();

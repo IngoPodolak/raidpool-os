@@ -396,22 +396,23 @@ export class Leiste {
         }));
         a.connect("button-press-event", (_a, ev) => {
             this._safe(() => {
-                if (!i || ev.get_button() !== 1)
+                const t = i ?? this._over;   // zwischen zwei Symbolen gilt das, dessen Name gerade dasteht
+                if (!t || t.e.gap || ev.get_button() !== 1)
                     return;
                 const [x, y] = at(ev);
-                this._press = {i, x, y};
-                i.face.ease({opacity: Math.round(200 * (i.e.o ?? 1)), duration: 60});
-                this._grab = global.stage.grab(i.a);
+                this._press = {i: t, x, y};
+                t.face.ease({opacity: Math.round(200 * (t.e.o ?? 1)), duration: 60});
+                this._grab = global.stage.grab(t.a);
             });
             return Clutter.EVENT_STOP;
         });
         a.connect("button-release-event", (_a, ev) => {
             this._safe(() => {
-                const p = this._press, b = ev.get_button();
-                if (b === 3 && i && !p)
-                    return this._menu(i);
-                if (b === 2 && i?.e.app)
-                    return this._launch(i);
+                const p = this._press, b = ev.get_button(), t = i ?? this._over;
+                if (b === 3 && t && !p)
+                    return this._menu(t);
+                if (b === 2 && t?.e.app)
+                    return this._launch(t);
                 if (b !== 1 || !p)
                     return;
                 const [x, y] = at(ev);
