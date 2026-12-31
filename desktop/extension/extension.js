@@ -30,6 +30,7 @@ const IFACE = `<node><interface name="org.raidpool.Shell">
 export default class RaidpoolShell extends Extension {
     enable() {
         this._ids = [];
+        this._own ??= new Map();
         this._start = null;
         this._wait = 0;
         this._tries = 0;
@@ -86,8 +87,26 @@ export default class RaidpoolShell extends Extension {
         return this._ready;
     }
 
+    /** Platz des Symbols in der Leiste, dorthin legen sich Fenster ab. */
+    spot(w) {
+        return this._dock?.spot(this.own(w)?.key, Shell.WindowTracker.get_default().get_window_app(w)?.get_id());
+    }
+
+    repane() {
+        this._wins?.panes();
+    }
+
+    get look() {
+        return this._dock?.look;
+    }
+
     focusStart() {
         this._start?.activate(global.get_current_time());
+    }
+
+    /** Eigenes Programm der Startseite in einem echten Fenster? Der Weg im Bus gehört fest zu einem Fenster. */
+    own(w) {
+        return this._own.get(w.get_gtk_window_object_path());
     }
 
     windows() {
@@ -165,6 +184,8 @@ export default class RaidpoolShell extends Extension {
 
     Do(s) {
         const d = JSON.parse(s);
+        if (d.own)
+            this._own.set(d.own.path, {key: d.own.key, id: d.own.id, r: d.own.r});
         this._wins?.run(d, id => id ? this._find(id) : null);
         if (d.dock)
             this._dock?.take(d.dock, this._wins?.scale ?? 1);
@@ -178,7 +199,7 @@ export default class RaidpoolShell extends Extension {
 
     _adopt(w) {
         const take = () => {
-            if (this._start === w || !this._isStart(w))
+            if (this._start || !this._isStart(w))   // weitere Fenster derselben Anwendung sind eigene Programme
                 return;
             this._start = w;
             this._wins?.drop(w);
@@ -202,8 +223,14 @@ export default class RaidpoolShell extends Extension {
         // Unter Wayland steht der Name erst kurz nach dem Anlegen fest
         const id = w.connect("notify::wm-class", take);
         this._ids.push([w, id]);
+        const at = w.connect("notify::gtk-window-object-path", () => {
+            this._wins?.birth(w);
+            this._changed();
+        });
+        this._ids.push([w, at]);
         const gone = w.connect("unmanaging", () => {
             this._ids = this._ids.filter(([o]) => o !== w || o === this._start);
+            this._changed();   // abgelegte Fenster schließen sich ohne eigenes Zeichen
         });
         void gone;
         this._changed();
@@ -299,7 +326,7 @@ export default class RaidpoolShell extends Extension {
 
     _windows() {
         const t = Shell.WindowTracker.get_default();
-        return global.get_window_actors().map(a => a.meta_window).filter(w => w !== this._start && !w.skip_taskbar && !this._isStart(w))
+        return global.get_window_actors().map(a => a.meta_window).filter(w => w !== this._start && !w.skip_taskbar && (!this._isStart(w) || this.own(w)))
             .map(w => ({w, app: t.get_window_app(w)}));
     }
 
@@ -315,7 +342,7 @@ export default class RaidpoolShell extends Extension {
         const f = global.display.focus_window;
         return this._windows().map(({w, app}) => {
             this._wins?.add(w);
-            return {...this._wins?.info(w), id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized};
+            return {...this._wins?.info(w), own: this.own(w) && {key: this.own(w).key, id: this.own(w).id}, pin: !!w._raidpoolPin, id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized};
         });
     }
 

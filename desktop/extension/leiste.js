@@ -4,10 +4,13 @@ import Clutter from "gi://Clutter";
 import Cogl from "gi://Cogl";
 import GdkPixbuf from "gi://GdkPixbuf";
 import GLib from "gi://GLib";
+import Mtk from "gi://Mtk";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Glas} from "./glas.js";
+import {System} from "./system.js";
+import {Menue, Programme, Schnell} from "./tafel.js";
 
 const B = 58, GAP = 12, PAD = 13, HIGH = 84, LOW = 16, UP = 34, REACH = 176, SIDE = 90, OVER = 110;
 const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${(c[3] ?? 1) * a})`;
@@ -22,7 +25,6 @@ export class Leiste {
         this._k = 1;
         this._mx = null;
         this._m = this._mv = this._a = this._av = 0;
-        this._sys = {};
         this._root = new St.Widget({reactive: false, visible: true, opacity: 0});
         this._shade = new St.Widget({reactive: false});
         this._glass = new Glas();
@@ -39,7 +41,7 @@ export class Leiste {
         for (const a of [this._sShade, this._sGlass, this._sBox])
             this._stat.add_child(a);
         this._sBox.connect("button-release-event", () => {
-            this._page("status");
+            this._safe(() => this.toggle(Schnell, this._stat));
             return Clutter.EVENT_STOP;
         });
         for (const a of [this._root, this._stat])
@@ -50,9 +52,12 @@ export class Leiste {
         this._on(global.display, "notify::focus-window", () => {   // Klick in ein Programm schließt offene Menüs der Startseite
             const w = global.display.focus_window;
             if (w && this._shell.windows().some(x => x.w === w))
-                this._tell({do: "close"});
+                this.tell({do: "close"});
         });
-        this._system();
+        this.sys = new System(() => this._safe(() => {
+            this._status();
+            this._panel?.refresh?.();
+        }));
         this._tick = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             this._safe(() => this._status());
             return GLib.SOURCE_CONTINUE;
@@ -61,6 +66,8 @@ export class Leiste {
 
     destroy() {
         this._dead = true;
+        this._panel?.close(true);
+        this.sys.destroy();
         this._run.stop();
         GLib.source_remove(this._tick);
         this._grab?.dismiss();
@@ -94,28 +101,39 @@ export class Leiste {
         this._ids.push([o, o.connect(s, () => this._safe(f))]);
     }
 
-    _tell(d) {
+    tell(d) {
         this._shell.tell({k: "dock", ...d});
     }
 
     // Auftrag für die Startseite: Ihr Fenster bekommt dazu die Tastatur
-    _page(what, key) {
+    page(what, key) {
         this._shell.focusStart();
-        this._tell({do: what, key});
+        this.tell({do: what, key});
     }
 
     // ---------- Inhalt von der Startseite
     take(d, k) {
         this._safe(() => {
             if (d.hello)
-                return this._tell({do: "here"});
-            this._scale = k;
+                return this.tell({do: "here", neu: 2});
             for (const [n, b] of Object.entries(d.pics ?? {}))
                 this._pics.set(n, this._picture(b));
+            if (d.apps)
+                this.apps = d.apps;
+            if (d.more)
+                this.more = d.more;
+            if (d.apps || d.more)
+                return this._panel?.refresh?.();
+            if (d.menu)
+                return this._open(new Menue(this, this._items.get(d.menu.key)?.a ?? this._hot, d.menu.l));
+            if (!d.l)
+                return;
+            this._scale = k;
             this._data = d;
             this._build();
             this.place();
             this.show();
+            this._shell.repane();
         });
     }
 
@@ -257,6 +275,11 @@ export class Leiste {
         if (!this._data || this._dead)
             return;
         const k = this._k, wins = this._shell.windows();
+        for (const {w} of wins) {   // GNOME lässt Fenster beim Ablegen dorthin gleiten
+            const s = this._shell.spot(w);
+            if (s)
+                w.set_icon_geometry(new Mtk.Rectangle(s));
+        }
         for (const r of this._row) {
             if (r.hr)
                 continue;
@@ -373,22 +396,23 @@ export class Leiste {
         }));
         a.connect("button-press-event", (_a, ev) => {
             this._safe(() => {
-                if (!i || ev.get_button() !== 1)
+                const t = i ?? this._over;   // zwischen zwei Symbolen gilt das, dessen Name gerade dasteht
+                if (!t || t.e.gap || ev.get_button() !== 1)
                     return;
                 const [x, y] = at(ev);
-                this._press = {i, x, y};
-                i.face.ease({opacity: Math.round(200 * (i.e.o ?? 1)), duration: 60});
-                this._grab = global.stage.grab(i.a);
+                this._press = {i: t, x, y};
+                t.face.ease({opacity: Math.round(200 * (t.e.o ?? 1)), duration: 60});
+                this._grab = global.stage.grab(t.a);
             });
             return Clutter.EVENT_STOP;
         });
         a.connect("button-release-event", (_a, ev) => {
             this._safe(() => {
-                const p = this._press, b = ev.get_button();
-                if (b === 3 && i && !p)
-                    return this._menu(i);
-                if (b === 2 && i?.e.app)
-                    return this._launch(i);
+                const p = this._press, b = ev.get_button(), t = i ?? this._over;
+                if (b === 3 && t && !p)
+                    return this._menu(t);
+                if (b === 2 && t?.e.app)
+                    return this._launch(t);
                 if (b !== 1 || !p)
                     return;
                 const [x, y] = at(ev);
@@ -444,14 +468,16 @@ export class Leiste {
     _menu(i) {
         this._hush = i;   // der Name würde das Menü verdecken
         this._label();
-        this._page("menu", i.key);
+        this.page("menu", i.key);
     }
 
     _click(i) {
         const t = global.get_current_time();
+        if (i.key === "programs")
+            return this.toggle(Programme, i.a);
         if (!i.e.app)
-            return this._page("click", i.key);
-        this._tell({do: "close"});
+            return this.page("click", i.key);
+        this.tell({do: "close"});
         const l = this._shell.windows().filter(w => w.app === i.e.app), top = l.findIndex(w => w.active && !w.min);
         if (!l.length)
             return this._launch(i);
@@ -459,13 +485,85 @@ export class Leiste {
     }
 
     _launch(i) {
-        const app = Shell.AppSystem.get_default().lookup_app(i.e.app);
-        if (!app)
-            return this._page("click", i.key);
-        app.state === Shell.AppState.RUNNING && app.can_open_new_window() ? app.open_new_window(-1) : app.activate();
+        if (!this.launch(i.e.app))
+            return this.page("click", i.key);
         // Kurzes Hüpfen als Antwort, bis das Fenster da ist
         if (!this._data.look.still)
             i.face.ease({translation_y: -16 * this._k, duration: 170, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => i.face.ease({translation_y: 0, duration: 420, mode: Clutter.AnimationMode.EASE_OUT_BOUNCE})});
+    }
+
+    /** Wo liegt das Symbol dieses Fensters? */
+    spot(key, app) {
+        const i = this._row.find(r => !r.hr && (key ? r.key === key : r.e.app && r.e.app === app)) ?? this._row[0], k = this._k;
+        return i?.a && this._shown ? {x: Math.round(this._x + (i.c - B / 2) * k), y: Math.round(this._root.y + (OVER + (HIGH - B) / 2) * k), width: Math.round(B * k), height: Math.round(B * k)} : null;
+    }
+
+    launch(id) {
+        const app = /chrome/i.test(id) ? null : Shell.AppSystem.get_default().lookup_app(id);   // Chrome startet über die Startseite, die ihm vorher die Farben gibt
+        if (!app)
+            return false;
+        app.state === Shell.AppState.RUNNING && app.can_open_new_window() ? app.open_new_window(-1) : app.activate();
+        return true;
+    }
+
+    // ---------- Tafeln: Schnellmenü, Programme und Menüs, immer nur eine zugleich
+    toggle(Kind, from) {
+        const was = this._panel;
+        if (was) {
+            was.close();
+            if (was instanceof Kind)
+                return;
+        }
+        this.tell({do: "close"});
+        this._open(new Kind(this, from));
+    }
+
+    _open(p) {
+        this._panel?.close(true);
+        this._panel = p;
+        p.show();
+    }
+
+    closed(p) {
+        if (this._panel === p)
+            this._panel = null;
+    }
+
+    /** Klick neben eine Tafel. Trifft er die Leiste, gilt er gleich ihr. */
+    pass(x, y, p) {
+        const [X, Y] = this._stat.get_transformed_position();
+        if (x >= X && y >= Y && x < X + this._stat.width && y < Y + this._stat.height)
+            return p instanceof Schnell || this.toggle(Schnell, this._stat);
+        if (!this._inside(x, y))
+            return;
+        const c = (x - this._x) / this._k, i = this._row.find(r => !r.hr && Math.abs(r.c - c) < B / 2);
+        if (i && !(p instanceof Programme && i.key === "programs"))
+            this._click(i);
+    }
+
+    get look() {
+        return this._data?.look;
+    }
+
+    get scale() {
+        return this._scale;
+    }
+
+    get shell() {
+        return this._shell;
+    }
+
+    /** Kleines Zeichen, on = in der Farbe für eingeschaltete Flächen. */
+    glyph(n, size = 22, on = false) {
+        const g = this._data?.glyphs, c = this._pics.get(g?.[on ? `${n}:on` : n] ?? n), s = Math.round(size * this._scale);
+        return new St.Widget({content: c ?? null, width: s, height: s, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+    }
+
+    face(p, size) {
+        const o = this._data.look.pad, a = new Clutter.Actor({width: size, height: size, x_align: Clutter.ActorAlign.CENTER}), k = size / B, f = new Clutter.Actor({content: this._pics.get(p) ?? null, x: -o * k, y: -o * k, width: size + 2 * o * k, height: size + 2 * o * k});
+        f.set_content_scaling_filters(Clutter.ScalingFilter.TRILINEAR, Clutter.ScalingFilter.LINEAR);
+        a.add_child(f);
+        return a;
     }
 
     // ---------- Verschieben und Herausziehen
@@ -509,70 +607,28 @@ export class Leiste {
             i.dot.destroy();
             i.num.destroy();
             i.a.ease({opacity: 0, scale_x: .5, scale_y: .5, duration: 200, onStopped: () => i.a.destroy()});
-            this._tell({do: "out", key: i.key});
+            this.tell({do: "out", key: i.key});
         } else {
             i.a.ease({translation_x: 0, translation_y: 0, scale_x: 1, scale_y: 1, opacity: 255, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_BACK});
             if (ok && this._row.map(r => r.key).join() !== h.first.join())
-                this._tell({do: "order", l: this._row.filter(r => !r.hr && !r.e.fix).map(r => r.key)});
+                this.tell({do: "order", l: this._row.filter(r => !r.hr && !r.e.fix).map(r => r.key)});
         }
         this.place();
     }
 
     // ---------- Status: Netz, Ton, Akku und Uhr kommen direkt vom System
-    _system() {
-        const S = this._sys, soon = () => this._status();
-        import("gi://UPowerGlib").then(({default: U}) => this._dead || this._safe(() => {
-            const d = U.Client.new().get_display_device(), f = () => {
-                S.bat = d.is_present ? Math.round(d.percentage) : null;
-                S.plug = d.state === U.DeviceState.CHARGING || d.state === U.DeviceState.FULLY_CHARGED || d.state === U.DeviceState.PENDING_CHARGE;
-                soon();
-            };
-            this._on(d, "notify", f);
-            f();
-        })).catch(e => logError(e, "Akku"));
-        import("resource:///org/gnome/shell/ui/status/volume.js").then(V => this._dead || this._safe(() => {
-            const c = V.getMixerControl();
-            let s = null, id = 0;
-            const f = () => {
-                S.vol = s ? Math.round(s.volume / c.get_vol_max_norm() * 100) : null;
-                S.mute = !!s?.is_muted;
-                soon();
-            }, take = () => {
-                if (id)
-                    this._ids = this._ids.filter(([o, n]) => o !== s || n !== id || (o.disconnect(n), false));
-                s = c.get_default_sink();
-                id = s?.connect("notify", () => this._safe(f)) ?? 0;
-                if (id)
-                    this._ids.push([s, id]);
-                f();
-            };
-            this._on(c, "state-changed", take);
-            this._on(c, "default-sink-changed", take);
-            take();
-        })).catch(e => logError(e, "Ton"));
-        import("gi://NM").then(({default: N}) => N.Client.new_async(null, (_o, r) => this._dead || this._safe(() => {
-            const c = N.Client.new_finish(r), f = () => {
-                const a = c.primary_connection;
-                S.net = !a ? "wifi-off" : /wireless/.test(a.type) ? "wifi" : "ethernet";
-                soon();
-            };
-            this._on(c, "notify::primary-connection", f);
-            f();
-        }))).catch(e => logError(e, "Netz"));
-    }
-
     _icon(n) {
         const c = this._pics.get(this._data.glyphs?.[n]), s = Math.round(21 * this._scale);
         return c ? new St.Widget({content: c, width: s, height: s, y_align: Clutter.ActorAlign.CENTER}) : null;
     }
 
     _status(all) {
-        const L = this._data?.look, m = Main.layoutManager.primaryMonitor, S = this._sys, X = this._data?.extra;
+        const L = this._data?.look, m = Main.layoutManager.primaryMonitor, S = this.sys, X = this._data?.extra;
         if (!L || !m)
             return;
         const now = new Date(), time = now.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}), day = now.toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "short"});
         const step = Math.round((S.bat ?? 0) / 10) * 10, bat = S.plug ? "battery-charging" : S.bat > 95 ? "battery" : S.bat < 8 ? "battery-alert" : `battery-${Math.min(90, Math.max(10, step))}`;
-        const key = JSON.stringify([time, day, S, X, L, this._scale, m.width, m.height, m.x, m.y, Object.keys(this._data.glyphs ?? {}).length]);
+        const key = JSON.stringify([time, day, S.net, S.vol > 0, S.mute, S.bat, S.plug, X, L, this._scale, m.width, m.height, m.x, m.y, Object.keys(this._data.glyphs ?? {}).length]);
         if (key === this._skey)
             return;
         this._skey = key;

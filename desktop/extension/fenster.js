@@ -10,6 +10,7 @@ import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import {Glas} from "./glas.js";
 
 const MAX = 20, TILER = /tiling|tilingshell|gtile/i;
 const KEYS = {"<Super>Left": "left", "<Super>Right": "right", "<Super>Up": "up", "<Super>Down": "down"};
@@ -21,7 +22,7 @@ const Holes = GObject.registerClass(class RaidpoolHoles extends Shell.GLSLEffect
         this.add_glsl_snippet(Shell.SnippetHook?.FRAGMENT ?? Cogl.SnippetHook.FRAGMENT,
             `uniform vec2 size; uniform vec4 f; uniform float fr; ${holes.map(i => `uniform vec4 h${i}; uniform float r${i};`).join(" ")}
              float away(vec2 p, vec4 h, float r) { vec2 q = abs(p - h.xy - h.zw * .5) - h.zw * .5 + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }`,
-            `vec2 p = cogl_tex_coord_in[0].xy * size; float d = 1e5;
+            `vec2 p = cogl_tex_coord_in[0].xy * (size + 3.) - 2.; float d = 1e5;
              ${holes.map(i => `if (h${i}.z > 0.) d = min(d, away(p, h${i}, r${i}));`).join("\n")}
              float e = away(p, f, fr);
              if (f.z > 0. && e > -1. && e <= 0.) cogl_color_out.rgb = mix(cogl_color_out.rgb, vec3(cogl_color_out.a), .13);
@@ -77,6 +78,12 @@ export class Fenster {
         this._watch = new Map();
         this._keys = new Map();
         this._skins = new Map();
+        this._panes = new Map();   // eigene Fenster -> {glass, shade}
+        // Eigene Fenster wachsen aus ihrem Symbol, die übliche Bewegung von GNOME entfällt dafür
+        const wm = Main.wm, own = w => this._shell.own(w), was = this._was = wm._shouldAnimateActor;
+        wm._shouldAnimateActor = function (a, types) {
+            return a.meta_window && !a.meta_window._raidpoolBorn && own(a.meta_window) ? false : was.call(this, a, types);
+        };
         this._r = 20;
         this._px = 1;
         this._grab = null;
@@ -88,6 +95,7 @@ export class Fenster {
                 this._above(w, k);
                 this._fit(w);
             }
+            this.panes();
         });
         this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._idle = 0;
@@ -104,7 +112,7 @@ export class Fenster {
                 logError(e, schema);
             }
         };
-        set("org.gnome.mutter", s => s.get_boolean("edge-tiling") && s.set_boolean("edge-tiling", false));
+        set("org.gnome.mutter", s => ["edge-tiling", "auto-maximize"].forEach(k => s.get_boolean(k) && s.set_boolean(k, false)));   // große neue Fenster nicht von allein maximieren
         set("org.gnome.mutter.keybindings", s => ["toggle-tiled-left", "toggle-tiled-right"].forEach(k => s.set_strv(k, [])));
         set("org.gnome.desktop.wm.keybindings", s => {
             for (const k of ["maximize", "unmaximize"])
@@ -127,6 +135,7 @@ export class Fenster {
     destroy() {
         if (this._idle)
             GLib.source_remove(this._idle);
+        Main.wm._shouldAnimateActor = this._was;
         this._stop();
         for (const a of this._keys.keys())
             global.display.ungrab_accelerator(a);
@@ -169,15 +178,21 @@ export class Fenster {
         for (const s of ["notify::minimized", "notify::maximized-horizontally", "notify::fullscreen", "notify::title"])
             ids.push(w.connect(s, () => {
                 this._shell.changed();
+                if (s === "notify::minimized")
+                    this._sink(w);
+                if (s === "notify::fullscreen")
+                    this._pane(w);
                 if (s !== "notify::title")
                     this._dress(w, 280);
             }));
         ids.push(w.connect("unmanaging", () => this.drop(w)));
         this._watch.set(w, ids);
+        this._pane(w);
         this._dress(w, 280);
     }
 
     drop(w) {
+        this._unpane(w);
         this._undress(w);
         this._uncut(w);
         for (const id of this._watch.get(w) ?? [])
@@ -200,6 +215,7 @@ export class Fenster {
         this._cut(w);
         for (const o of this._skins.keys())   // auch die Ecken der Fenster darüber zeigen dieses hier
             this._fit(o);
+        this.panes();
     }
 
     // Zeiger in den Maßen der Startseite
@@ -270,11 +286,17 @@ export class Fenster {
             }
             for (const w of this._skins.keys())
                 this._fit(w);
+            this.panes();
         }
         if (d.look > 0 && d.look * this._px !== this._r) {
             this._r = d.look * this._px;
             for (const w of this._watch.keys())
                 this._dress(w, 0);
+        }
+        if (d.pin) {
+            const w = [...this._watch.keys()].find(x => this._shell.own(x)?.key === d.pin.key);
+            if (w)
+                this._mini(w, d.pin);
         }
         if ("lay" in d)
             this._draw(d.lay);
@@ -302,6 +324,14 @@ export class Fenster {
         if (!act || !b.width || !b.height)
             return;
         this._dress(w, 400);
+        const pane = this._panes.get(w);
+        for (const p of pane ? [pane.glass, pane.shade] : []) {   // Glas und Schatten machen dieselbe Bewegung
+            p.remove_all_transitions();
+            p.set_pivot_point(0, 0);
+            const e = p === pane.glass ? 2 : 0;   // das Glas steht ringsum 2 Punkte über
+            p.set({scale_x: a.width / b.width, scale_y: a.height / b.height, translation_x: a.x - b.x - e * a.width / b.width, translation_y: a.y - b.y - e * a.height / b.height});
+            p.ease({scale_x: 1, scale_y: 1, translation_x: -e, translation_y: -e, duration: 380, mode: Clutter.AnimationMode.EASE_OUT_QUINT});
+        }
         act.remove_all_transitions();
         act.set_pivot_point(0, 0);
         act.set({scale_x: a.width / b.width, scale_y: a.height / b.height, translation_x: a.x - b.x, translation_y: a.y - b.y});
@@ -354,6 +384,161 @@ export class Fenster {
             g.set({visible: true, opacity: 0, x: b.x + b.width * .06, y: b.y + b.height * .06, width: b.width * .88, height: b.height * .88});
         }
         g.ease({...b, opacity: 255, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_QUINT});
+    }
+
+    // Miniatur: klein in der Ecke und über allem, zurück an den alten Platz
+    _mini(w, p) {
+        const k = this._px, m = Main.layoutManager.primaryMonitor, f = w.get_frame_rect();
+        if (!p.on) {
+            const o = w._raidpoolPin;
+            w._raidpoolPin = null;
+            w.unmake_above();
+            w.unstick();
+            if (o)
+                w.move_resize_frame(true, o.x, o.y, o.width, o.height);
+            return this._shell.changed();
+        }
+        w._raidpoolPin ??= f;
+        const W = Math.round((p.ratio < 1 ? 250 : 440) * k), H = Math.round(W / p.ratio + 32 * k);
+        w.make_above();
+        w.stick();
+        w.move_resize_frame(true, Math.round(m.x + m.width - W - 22 * k), Math.round(m.y + m.height - H - 122 * k), W, H);
+        this._shell.changed();
+    }
+
+    /** Neues eigenes Fenster: gleich an seinen Platz, dann wächst es aus dem Symbol in der Leiste. */
+    birth(w) {
+        const o = this._shell.own(w), a = w.get_compositor_private();
+        if (!o?.r || w._raidpoolBirth || !a)
+            return;
+        w._raidpoolBirth = true;
+        a.opacity = 1;
+        const go = () => {
+            const m = Main.layoutManager.primaryMonitor, k = this._px, [x, y, W, H] = o.r.map(v => Math.round(v * k)), s = this._shell.spot(w);
+            w.move_resize_frame(true, m.x + x, m.y + y, W, H);
+            this.add(w);
+            this._pane(w);
+            const p = this._panes.get(w), soft = St.Settings.get().enable_animations && s;
+            for (const q of p ? [a, p.glass, p.shade] : [a]) {
+                const e = q === p?.glass ? 2 : 0;
+                q.remove_all_transitions();
+                q.set_pivot_point(0, 0);
+                q.set({opacity: 1, scale_x: soft ? s.width / W : 1, scale_y: soft ? s.height / H : 1, translation_x: (soft ? s.x - m.x - x : 0) - e, translation_y: (soft ? s.y - m.y - y : 0) - e});
+                q.ease({opacity: 255, duration: soft ? 220 : 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                q.ease({scale_x: 1, scale_y: 1, translation_x: -e, translation_y: -e, duration: soft ? 460 : 1, mode: Clutter.AnimationMode.EASE_OUT_QUINT, onStopped: () => {
+                    q.set({scale_x: 1, scale_y: 1, translation_x: -e, translation_y: -e, opacity: 255});
+                    w._raidpoolBorn = true;
+                    this._cut(w);
+                }});
+            }
+        };
+        const id = a.connect("first-frame", () => {
+            a.disconnect(id);
+            go();
+        });
+    }
+
+    // ---------- Glas hinter eigenen Fenstern
+    _unpane(w) {
+        const p = this._panes.get(w);
+        this._panes.delete(w);
+        p?.glass.destroy();
+        p?.shade.destroy();
+    }
+
+    _pane(w) {
+        this._unpane(w);
+        const a = w.get_compositor_private();
+        if (!this._shell.own(w) || w.minimized || w.is_fullscreen() || !a?.get_parent())
+            return;
+        const p = {glass: new Glas(true), shade: new St.Widget({reactive: false})};
+        this._panes.set(w, p);
+        for (const x of [p.shade, p.glass]) {
+            a.get_parent().add_child(x);
+            x.opacity = 0;
+            x.ease({opacity: 255, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        }
+        this.panes();
+    }
+
+    /** Ablegen und Zurückholen: Glas und Schatten gleiten mit dem Fenster zum Symbol, gleich lang und gleich schnell wie bei GNOME. */
+    _sink(w) {
+        const s = this._shell.spot(w), f = w.get_frame_rect(), low = w.minimized, soft = s && f.width && St.Settings.get().enable_animations;
+        const old = this._panes.get(w);
+        if (!soft || low && !old)
+            return this._pane(w);
+        if (low)
+            this._panes.delete(w);
+        else
+            this._pane(w);
+        const p = low ? old : this._panes.get(w), a = w.get_compositor_private();
+        if (low) {   // genau der Bewegung folgen, die GNOME dem Fenster gibt
+            const x0 = a.x, y0 = a.y, ids = [], go = () => {
+                for (const q of [p.glass, p.shade]) {
+                    const e = q === p.glass ? 2 : 0;
+                    q.set({scale_x: a.scale_x, scale_y: a.scale_y, translation_x: a.x - x0 + a.translation_x - e * a.scale_x, translation_y: a.y - y0 + a.translation_y - e * a.scale_y, opacity: a.opacity});
+                }
+            }, end = () => {
+                for (const id of ids.splice(0))
+                    a.disconnect(id);
+                p.glass.destroy();
+                p.shade.destroy();
+            };
+            for (const q of [p.glass, p.shade]) {
+                q.remove_all_transitions();
+                q.set_pivot_point(0, 0);
+            }
+            for (const n of ["scale-x", "x", "y", "opacity"])
+                ids.push(a.connect(`notify::${n}`, go));
+            ids.push(a.connect("hide", end), a.connect("destroy", end));
+            return;
+        }
+        for (const q of p ? [p.glass, p.shade] : []) {
+            const e = q === p.glass ? 2 : 0;
+            q.remove_all_transitions();
+            q.set_pivot_point(0, 0);
+            q.set({scale_x: s.width / f.width, scale_y: s.height / f.height, translation_x: s.x - f.x, translation_y: s.y - f.y, opacity: 255});
+            q.ease({scale_x: 1, scale_y: 1, translation_x: -e, translation_y: -e, duration: 400, mode: Clutter.AnimationMode.EASE_OUT_EXPO});
+        }
+    }
+
+    panes() {
+        const L = this._shell.look;
+        if (!this._panes.size || !L)
+            return;
+        const start = this._shell.actor(), all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), look = {...L, tint: [0, 0, 0, 0], rim: 0, edge: 0, holes: true};
+        for (const [w, p] of this._panes) {
+            const a = w.get_compositor_private(), f = w.get_frame_rect(), r = Math.round(this._r);
+            if (!a?.get_parent() || !start || !f.width)
+                continue;
+            const parent = a.get_parent();
+            parent.set_child_below_sibling(p.glass, a);
+            parent.set_child_below_sibling(p.shade, p.glass);
+            p.shade.set({x: f.x, y: f.y, width: f.width, height: f.height});
+            const css = `border-radius: ${r}px; box-shadow: 0 ${18 * this._px}px ${55 * this._px}px rgba(0,0,0,.42);`;
+            if (p.shade.style !== css)
+                p.shade.style = css;
+            p.glass.visible = L.blur > 0;
+            if (!p.glass.visible)
+                continue;
+            p.glass.set_position(f.x, f.y);
+            p.glass.lay(f.x, f.y, f.width, f.height, look, this._px);
+            const [sx, sy] = start.get_transformed_position(), under = all.slice(0, Math.max(0, all.indexOf(w))).filter(q => {
+                const b = q.get_frame_rect();
+                return b.x < f.x + f.width && b.x + b.width > f.x && b.y < f.y + f.height && b.y + b.height > f.y;
+            }).map(q => [q.get_compositor_private()?.get_first_child(), q.get_buffer_rect()]).filter(([x]) => x).map(([x, b]) => [x, b.x, b.y]);
+            p.glass.scene([[start, sx, sy], ...under], f.x, f.y);
+            p.glass.form([0, 0, f.width, f.height], r);
+            p.shade.visible = !this._cuts.get(w)?.cut;   // sonst läge der Schatten auch über dem, was durch das Loch zu sehen ist
+            const over = this._cuts.get(w)?.cut ? this._cuts.get(w).over : null;
+            if (over && !p.holes)
+                p.glass.add_effect(p.holes = new Holes());
+            if (!over && p.holes) {
+                p.glass.remove_effect(p.holes);
+                p.holes = null;
+            }
+            p.holes?.set(f.width + 4, f.height + 4, over.map(o => [o[0] - f.x + 2, o[1] - f.y + 2, o[2], o[3], o[4] ?? 0]), null);
+        }
     }
 
     // ---------- Gleiche Form für alle: runde Ecken und ein feiner Rand, egal was das Programm selbst zeichnet
@@ -445,6 +630,8 @@ export class Fenster {
         if (!c?.cut)
             return;
         a?.remove_clip();
+        if (a && this._shell.own(w))
+            a.opacity = 255;
         a?.remove_effect_by_name("raidpool");
         c.box?.destroy();
         for (const s of c.strips ?? [])
@@ -502,6 +689,8 @@ export class Fenster {
             a.get_parent().set_child_above_sibling(c.strips[i], a);
         });
         c.cut = true;
+        if (this._shell.own(w))   // durchsichtige Fenster nicht doppelt zeichnen, das Abbild genügt
+            a.opacity = 1;
         const k = this._skins.get(w);
         if (k?.box) {
             this._above(w, k);
