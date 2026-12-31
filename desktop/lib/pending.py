@@ -136,7 +136,16 @@ def apt(a):
     run("apt-get", *WAIT, "install", "-yq", *a["pkg"])
 
 
-HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "craft": craft, "brave": brave, "claude": claude, "finger": finger, "swap": swap, "flatpak": flatpak, "apt": apt}
+def machines(a):
+    """Technik für virtuelle Maschinen nachladen. Danach darf der Benutzer des Geräts sie bedienen."""
+    run("apt-get", *WAIT, "update", "-q")
+    apt(a)
+    for u in json.loads(Path("/etc/raidpool-os/config.json").read_text())["users"]:
+        run("usermod", "-aG", "libvirt,kvm", u)
+    run("systemd-tmpfiles", "--create", "raidpool-windows.conf")
+
+
+HOW = {"vms": machines, "chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "craft": craft, "brave": brave, "claude": claude, "finger": finger, "swap": swap, "flatpak": flatpak, "apt": apt}
 
 
 def migrate():
@@ -153,7 +162,8 @@ def migrate():
     LIST.write_text(json.dumps({"apps": l}, ensure_ascii=False))
 
 
-ADD = {"claude": {"id": "claude", "n": "Claude", "how": "claude"}, "finger": {"id": "finger", "n": "Treiber für den Fingerabdruckleser", "how": "finger"}}   # nur das lässt sich vom Marktplatz aus starten
+ADD = {"claude": {"id": "claude", "n": "Claude", "how": "claude"}, "finger": {"id": "finger", "n": "Treiber für den Fingerabdruckleser", "how": "finger"},
+       "vms": {"id": "vms", "n": "Virtuelle Maschinen", "how": "vms", "pkg": ["qemu-system-x86", "qemu-utils", "ovmf", "swtpm", "swtpm-tools", "libvirt-daemon-system", "libvirt-clients", "virt-viewer", "xorriso"]}}   # nur das lässt sich vom Marktplatz aus starten
 
 
 def add(i):

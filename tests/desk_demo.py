@@ -52,7 +52,7 @@ class Fake(o.Desk):
     def launch(self, i): CALLS.append(["launch", i])  # noqa: E704
     def shell(self, m, a=None):
         if m != "List": CALLS.append([m, a])  # noqa: E701
-        return [json.dumps([{"id": 11, "title": "Bericht – WordCraft", "app": "WordCraft", "name": "WordCraft", "active": True, "min": False}, {"id": 12, "title": "Neuer Tab", "app": "Google Chrome", "name": "Chrome", "active": False, "min": True}])]
+        return [json.dumps([{"id": 11, "title": "Bericht – WordCraft", "app": "WordCraft", "name": "WordCraft", "active": True, "min": False}, {"id": 12, "title": "Neuer Tab", "app": "Google Chrome", "name": "Chrome", "active": False, "min": True}, *([{"id": 13, "title": "raidpool-windows (1) – Virt Viewer", "app": "remote-viewer.desktop", "name": "Remote-Viewer", "active": False, "min": False}] if os.environ.get("RPOS_VM") else [])])]
 
 
 async def state(): return {"battery": 82, "charging": False, "net": {"kind": "wifi", "name": "Zuhause"}, "volume": 45, "mute": False, "user": "Max"}  # noqa: E704
@@ -84,6 +84,7 @@ o.screen.show = lambda _g: SCR
 def scale(_g, i, p): next(x for x in SCR if x["id"] == i)["now"] = p  # noqa: E704
 o.screen.change = scale
 o.play = lambda url, name, cookie: CALLS.append(["play", url.split("?")[0], name, "rpos=" in cookie])
+exec((Path(__file__).parent / "fake_vms.py").read_text(), {"o": o, "CALLS": CALLS})
 s = S()
 print(s.key, flush=True)
 asyncio.run(s.run())

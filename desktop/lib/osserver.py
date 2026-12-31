@@ -36,6 +36,7 @@ import claude  # noqa: E402
 import geraete  # noqa: E402
 import kleid  # noqa: E402
 import schnell  # noqa: E402
+import vms  # noqa: E402
 from pc import Pc  # noqa: E402
 from stand import ID, stands  # noqa: E402
 from start import start  # noqa: E402
@@ -322,7 +323,7 @@ class OsStart(server.Start):
         if q.path in ("/", "/index.html") and q.method == "GET":
             t = (server.WEB / "index.html").read_text().replace("</head>", self.pc.tag(self.paired()) + "</head>").replace("</body>", '<script type="module" src="/js/os.js"></script></body>')
             return web.Response(text=t, content_type="text/html", headers={"Cache-Control": "no-cache"})
-        if q.path in ("/js/os.js", "/os.css"):
+        if q.path in ("/js/os.js", "/js/vms.js", "/js/nativ.js", "/os.css"):
             return web.FileResponse(HERE.parent / "web" / q.path.rsplit("/", 1)[-1], headers={"Cache-Control": "no-cache"})
         return await server.Start.guard(self, q, handler)
 
@@ -379,6 +380,14 @@ class OsStart(server.Start):
                 return web.json_response({"text": await asyncio.to_thread(report)})
             if path == "screen":
                 return web.json_response(await job(screen.show, gio))
+            if path == "vms":
+                return web.json_response({**await asyncio.to_thread(vms.overview), "job": read("/run/raidpool-add-vms.json", {"state": ""})["state"]})
+            if path == "vms/one":
+                return web.json_response(await asyncio.to_thread(vms.detail, q.query.get("id", "")))
+            if path == "vms/isos":
+                return web.json_response(await asyncio.to_thread(vms.isos))
+            if path == "vms/pic":
+                return web.Response(body=await asyncio.to_thread(vms.picture, q.query.get("id", "")), content_type="image/jpeg", headers={"Cache-Control": "no-store"})
             if path == "vm":
                 return web.json_response(json.loads((await sh("raidpool-windows", "status"))[1] or '{"state":"none"}'))
         else:
@@ -412,6 +421,12 @@ class OsStart(server.Start):
                 await job(screen.change, gio, str(d["id"]), int(d["pct"]))
             elif path == "power":
                 await sh(*POWER[d["do"]])
+            elif path == "vms":
+                if d.get("do") == "setup":
+                    if (await sh("systemctl", "start", "--no-block", "raidpool-add@vms.service"))[0]:
+                        raise ValueError("Das Einrichten ließ sich nicht starten")
+                else:
+                    return web.json_response(await asyncio.to_thread(vms.do, d))
             elif path == "vm":
                 if d["do"] not in ("install", "start", "stop"):
                     raise ValueError("Unbekannter Befehl")

@@ -9,6 +9,7 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
 import {Aufnahme} from "./aufnahme.js";
 import {Fenster} from "./fenster.js";
+import {Leiste} from "./leiste.js";
 
 const START = "raidpool-start", BAR = 116;
 const IFACE = `<node><interface name="org.raidpool.Shell">
@@ -45,6 +46,7 @@ export default class RaidpoolShell extends Extension {
         this._on(Main.layoutManager, "monitors-changed", () => {
             this._tries = 0;
             this._place();
+            this._dock?.place();
         });
         this._on(global.display, "window-created", (_d, w) => this._adopt(w));
         this._on(global.display, "notify::focus-window", () => this._changed());
@@ -52,6 +54,12 @@ export default class RaidpoolShell extends Extension {
         this._on(global.window_manager, "minimize", () => this._changed());
         this._wins = new Fenster(this);
         this._shots = new Aufnahme();
+        try {
+            this._dock = new Leiste(this);
+        } catch (e) {   // dann bleibt die Leiste der Startseite
+            logError(e, "Leiste");
+            this._dock = null;
+        }
         for (const a of global.get_window_actors())
             this._adopt(a.meta_window);
         this._bus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
@@ -62,7 +70,34 @@ export default class RaidpoolShell extends Extension {
         this._place();
     }
 
+    // Etwas ist schiefgegangen: Die Leiste der Startseite übernimmt
+    dockGone() {
+        const d = this._dock;
+        this._dock = null;
+        try {
+            d?.destroy();
+        } catch (e) {
+            logError(e, "Leiste");
+        }
+        this.tell({k: "dock", do: "gone"});
+    }
+
+    get ready() {
+        return this._ready;
+    }
+
+    focusStart() {
+        this._start?.activate(global.get_current_time());
+    }
+
+    windows() {
+        const f = global.display.focus_window;
+        return this._windows().map(({w, app}) => ({w, app: app?.get_id() ?? "", active: w === f, min: w.minimized}));
+    }
+
     disable() {
+        this._dock?.destroy();
+        this._dock = null;
         this._wins.destroy();
         this._shots.destroy();
         this._shots = null;
@@ -105,6 +140,7 @@ export default class RaidpoolShell extends Extension {
         this._soon = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 30, () => {
             this._soon = 0;
             this.tell({k: "list", list: this._list()});
+            this._dock?.mark();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -130,6 +166,8 @@ export default class RaidpoolShell extends Extension {
     Do(s) {
         const d = JSON.parse(s);
         this._wins?.run(d, id => id ? this._find(id) : null);
+        if (d.dock)
+            this._dock?.take(d.dock, this._wins?.scale ?? 1);
         if (d.hello)
             this._changed();
     }
@@ -226,6 +264,7 @@ export default class RaidpoolShell extends Extension {
             return;
         this._ready = true;
         this._place();
+        this._dock?.show();
         this._start?.get_compositor_private()?.ease({opacity: 255, duration: 900, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD});
     }
 

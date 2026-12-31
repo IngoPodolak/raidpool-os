@@ -1,0 +1,618 @@
+// Leiste und Status, gezeichnet von GNOME selbst. Sie liegen über allen Programmen. Fenster, Programme, Akku, Ton, Netz und Uhr kommen
+// direkt vom System. Von der Startseite kommen nur Symbole, Reihenfolge und Farben (web/nativ.js).
+import Clutter from "gi://Clutter";
+import Cogl from "gi://Cogl";
+import GdkPixbuf from "gi://GdkPixbuf";
+import GLib from "gi://GLib";
+import Shell from "gi://Shell";
+import St from "gi://St";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import {Glas} from "./glas.js";
+
+const B = 58, GAP = 12, PAD = 13, HIGH = 84, LOW = 16, UP = 34, REACH = 176, SIDE = 90, OVER = 110;
+const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${(c[3] ?? 1) * a})`;
+
+export class Leiste {
+    constructor(shell) {
+        this._shell = shell;
+        this._ids = [];
+        this._pics = new Map();
+        this._items = new Map();
+        this._row = [];
+        this._k = 1;
+        this._mx = null;
+        this._m = this._mv = this._a = this._av = 0;
+        this._sys = {};
+        this._root = new St.Widget({reactive: false, visible: true, opacity: 0});
+        this._shade = new St.Widget({reactive: false});
+        this._glass = new Glas();
+        this._hot = new St.Widget({reactive: true});
+        this._front = new St.Widget({reactive: false});
+        this._tip = new St.Label({opacity: 0, reactive: false});
+        for (const a of [this._shade, this._glass, this._hot, this._front, this._tip])
+            this._root.add_child(a);
+        this._feel(this._hot, null);
+        this._stat = new St.Widget({reactive: false, opacity: 0});
+        this._sShade = new St.Widget({reactive: false});
+        this._sGlass = new Glas();
+        this._sBox = new St.BoxLayout({reactive: true, track_hover: true, accessible_name: "Status und Ausschalten"});
+        for (const a of [this._sShade, this._sGlass, this._sBox])
+            this._stat.add_child(a);
+        this._sBox.connect("button-release-event", () => {
+            this._page("status");
+            return Clutter.EVENT_STOP;
+        });
+        for (const a of [this._root, this._stat])
+            Main.layoutManager.addChrome(a, {affectsStruts: false, trackFullscreen: true});
+        this._room();
+        this._run = new Clutter.Timeline({actor: this._root, duration: 1000, repeat_count: -1});
+        this._run.connect("new-frame", () => this._safe(() => this._step()));
+        this._on(global.display, "notify::focus-window", () => {   // Klick in ein Programm schließt offene Menüs der Startseite
+            const w = global.display.focus_window;
+            if (w && this._shell.windows().some(x => x.w === w))
+                this._tell({do: "close"});
+        });
+        this._system();
+        this._tick = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+            this._safe(() => this._status());
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    destroy() {
+        this._dead = true;
+        this._run.stop();
+        GLib.source_remove(this._tick);
+        this._grab?.dismiss();
+        global.window_group.set_size(-1, -1);
+        for (const [o, id] of this._ids)
+            o.disconnect(id);
+        for (const a of [this._root, this._stat]) {
+            Main.layoutManager.removeChrome(a);
+            a.destroy();
+        }
+    }
+
+    // Die Gruppe aller Fenster hat von sich aus keine Größe, ein Abbild davon bliebe leer
+    _room() {
+        global.window_group.set_size(global.stage.width, global.stage.height);
+    }
+
+    // Ein Fehler darf nie den Schreibtisch mitreißen: Dann verschwindet diese Leiste und die der Startseite erscheint wieder
+    _safe(f) {
+        if (this._dead)
+            return;
+        try {
+            f();
+        } catch (e) {
+            logError(e, "Leiste");
+            this._shell.dockGone();
+        }
+    }
+
+    _on(o, s, f) {
+        this._ids.push([o, o.connect(s, () => this._safe(f))]);
+    }
+
+    _tell(d) {
+        this._shell.tell({k: "dock", ...d});
+    }
+
+    // Auftrag für die Startseite: Ihr Fenster bekommt dazu die Tastatur
+    _page(what, key) {
+        this._shell.focusStart();
+        this._tell({do: what, key});
+    }
+
+    // ---------- Inhalt von der Startseite
+    take(d, k) {
+        this._safe(() => {
+            if (d.hello)
+                return this._tell({do: "here"});
+            this._scale = k;
+            for (const [n, b] of Object.entries(d.pics ?? {}))
+                this._pics.set(n, this._picture(b));
+            this._data = d;
+            this._build();
+            this.place();
+            this.show();
+        });
+    }
+
+    show() {
+        const on = !!this._data && !this._data.hide && this._shell.ready;
+        if (on === this._shown)
+            return;
+        this._shown = on;
+        this._front.visible = this._hot.visible = this._sBox.visible = on;
+        for (const a of [this._root, this._stat])
+            a.ease({opacity: on ? 255 : 0, duration: on ? 500 : 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    }
+
+    _picture(b64) {
+        const l = GdkPixbuf.PixbufLoader.new();
+        l.write(GLib.base64_decode(b64));
+        l.close();
+        const p = l.get_pixbuf(), c = St.ImageContent.new_with_preferred_size(p.width, p.height);
+        c.set_bytes(p.read_pixel_bytes(), p.has_alpha ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888, p.width, p.height, p.rowstride);
+        return c;
+    }
+
+    _build() {
+        const was = new Map(this._items), row = [];
+        this._items.clear();
+        for (const e of this._data.l) {
+            if (e.hr) {
+                row.push({hr: true, a: null});
+                continue;
+            }
+            let i = was.get(e.k);
+            if (i && !this._items.has(e.k))
+                was.delete(e.k);
+            else
+                i = this._item(e.k);
+            Object.assign(i, {e});
+            this._items.set(e.k, i);
+            row.push(i);
+        }
+        for (const i of was.values()) {
+            if (this._hand?.i === i)
+                this._let(false);
+            i.dot.destroy();
+            i.num.destroy();
+            i.a.ease({opacity: 0, scale_x: .4, scale_y: .4, duration: 180, onStopped: () => i.a.destroy()});
+        }
+        for (const r of this._lines ?? [])
+            r.destroy();
+        this._lines = [];
+        for (const r of row.filter(x => x.hr)) {
+            r.a = new St.Widget({reactive: false});
+            this._lines.push(r.a);
+            this._front.insert_child_at_index(r.a, 0);
+        }
+        if (!this._hand)
+            this._row = row;
+        const L = this._data.look;
+        this._tip.style = `background-color: rgba(22,24,28,.88); color: #fff; font-family: Roboto, sans-serif; font-weight: 600; font-size: ${13 * this._scale}px; padding: ${6 * this._scale}px ${13 * this._scale}px; border-radius: ${16 * this._scale}px;`;
+        this._round = (L.square ? 30 : 42);
+    }
+
+    _item(key) {
+        const i = {key, neu: true, a: new St.Widget({reactive: true, accessible_role: 43}), face: new Clutter.Actor(), dot: new St.Widget({reactive: false}), num: new St.Label({reactive: false, visible: false}), u: 0, shift: 0};
+        i.a.set_pivot_point(.5, 1);
+        i.face.set_content_scaling_filters(Clutter.ScalingFilter.TRILINEAR, Clutter.ScalingFilter.LINEAR);
+        i.a.add_child(i.face);
+        for (const x of [i.a, i.dot, i.num])
+            this._front.add_child(x);
+        this._feel(i.a, i);
+        return i;
+    }
+
+    // ---------- Plätze. Alle Maße in den Einheiten der Startseite, k macht daraus Bildpunkte
+    place() {
+        const m = Main.layoutManager.primaryMonitor, L = this._data?.look;
+        if (!m || !L)
+            return;
+        this._room();
+        this._status(true);
+        const s = this._scale, wide = this._row.reduce((n, r) => n + (r.hr ? 1 : B), 0) + GAP * (this._row.length - 1) + 2 * PAD, mw = m.width / s, st = this._sw ?? 0;
+        const k = this._k = s * Math.min(1, (mw - 24) / wide), W = wide * k / s;
+        const dl = Math.max(0, Math.min(mw / 2 + W / 2 + 34 + st - mw, (mw - W) / 2 - 10));
+        this._w = wide;
+        const x = Math.round(m.x + (mw / 2 - W / 2 - dl) * s - SIDE * k), h = Math.round((OVER + HIGH + LOW) * k), y = m.y + m.height - h;
+        this._root.set({x, y, width: Math.round((wide + 2 * SIDE) * k), height: h});
+        this._x = x;
+        const gy = Math.round(OVER * k), gw = Math.round((wide + 2 * SIDE) * k), gh = Math.round(HIGH * k);
+        this._glass.set_position(0, gy);
+        this._glass.lay(x, y + gy, gw, gh, L, k);
+        this._front.set_size(gw, h);
+        this._shade.style = `border-radius: ${this._round * k}px; box-shadow: 0 ${18 * k}px ${50 * k}px rgba(0,0,0,.35);`;
+        let c = SIDE + PAD;
+        for (const r of this._row) {
+            const w = r.hr ? 1 : B;
+            r.c = c + w / 2;
+            c += w + GAP;
+            r.hr ? this._line(r) : this._dress(r);
+        }
+        this._draw();
+        this.mark();
+    }
+
+    _line(r) {
+        const k = this._k;
+        r.a.style = "background-color: rgba(255,255,255,.17);";
+        r.a.set({x: Math.round(r.c * k), y: Math.round((OVER + (HIGH - 34) / 2) * k), width: Math.max(1, Math.round(k)), height: Math.round(34 * k)});
+    }
+
+    _dress(i) {
+        const {e} = i, k = this._k, p = this._data.look.pad, x = (i.c - B / 2) * k, y = (OVER + (HIGH - B) / 2) * k, S = B * k;
+        i.a.accessible_name = e.t;
+        if (this._pics.has(e.p) && i.face.content !== this._pics.get(e.p))
+            i.face.content = this._pics.get(e.p);
+        i.face.set({x: -p * k, y: -p * k, width: S + 2 * p * k, height: S + 2 * p * k, opacity: e.gap ? 0 : Math.round(255 * (e.o ?? 1))});
+        i.a.set({y, width: S, height: S, reactive: !e.gap});
+        if (i === this._hand?.i)
+            return;
+        if (i.neu) {
+            i.neu = false;
+            i.x = x;
+            if (this._shown) {
+                i.a.opacity = 0;
+                i.a.ease({opacity: 255, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            }
+        }
+        if (i.a.x !== x && this._shown && i.a.x && !this._data.look.still)
+            i.a.ease({x, duration: 230, mode: Clutter.AnimationMode.EASE_OUT_QUINT});
+        else
+            i.a.x = x;
+        i.num.visible = !!e.n;
+        if (e.n) {
+            i.num.text = e.n;
+            i.num.style = `background-color: #e5484d; color: #fff; font-family: Roboto, sans-serif; font-size: ${12 * k}px; font-weight: 700; padding: ${3 * k}px ${6 * k}px; border-radius: ${11 * k}px; min-width: ${9 * k}px; text-align: center;`;
+        }
+    }
+
+    // Welche Programme offen sind, weiß GNOME selbst und sofort
+    mark() {
+        if (!this._data || this._dead)
+            return;
+        const k = this._k, wins = this._shell.windows();
+        for (const r of this._row) {
+            if (r.hr)
+                continue;
+            const l = r.e.app ? wins.filter(w => w.app === r.e.app) : null, act = l ? l.some(w => w.active && !w.min) : r.e.act, open = l ? l.length > 0 : r.e.open;
+            const w = (act ? 16 : 14) * k, h = 3 * k;
+            r.dot.style = `background-color: ${css(this._data.look.ink)}; border-radius: ${2 * k}px;`;
+            r.dot.set({width: w, height: h, x: r.c * k - w / 2, y: (OVER + (HIGH + B) / 2 + 6) * k});
+            r.dot.ease({opacity: act ? 255 : open && r.key !== "home" ? 115 : 0, duration: 200});
+        }
+    }
+
+    // ---------- Vergrößern unter der Maus, dieselbe Formel wie auf der Startseite
+    _grow(d) {
+        return Math.abs(d) >= REACH ? 0 : UP * (Math.cos(d / REACH * Math.PI) + 1) / 2;
+    }
+
+    _push(d) {
+        const c = Math.max(-REACH, Math.min(REACH, d));
+        return UP / (B + GAP) * (c / 2 + REACH / (2 * Math.PI) * Math.sin(c / REACH * Math.PI));
+    }
+
+    _kick() {
+        if (this._run.is_playing())
+            return;
+        this._last = GLib.get_monotonic_time();
+        this._run.start();
+    }
+
+    _step() {
+        const now = GLib.get_monotonic_time(), dt = Math.min(.032, (now - this._last) / 1e6 || .016), goal = this._mx === null ? 0 : 1, h = dt / 4;
+        this._last = now;
+        for (let n = 0; n < 4; n++) {
+            this._av += ((goal - this._a) * 340 - this._av * 30) * h;
+            this._a += this._av * h;
+            if (this._mx !== null) {
+                this._mv += ((this._mx - this._m) * 1600 - this._mv * 80) * h;
+                this._m += this._mv * h;
+            }
+        }
+        if (Math.abs(goal - this._a) < .001 && Math.abs(this._av) < .01 && (this._mx === null || Math.abs(this._mx - this._m) < .05 && Math.abs(this._mv) < 1)) {
+            this._a = goal;
+            this._av = this._mv = 0;
+            if (this._mx !== null)
+                this._m = this._mx;
+            this._run.stop();
+        }
+        this._draw();
+    }
+
+    _draw() {
+        const k = this._k, a = this._a, low = OVER + (HIGH + B) / 2;
+        let l = 0, r = 0;
+        this._row.forEach((i, n) => {
+            const d = i.c - this._m, u = i.hr ? 0 : Math.max(0, this._grow(d) * a), x = this._push(d) * a;
+            if (!n)
+                l = u / 2 - x;
+            if (n === this._row.length - 1)
+                r = u / 2 + x;
+            if (i.hr) {
+                i.a.translation_x = x * k;
+                return;
+            }
+            i.dot.translation_x = x * k;
+            i.u = u;
+            i.shift = x;
+            if (i !== this._hand?.i)
+                i.a.set({scale_x: 1 + u / B, scale_y: 1 + u / B, translation_x: x * k});
+            if (i.num.visible) {
+                i.num.ensure_style();
+                const w = i.num.get_preferred_width(-1)[1], h = i.num.get_preferred_height(-1)[1];
+                i.num.set_position(Math.round((i.c + B / 2 + 5 + x + u / 2) * k - w), Math.round((low - 43 - u) * k - h));
+            }
+        });
+        const box = [(SIDE - Math.max(0, l)) * k, 0, (this._w + Math.max(0, l) + Math.max(0, r)) * k, HIGH * k];
+        this._glass.form(box, this._round * k);
+        for (const s of [this._shade, this._hot])
+            s.set({x: box[0], y: OVER * k, width: box[2], height: box[3]});
+        this._label();
+    }
+
+    _label() {
+        const i = this._over, t = this._tip, k = this._k;
+        if (!i?.e || i.e.gap || this._hand || this._hush === i) {
+            if (t.opacity && !t._off) {
+                t._off = true;
+                t.ease({opacity: 0, duration: 120});
+            }
+            return;
+        }
+        if (t.text !== i.e.t)
+            t.text = i.e.t;
+        t.ensure_style();
+        const w = t.get_preferred_width(-1)[1], h = t.get_preferred_height(-1)[1];
+        t.set_position(Math.round((i.c + i.shift) * k - w / 2), Math.round((OVER + (HIGH + B) / 2 - 70 - i.u) * k - h));
+        if (t._off !== false) {
+            t._off = false;
+            t.ease({opacity: 255, duration: 160});
+        }
+    }
+
+    // ---------- Maus und Finger
+    _feel(a, i) {
+        const at = ev => ev.get_coords();
+        a.connect("enter-event", (_a, ev) => this._safe(() => this._hover(at(ev)[0], i)));
+        a.connect("motion-event", (_a, ev) => {
+            this._safe(() => this._press ? this._pull(...at(ev)) : this._hover(at(ev)[0], i));
+            return Clutter.EVENT_STOP;
+        });
+        a.connect("leave-event", (_a, ev) => this._safe(() => {
+            const to = ev.get_related();
+            if (this._press || to && this._root.contains(to))
+                return;
+            this._leave();
+        }));
+        a.connect("button-press-event", (_a, ev) => {
+            this._safe(() => {
+                if (!i || ev.get_button() !== 1)
+                    return;
+                const [x, y] = at(ev);
+                this._press = {i, x, y};
+                i.face.ease({opacity: Math.round(200 * (i.e.o ?? 1)), duration: 60});
+                this._grab = global.stage.grab(i.a);
+            });
+            return Clutter.EVENT_STOP;
+        });
+        a.connect("button-release-event", (_a, ev) => {
+            this._safe(() => {
+                const p = this._press, b = ev.get_button();
+                if (b === 3 && i && !p)
+                    return this._menu(i);
+                if (b === 2 && i?.e.app)
+                    return this._launch(i);
+                if (b !== 1 || !p)
+                    return;
+                const [x, y] = at(ev);
+                this._free();
+                if (this._hand)
+                    return this._let(true);
+                if (Math.hypot(x - p.x, y - p.y) < 12 * this._k)
+                    this._click(p.i);
+                if (!this._inside(x, y))
+                    this._leave();
+            });
+            return Clutter.EVENT_STOP;
+        });
+        a.connect("touch-event", (_a, ev) => {
+            if (ev.type() === Clutter.EventType.TOUCH_END && i)
+                this._safe(() => this._click(i));
+            return Clutter.EVENT_STOP;
+        });
+    }
+
+    _free() {
+        const p = this._press;
+        this._press = null;
+        this._grab?.dismiss();
+        this._grab = null;
+        p?.i.face.ease({opacity: Math.round(255 * (p.i.e.o ?? 1)), duration: 120});
+    }
+
+    _inside(x, y) {
+        const [X, Y] = this._hot.get_transformed_position();
+        return x >= X && y >= Y - UP * this._k && x < X + this._hot.width && y < Y + this._hot.height;
+    }
+
+    _hover(x, i) {
+        const c = (x - this._x) / this._k;
+        if (this._mx === null && this._a < .05) {
+            this._m = c;
+            this._mv = 0;
+        }
+        this._mx = c;
+        this._over = i ?? this._row.find(r => !r.hr && Math.abs(r.c + r.shift - c) < (B + r.u + GAP) / 2) ?? null;
+        this._kick();
+        this._label();
+    }
+
+    _leave() {
+        this._mx = this._over = this._hush = null;
+        this._kick();
+        this._label();
+    }
+
+    // Offene Programme: vorn wird abgelegt, dahinter kommt nach vorn, mehrere Fenster der Reihe nach
+    _menu(i) {
+        this._hush = i;   // der Name würde das Menü verdecken
+        this._label();
+        this._page("menu", i.key);
+    }
+
+    _click(i) {
+        const t = global.get_current_time();
+        if (!i.e.app)
+            return this._page("click", i.key);
+        this._tell({do: "close"});
+        const l = this._shell.windows().filter(w => w.app === i.e.app), top = l.findIndex(w => w.active && !w.min);
+        if (!l.length)
+            return this._launch(i);
+        l.length === 1 && top === 0 ? l[0].w.minimize() : l[(top + 1) % l.length].w.activate(t);
+    }
+
+    _launch(i) {
+        const app = Shell.AppSystem.get_default().lookup_app(i.e.app);
+        if (!app)
+            return this._page("click", i.key);
+        app.state === Shell.AppState.RUNNING && app.can_open_new_window() ? app.open_new_window(-1) : app.activate();
+        // Kurzes Hüpfen als Antwort, bis das Fenster da ist
+        if (!this._data.look.still)
+            i.face.ease({translation_y: -16 * this._k, duration: 170, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => i.face.ease({translation_y: 0, duration: 420, mode: Clutter.AnimationMode.EASE_OUT_BOUNCE})});
+    }
+
+    // ---------- Verschieben und Herausziehen
+    _pull(x, y) {
+        const p = this._press, k = this._k;
+        if (!this._hand) {
+            if (p.i.e.fix || Math.hypot(x - p.x, y - p.y) < 8 * k)
+                return;
+            this._hand = {i: p.i, first: this._row.map(r => r.key)};
+            this._mx = this._over = null;
+            this._kick();
+            this._label();
+            this._front.set_child_above_sibling(p.i.a, null);
+            p.i.num.visible = false;
+            p.i.dot.opacity = 0;
+        }
+        const h = this._hand, i = h.i, Y = this._root.y + OVER * k;
+        h.out = y < Y - 90 * k && !!i.e.go;
+        i.a.set({translation_x: x - this._x - i.a.x - B * k / 2, translation_y: y - Y - HIGH * k / 2});
+        i.a.set({scale_x: h.out ? .85 : 1.12, scale_y: h.out ? .85 : 1.12, opacity: h.out ? 115 : 255});
+        if (y < Y - 90 * k)
+            return;
+        const c = (x - this._x) / k, from = this._row.indexOf(i), rest = this._row.filter(r => r !== i), can = rest.map((r, n) => [r, n]).filter(([r]) => !r.hr && !r.e.fix);
+        const next = can.find(([r]) => c < r.c), last = can[can.length - 1], to = next ? next[1] : last ? last[1] + 1 : from;
+        if (to === from)
+            return;
+        const at = i.a.x + i.a.translation_x;
+        rest.splice(to, 0, i);
+        this._row = rest;
+        this.place();
+        i.a.x = (i.c - B / 2) * k;
+        i.a.translation_x = at - i.a.x;
+    }
+
+    _let(ok) {
+        const h = this._hand, i = h.i;
+        this._hand = null;
+        if (ok && h.out) {
+            this._row = this._row.filter(r => r !== i);
+            this._items.delete(i.key);
+            i.dot.destroy();
+            i.num.destroy();
+            i.a.ease({opacity: 0, scale_x: .5, scale_y: .5, duration: 200, onStopped: () => i.a.destroy()});
+            this._tell({do: "out", key: i.key});
+        } else {
+            i.a.ease({translation_x: 0, translation_y: 0, scale_x: 1, scale_y: 1, opacity: 255, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_BACK});
+            if (ok && this._row.map(r => r.key).join() !== h.first.join())
+                this._tell({do: "order", l: this._row.filter(r => !r.hr && !r.e.fix).map(r => r.key)});
+        }
+        this.place();
+    }
+
+    // ---------- Status: Netz, Ton, Akku und Uhr kommen direkt vom System
+    _system() {
+        const S = this._sys, soon = () => this._status();
+        import("gi://UPowerGlib").then(({default: U}) => this._dead || this._safe(() => {
+            const d = U.Client.new().get_display_device(), f = () => {
+                S.bat = d.is_present ? Math.round(d.percentage) : null;
+                S.plug = d.state === U.DeviceState.CHARGING || d.state === U.DeviceState.FULLY_CHARGED || d.state === U.DeviceState.PENDING_CHARGE;
+                soon();
+            };
+            this._on(d, "notify", f);
+            f();
+        })).catch(e => logError(e, "Akku"));
+        import("resource:///org/gnome/shell/ui/status/volume.js").then(V => this._dead || this._safe(() => {
+            const c = V.getMixerControl();
+            let s = null, id = 0;
+            const f = () => {
+                S.vol = s ? Math.round(s.volume / c.get_vol_max_norm() * 100) : null;
+                S.mute = !!s?.is_muted;
+                soon();
+            }, take = () => {
+                if (id)
+                    this._ids = this._ids.filter(([o, n]) => o !== s || n !== id || (o.disconnect(n), false));
+                s = c.get_default_sink();
+                id = s?.connect("notify", () => this._safe(f)) ?? 0;
+                if (id)
+                    this._ids.push([s, id]);
+                f();
+            };
+            this._on(c, "state-changed", take);
+            this._on(c, "default-sink-changed", take);
+            take();
+        })).catch(e => logError(e, "Ton"));
+        import("gi://NM").then(({default: N}) => N.Client.new_async(null, (_o, r) => this._dead || this._safe(() => {
+            const c = N.Client.new_finish(r), f = () => {
+                const a = c.primary_connection;
+                S.net = !a ? "wifi-off" : /wireless/.test(a.type) ? "wifi" : "ethernet";
+                soon();
+            };
+            this._on(c, "notify::primary-connection", f);
+            f();
+        }))).catch(e => logError(e, "Netz"));
+    }
+
+    _icon(n) {
+        const c = this._pics.get(this._data.glyphs?.[n]), s = Math.round(21 * this._scale);
+        return c ? new St.Widget({content: c, width: s, height: s, y_align: Clutter.ActorAlign.CENTER}) : null;
+    }
+
+    _status(all) {
+        const L = this._data?.look, m = Main.layoutManager.primaryMonitor, S = this._sys, X = this._data?.extra;
+        if (!L || !m)
+            return;
+        const now = new Date(), time = now.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}), day = now.toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "short"});
+        const step = Math.round((S.bat ?? 0) / 10) * 10, bat = S.plug ? "battery-charging" : S.bat > 95 ? "battery" : S.bat < 8 ? "battery-alert" : `battery-${Math.min(90, Math.max(10, step))}`;
+        const key = JSON.stringify([time, day, S, X, L, this._scale, m.width, m.height, m.x, m.y, Object.keys(this._data.glyphs ?? {}).length]);
+        if (key === this._skey)
+            return;
+        this._skey = key;
+        const s = this._scale, b = this._sBox;
+        b.destroy_all_children();
+        b.style = `padding: 0 ${26 * s}px; spacing: ${20 * s}px;`;
+        const st = new St.BoxLayout({style: `spacing: ${12 * s}px;`, y_align: Clutter.ActorAlign.CENTER});
+        const add = n => {
+            const i = this._icon(n);
+            if (i)
+                st.add_child(i);
+        };
+        add(S.net ?? "wifi-off");
+        if (S.vol !== null && S.vol !== undefined)
+            add(S.mute || !S.vol ? "volume-off" : "volume-high");
+        if (S.bat !== null && S.bat !== undefined) {
+            add(bat);
+            st.add_child(new St.Label({text: `${S.bat} %`, y_align: Clutter.ActorAlign.CENTER, style: `font-family: Roboto, sans-serif; font-size: ${15 * s}px; font-weight: 700; color: ${css(L.ink)};`}));
+        }
+        if (X.load)
+            add("download");
+        if (X.updates)
+            add("update");
+        b.add_child(st);
+        const uh = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
+        uh.add_child(new St.Label({text: time, x_align: Clutter.ActorAlign.END, style: `font-family: Roboto, sans-serif; font-size: ${20 * s}px; font-weight: 600; color: ${css(L.ink)};`}));
+        uh.add_child(new St.Label({text: day, x_align: Clutter.ActorAlign.END, style: `font-family: Roboto, sans-serif; font-size: ${13 * s}px; color: ${css(L.soft)};`}));
+        b.add_child(uh);
+        b.set_width(-1);
+        for (const t of [b, st, uh, ...st.get_children(), ...uh.get_children()])   // sonst misst GNOME noch mit der Standardschrift
+            t.ensure_style?.();
+        const w = Math.ceil(b.get_preferred_width(-1)[1]), h = Math.round(HIGH * s), x = Math.round(m.x + m.width - 20 * s - w), y = Math.round(m.y + m.height - (HIGH + LOW) * s), r = this._round * s;
+        const moved = this._sw !== w / s;
+        this._sw = w / s;
+        this._stat.set({x, y, width: w, height: h});
+        b.set({x: 0, y: 0, width: w, height: h});
+        this._sShade.set({x: 0, y: 0, width: w, height: h, style: `border-radius: ${r}px; box-shadow: 0 ${18 * s}px ${50 * s}px rgba(0,0,0,.35);`});
+        this._sGlass.lay(x, y, w, h, L, s);
+        this._sGlass.form([0, 0, w, h], r);
+        if (moved && !all)
+            this.place();
+    }
+}
