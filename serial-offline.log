@@ -1,0 +1,38 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0008 "RAIDPool OS" from HD(1,GPT,477F3176-99E2-4AAA-8760-854237AA4A6A,0x800,0x200000)/\EFI\ubuntu\shimx64.efi
+BdsDxe: starting Boot0008 "RAIDPool OS" from HD(1,GPT,477F3176-99E2-4AAA-8760-854237AA4A6A,0x800,0x200000)/\EFI\ubuntu\shimx64.efi
+@@ Zustand ohne Netz: {"battery": null, "charging": false, "user": "Max Test", "net": null, "volume": 100, "mute": false, "version": "0.8.0-0.35.0", "updates": 0, "paired": false, "loads": []}
+
+@@ ok   Laptop ist offline
+
+@@ ok   Programme offline da
+
+@@ ok   Marktplatz offline durchsuchbar
+
+@@ bild 6-offline
+
+{"ok": true}
+@@ ok   Dateimanager öffnet sich
+
+{"ok": true}
+@@ ok   VLC öffnet sich
+
+@@ bild 7-dateien-offline
+
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.gtk.Gtk3theme.ZorinBrown-Light/x86_64/3.22 is already installed: No such ref 'runtime/org.gtk.Gtk3theme.ZorinBrown-Light/x86_64/3.22' in remote zorinos
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.gtk.Gtk3theme.ZorinBrown-Dark/x86_64/3.22 is already installed: No such ref 'runtime/org.gtk.Gtk3theme.ZorinBrown-Dark/x86_64/3.22' in remote zorinos
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.gtk.Gtk3theme.ZorinBlue-Light/x86_64/3.22 is already installed: No such ref 'runtime/org.gtk.Gtk3theme.ZorinBlue-Light/x86_64/3.22' in remote zorinos
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.gtk.Gtk3theme.ZorinBlue-Dark/x86_64/3.22 is already installed: No such ref 'runtime/org.gtk.Gtk3theme.ZorinBlue-Dark/x86_64/3.22' in remote zorinos
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.gnome.Platform/x86_64/51 is already installed: No such ref 'runtime/org.gnome.Platform/x86_64/51' in remote flathub
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.gnome.Platform.Locale/x86_64/51 is already installed: No such ref 'runtime/org.gnome.Platform.Locale/x86_64/51' in remote flathub
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.freedesktop.Platform.codecs-extra/x86_64/26.08-extra is already installed: No such ref 'runtime/org.freedesktop.Platform.codecs-extra/x86_64/26.08-extra' in remote flathub
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra is already installed: No such ref 'runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra' in remote flathub
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since runtime/org.freedesktop.Platform.GL.default/x86_64/26.08 is already installed: No such ref 'runtime/org.freedesktop.Platform.GL.default/x86_64/26.08' in remote flathub
+Dez 31 17:23:07 testgeraet gnome-software[2097]: Warning: Treating remote fetch error as non-fatal since app/com.github.tchx84.Flatseal/x86_64/stable is already installed: No such ref 'app/com.github.tchx84.Flatseal/x86_64/stable' in remote flathub
+Dez 31 17:23:29 testgeraet systemd[1750]: Started run-ra896faa9d11e4dde8419e3e5b6356373.scope - /usr/bin/gio launch /usr/share/applications/raidpool-files.desktop.
+Dez 31 17:23:30 testgeraet raidpool.desktop[3442]: libEGL warning: egl: failed to create dri2 screen
+Dez 31 17:23:30 testgeraet raidpool.desktop[3442]: libEGL warning: DRI2: failed to create screen
+Dez 31 17:23:30 testgeraet raidpool.desktop[3442]: libEGL warning: egl: failed to create dri2 screen
+Dez 31 17:23:30 testgeraet raidpool.desktop[3442]: libEGL warning: DRI2: failed to create screen
+@@ ende
+
+

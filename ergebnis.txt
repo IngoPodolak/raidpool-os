@@ -1,0 +1,62 @@
+serial-disk.log Zustand: {"battery": null, "charging": false, "user": "Max Test", "net": {"kind": "ethernet", "name": "Kabelgebundene Verbindung 1"}, "volume": 100, "mute": false, "version": "0.8.0-0.35.0", "updates": 0, "paired": false, "loads": []}
+serial-disk.log Verzeichnis: {"n": 3499, "list": [{"id": "com.spotify.Client", "b": "stable", "n": "Spotify", "s": "Online music streaming service", "c": ["media"], "i": "com.spotify.Client.png", "d": "Spotify", "on": false, "job": null}, {"id": "org.gimp.GIMP", "b": "stable", "n": "GNU Image Manipulation Program", "s": "High-e
+serial-disk.log ok   Programmverzeichnis geladen
+serial-disk.log ok   Aufteilung mit Ständen
+serial-disk.log ok   RAIDPool Player ist der Player
+serial-disk.log ok   mpv ist da
+serial-disk.log bild 3-schreibtisch
+serial-disk.log ok   Dateimanager öffnet sich
+serial-disk.log ok   Chrome öffnet sich
+serial-disk.log bild 4-programme
+serial-disk.log ok   Programme überleben den Neustart der Startseite
+serial-disk.log laden: {"ok": true}
+serial-disk.log ok   Flatpak ohne Passwortfrage installiert
+serial-disk.log ok   Brave und LibreOffice sind weg
+serial-disk.log ok   Suche nach Updates ohne Fehler
+serial-disk.log ok   GNOME und Chrome sind da
+serial-disk.log ok   Chrome ist der Standardbrowser
+serial-disk.log groesse: [{"id": "Virtual-1", "n": "Red Hat, Inc. 15\"", "inside": false, "now": 100, "steps": [100, 125, 150]}]
+serial-disk.log pending:
+serial-disk.log paket avatar-desktop 0.4.32
+serial-disk.log paket chrome-gnome-shell 42.1-4
+serial-disk.log paket google-chrome-stable 159.0.8154.112-1
+serial-disk.log paket raidpool-linux 0.2.4
+serial-disk.log paket raidpool-os 0.8.0-0.35.0
+serial-disk.log ok   WhatsApp öffnet sich
+serial-disk.log bild 4-whatsapp
+serial-disk.log ok   WhatsApp-Installer bleibt ausgeblendet
+serial-disk.log suchen: {"ok": true}
+serial-disk.log gefunden: {"at": 1798733686, "list": []}
+serial-disk.log installieren: {"ok": true}
+serial-disk.log ergebnis: {"state": "done", "text": "Alles ist aktuell", "reboot": false}
+serial-disk.log ok   Updates installiert
+serial-disk.log Hinweis: kein Link von Microsoft: KeyError('ProductDownloadOptions')
+serial-disk.log über die Oberfläche: {"ok": true}
+serial-disk.log ok   Windows-Fenster öffnet sich
+serial-disk.log ok   Windows-Maschine startet
+serial-disk.log ok   Windows-Fenster bleibt offen
+serial-disk.log ok   Windows-Fenster öffnet sich jedes Mal (5 von 5)
+serial-disk.log bild 5-windows
+serial-disk.log über die Oberfläche: {"state": "running", "note": "Wartet auf dich: Lizenz eingeben und Bedingungen best\u00e4tigen"}
+serial-disk.log Finger und Gesicht: {"cams": [], "seen": [], "readers": [], "driver": "", "face": [], "job": {"state": ""}, "finger": false, "fingers": 0}
+serial-disk.log ok   Ohne Infrarot-Kamera kein Gesicht
+serial-disk.log ok   Gesichtserkennung lässt sich laden
+serial-disk.log ok   Gesicht in der Anmeldung eingetragen
+serial-disk.log ok   Stand gemerkt
+serial-disk.log neustart
+serial-disk.log zurück zu 20261231-171601: {"ok": true}
+serial-disk.log ok   System ist wieder wie vorher
+serial-disk.log ok   Eigene Dateien sind noch da
+serial-disk.log ok   Der neuere Stand bleibt erhalten
+serial-disk.log ok   Aufräumen danach
+serial-disk.log bild 9-zurueck
+serial-disk.log ende
+serial-offline.log Zustand ohne Netz: {"battery": null, "charging": false, "user": "Max Test", "net": null, "volume": 100, "mute": false, "version": "0.8.0-0.35.0", "updates": 0, "paired": false, "loads": []}
+serial-offline.log ok   Laptop ist offline
+serial-offline.log ok   Programme offline da
+serial-offline.log ok   Marktplatz offline durchsuchbar
+serial-offline.log bild 6-offline
+serial-offline.log ok   Dateimanager öffnet sich
+serial-offline.log ok   VLC öffnet sich
+serial-offline.log bild 7-dateien-offline
+serial-offline.log ende

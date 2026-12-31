@@ -1,0 +1,225 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0008 "RAIDPool OS" from HD(1,GPT,477F3176-99E2-4AAA-8760-854237AA4A6A,0x800,0x200000)/\EFI\ubuntu\shimx64.efi
+BdsDxe: starting Boot0008 "RAIDPool OS" from HD(1,GPT,477F3176-99E2-4AAA-8760-854237AA4A6A,0x800,0x200000)/\EFI\ubuntu\shimx64.efi
+@@ Zustand: {"battery": null, "charging": false, "user": "Max Test", "net": {"kind": "ethernet", "name": "Kabelgebundene Verbindung 1"}, "volume": 100, "mute": false, "version": "0.8.0-0.35.0", "updates": 0, "paired": false, "loads": []}
+
+@@ Verzeichnis: {"n": 3499, "list": [{"id": "com.spotify.Client", "b": "stable", "n": "Spotify", "s": "Online music streaming service", "c": ["media"], "i": "com.spotify.Client.png", "d": "Spotify", "on": false, "job": null}, {"id": "org.gimp.GIMP", "b": "stable", "n": "GNU Image Manipulation Program", "s": "High-e
+
+@@ ok   Programmverzeichnis geladen
+
+/dev/nvme0n1p3[/@]
+@@ ok   Aufteilung mit Ständen
+
+/home/max/Downloads
+@@ ok   RAIDPool Player ist der Player
+
+@@ ok   mpv ist da
+
+@@ bild 3-schreibtisch
+
+{"ok": true}
+@@ ok   Dateimanager öffnet sich
+
+{"ok": true}
+@@ ok   Chrome öffnet sich
+
+@@ bild 4-programme
+
+@@ ok   Programme überleben den Neustart der Startseite
+
+@@ laden: {"ok": true}
+
+@@ ok   Flatpak ohne Passwortfrage installiert
+
+@@ ok   Brave und LibreOffice sind weg
+
+@@ ok   Suche nach Updates ohne Fehler
+
+@@ ok   GNOME und Chrome sind da
+
+@@ ok   Chrome ist der Standardbrowser
+
+@@ groesse: [{"id": "Virtual-1", "n": "Red Hat, Inc. 15\"", "inside": false, "now": 100, "steps": [100, 125, 150]}]
+
+-rw-rw-r-- 1 root libvirt  0 Dez 31 17:08 auto
+-rw-rw-r-- 1 root libvirt  0 Dez 31 17:09 lock
+-rw-rw-r-- 1 root libvirt 59 Dez 31 17:09 state.json
+@@ pending: 
+
+@@ paket avatar-desktop 0.4.32
+@@ paket chrome-gnome-shell 42.1-4
+@@ paket google-chrome-stable 159.0.8154.112-1
+@@ paket raidpool-linux 0.2.4
+@@ paket raidpool-os 0.8.0-0.35.0
+{"ok": true}
+@@ ok   WhatsApp öffnet sich
+
+@@ bild 4-whatsapp
+
+[{"out": false, "x": 10, "y": 10, "w": 1260, "h": 678, "max": false, "full": false, "fix": false, "pin": false, "id": 649242932, "title": "RAIDPool einrichten \u2013 RAIDPool", "app": "raidpool-files.desktop", "name": "RAIDPool Dateimanager", "active": false, "min": false}, {"out": false, "x": 124, "y": 10, "w": 1100, "h": 678, "max": false, "full": false, "fix": false, "pin": false, "id": 649242934, "title": "WhatsApp", "app": "whatsapp-linux.desktop", "name": "WhatsApp", "active": true, "min": false}]@@ ok   WhatsApp-Installer bleibt ausgeblendet
+
+@@ suchen: {"ok": true}
+
+@@ gefunden: {"at": 1798733686, "list": []}
+
+@@ installieren: {"ok": true}
+
+@@ ergebnis: {"state": "done", "text": "Alles ist aktuell", "reboot": false}
+
+@@ ok   Updates installiert
+
+                                           security: GPG: summary+commit 
+                                           security: SIGN: disabled http: TLS
+                                           non-delta: meta: 2 content: 0
+                                           transfer: secs: 0 size: 914 bytes
+Dez 31 17:15:01 testgeraet flatpak[12459]: system: Pulled appstream2/x86_64 from zorinos
+Dez 31 17:15:01 testgeraet systemd-inhibit[10930]: RAIDPool OS und Startseite: HTTP Error 403: rate limit exceeded
+Dez 31 17:15:01 testgeraet systemd-inhibit[10930]: RAIDPool Dateimanager: HTTP Error 403: rate limit exceeded
+Dez 31 17:15:01 testgeraet systemd-inhibit[10930]: Avatar: HTTP Error 403: rate limit exceeded
+Dez 31 17:15:01 testgeraet systemd-inhibit[10930]: WhatsApp: HTTP Error 403: rate limit exceeded
+Dez 31 17:15:03 testgeraet systemd[1]: raidpool-update.service: Deactivated successfully.
+Dez 31 17:15:03 testgeraet systemd[1]: Finished raidpool-update.service - RAIDPool OS: Updates (run).
+Dez 31 17:15:03 testgeraet systemd[1]: raidpool-update.service: Consumed 10.284s CPU time.
+@@ Hinweis: kein Link von Microsoft: KeyError('ProductDownloadOptions')
+@@ über die Oberfläche: {"ok": true}
+
+@@ ok   Windows-Fenster öffnet sich
+
+@@ ok   Windows-Maschine startet
+
+@@ ok   Windows-Fenster bleibt offen
+
+@@ ok   Windows-Fenster öffnet sich jedes Mal (5 von 5)
+
+12732 /usr/bin/swtpm socket --ctrl type=unixio,path=/run/libvirt/qemu/swtpm/1-raidpool-windows-swtpm.sock,mode=0600 --tpmstate dir=/var/lib/libvirt/swtpm/c723d149-a989-4379-804b-1f583880f4f8/tpm2,mode=0600 --log file=/var/log/swtpm/libvirt/qemu/raidpool-windows-swtpm.log --terminate --tpm2
+@@ bild 5-windows
+
+@@ über die Oberfläche: {"state": "running", "note": "Wartet auf dich: Lizenz eingeben und Bedingungen best\u00e4tigen"}
+
+Dez 31 17:15:20 testgeraet virt-viewer[12765]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:37 testgeraet systemd[2928]: Started run-r35f43dc5646f44c9917ca1f40ccf6e9e.service - /usr/bin/raidpool-windows start.
+Dez 31 17:15:37 testgeraet systemd[2928]: Started run-r393fde35a0f54a90a1057e87ac691fa2.scope - /usr/bin/virt-viewer -c qemu:///system --attach --full-screen --auto-resize=always raidpool-windows.
+Dez 31 17:15:37 testgeraet virt-viewer[13089]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:37 testgeraet virt-viewer[13089]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:40 testgeraet systemd[2928]: Started run-rd37e25597ff84be2af59bdbfecc89aad.service - /usr/bin/raidpool-windows start.
+Dez 31 17:15:40 testgeraet systemd[2928]: Started run-rff3a449704b94b84b06169457a3cb762.scope - /usr/bin/virt-viewer -c qemu:///system --attach --full-screen --auto-resize=always raidpool-windows.
+Dez 31 17:15:40 testgeraet virt-viewer[13196]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:40 testgeraet virt-viewer[13196]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:43 testgeraet systemd[2928]: Started run-rb6a80047b51d487e8d42d2c2602e9009.service - /usr/bin/raidpool-windows start.
+Dez 31 17:15:43 testgeraet systemd[2928]: Started run-r4066b1537c274a29be4a04127266cea2.scope - /usr/bin/virt-viewer -c qemu:///system --attach --full-screen --auto-resize=always raidpool-windows.
+Dez 31 17:15:44 testgeraet virt-viewer[13322]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:44 testgeraet virt-viewer[13322]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:46 testgeraet systemd[2928]: Started run-r221865ce07eb40bfb07de23adf6ed16d.service - /usr/bin/raidpool-windows start.
+Dez 31 17:15:47 testgeraet systemd[2928]: Started run-r6c5e2c067aee40008e16c5614b18a1f9.scope - /usr/bin/virt-viewer -c qemu:///system --attach --full-screen --auto-resize=always raidpool-windows.
+Dez 31 17:15:47 testgeraet virt-viewer[13478]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:47 testgeraet virt-viewer[13478]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:49 testgeraet systemd[2928]: Started run-rfcdac78a66aa4c77a7c71cef9688566b.service - /usr/bin/raidpool-windows start.
+Dez 31 17:15:50 testgeraet systemd[2928]: Started run-r1f23c9e0f1154eb29465916a91598e67.scope - /usr/bin/virt-viewer -c qemu:///system --attach --full-screen --auto-resize=always raidpool-windows.
+Dez 31 17:15:50 testgeraet virt-viewer[13660]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:50 testgeraet virt-viewer[13660]: Theme parsing error: gtk.css:40:25: Invalid name of pseudo-class
+Dez 31 17:15:53 testgeraet deja-dup[13872]: Theme parser error: raidpool.css:39:25-27: Unknown pseudoclass
+Dez 31 17:15:53 testgeraet deja-dup[13872]: Theme parser error: raidpool.css:39:26-36: Unknown name of pseudo-class
+Dez 31 17:15:53 testgeraet deja-dup[13872]: Theme parser error: gtk.css:40:25-27: Unknown pseudoclass
+Dez 31 17:15:53 testgeraet deja-dup[13872]: Theme parser error: gtk.css:40:26-36: Unknown name of pseudo-class
+Domain 'raidpool-windows' destroyed
+
+@@ Finger und Gesicht: {"cams": [], "seen": [], "readers": [], "driver": "", "face": [], "job": {"state": ""}, "finger": false, "fingers": 0}
+
+@@ ok   Ohne Infrarot-Kamera kein Gesicht
+
+geladen
+@@ ok   Gesichtserkennung lässt sich laden
+
+@@ ok   Gesicht in der Anmeldung eingetragen
+
+
+auth	[success=4 default=ignore]	pam_exec.so quiet /usr/lib/raidpool-os/lib/face.py auth
+auth	[success=3 default=ignore]	pam_unix.so nullok try_first_pass
+auth	[success=2 default=ignore]	pam_sss.so use_first_pass
+auth	[success=1 default=ignore]	pam_exec.so expose_authtok quiet /usr/lib/raidpool-os/lib/ha-auth.py
+auth	requisite			pam_deny.so
+auth	required			pam_permit.so
+auth	optional			pam_cap.so 
+20261231-171601
+@@ ok   Stand gemerkt
+
+menuentry 'Zurück zum Stand vom 31.12.2026, 17:16 Uhr' --id 'stand-20261231-171601' {
+  insmod gzio
+  insmod part_gpt
+  insmod ext2
+  search --no-floppy --fs-uuid --set=root 9755f2b8-27a1-4c4c-92fa-86a068a508a4
+  linux /stand/20261231-171601/vmlinuz root=UUID=b59e581b-ea5a-416f-964c-a9f597e9f66a ro rootflags=subvol=@ quiet splash raidpool.stand=20261231-171601
+  initrd /stand/20261231-171601/initrd.img
+}
+TARGET   SOURCE       FSTYPE OPTIONS
+/        /dev/nvme0n1p3[/@]
+                      btrfs  rw,noatime,compress=zstd:1,ssd,discard=async,space_
+├─/run/raidpool-top
+│        /dev/nvme0n1p3
+│                     btrfs  rw,relatime,compress=zstd:1,ssd,discard=async,space
+├─/swap  /dev/nvme0n1p3[/@swap]
+│                     btrfs  rw,noatime,compress=zstd:1,ssd,discard=async,space_
+├─/home  /dev/nvme0n1p3[/@home]
+│                     btrfs  rw,noatime,compress=zstd:1,ssd,discard=async,space_
+├─/var/lib/raidpool-os/windows
+│        /dev/nvme0n1p3[/@windows]
+│                     btrfs  rw,noatime,compress=zstd:1,ssd,discard=async,space_
+└─/var/log
+         /dev/nvme0n1p3[/@log]
+                      btrfs  rw,noatime,compress=zstd:1,ssd,discard=async,space_
+NAME           TYPE SIZE USED PRIO
+/swap/swapfile file   4G   8K   -1
+@@ neustart
+
+@@ zurück zu 20261231-171601: {"ok": true}
+
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0008 "RAIDPool OS" from HD(1,GPT,477F3176-99E2-4AAA-8760-854237AA4A6A,0x800,0x200000)/\EFI\ubuntu\shimx64.efi
+BdsDxe: starting Boot0008 "RAIDPool OS" from HD(1,GPT,477F3176-99E2-4AAA-8760-854237AA4A6A,0x800,0x200000)/\EFI\ubuntu\shimx64.efi
+BOOT_IMAGE=/stand/20261231-171601/vmlinuz root=UUID=b59e581b-ea5a-416f-964c-a9f597e9f66a ro rootflags=subvol=@ quiet splash raidpool.stand=20261231-171601
+@@ ok   System ist wieder wie vorher
+
+@@ ok   Eigene Dateien sind noch da
+
+@@ ok   Der neuere Stand bleibt erhalten
+
+@@ ok   Aufräumen danach
+
+/boot:
+insgesamt 229796
+drwxr-xr-x 6 root root     4096 Dez 31 17:16 .
+drwxr-xr-x 1 root root      252 Dez 31 17:09 ..
+-rw-r--r-- 1 root root   308206 Nov 10 18:13 config-7.0.0-44-generic
+-rw-r--r-- 1 root root   308186 Dez  9 13:46 config-7.0.0-56-generic
+drwx------ 3 root root     4096 Jan  1  1970 efi
+drwxr-xr-x 5 root root     4096 Dez 31 17:16 grub
+lrwxrwxrwx 1 root root       27 Dez 31 17:05 initrd.img -> initrd.img-7.0.0-56-generic
+-rw-r--r-- 1 root root 89401824 Dez 31 17:08 initrd.img-7.0.0-44-generic
+-rw-r--r-- 3 root root 89414678 Dez 31 17:08 initrd.img-7.0.0-56-generic
+lrwxrwxrwx 1 root root       27 Dez  7 14:48 initrd.img.old -> initrd.img-7.0.0-44-generic
+drwx------ 2 root root    16384 Dez 31 16:54 lost+found
+-rw-r--r-- 1 root root   142796 Apr  8  2024 memtest86+ia32.bin
+-rw-r--r-- 1 root root   143872 Apr  8  2024 memtest86+ia32.efi
+-rw-r--r-- 1 root root   147744 Apr  8  2024 memtest86+x64.bin
+-rw-r--r-- 1 root root   148992 Apr  8  2024 memtest86+x64.efi
+drwxr-xr-x 4 root root     4096 Dez 31 17:16 stand
+-rw------- 1 root root 10527686 Nov 10 18:13 System.map-7.0.0-44-generic
+-rw------- 1 root root 10533699 Dez  9 13:46 System.map-7.0.0-56-generic
+lrwxrwxrwx 1 root root       24 Dez 31 17:05 vmlinuz -> vmlinuz-7.0.0-56-generic
+-rw------- 1 root root 17078664 Nov 10 20:11 vmlinuz-7.0.0-44-generic
+-rw------- 3 root root 17095048 Dez  9 13:47 vmlinuz-7.0.0-56-generic
+lrwxrwxrwx 1 root root       24 Dez  7 14:48 vmlinuz.old -> vmlinuz-7.0.0-44-generic
+
+/boot/stand:
+insgesamt 16
+drwxr-xr-x 4 root root 4096 Dez 31 17:16 .
+drwxr-xr-x 6 root root 4096 Dez 31 17:16 ..
+drwxr-xr-x 2 root root 4096 Dez 31 17:16 20261231-171601
+drwxr-xr-x 2 root root 4096 Dez 31 17:16 20261231-171613
+2
+Dez 31 17:16:15 testgeraet systemd[1]: Starting raidpool-stand.service - RAIDPool OS: nach dem Zurückgehen aufräumen...
+Dez 31 17:16:16 testgeraet systemd[1]: raidpool-stand.service: Deactivated successfully.
+Dez 31 17:16:16 testgeraet systemd[1]: Finished raidpool-stand.service - RAIDPool OS: nach dem Zurückgehen aufräumen.
+@@ bild 9-zurueck
+
+@@ ende
+
+
