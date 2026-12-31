@@ -190,6 +190,8 @@ async def install(p, run, step, catalog):
     installed = (await inside("dpkg-query", "-W", "-f", "${Package}\\n")).split()
     if live := [x for x in installed if re.match(LIVE, x) or re.match(DROP, x)]:
         await inside("apt-get", "purge", "-y", *live)
+    # Der Schlüssel von Brave ist damit weg. Seine Paketquelle muss mit, sonst bricht die nächste Suche ab
+    await inside("sh", "-c", "grep -lis brave /etc/apt/sources.list.d/* | xargs -r rm -f")
     await inside("apt-get", "update")
     await inside("apt-get", "install", "-y", *BASE)
     step(note="Aktualisierungen")

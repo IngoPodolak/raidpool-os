@@ -45,6 +45,7 @@ say "laden: $(post store '{"id":"com.github.tchx84.Flatseal","on":true}')"
 for _ in $(seq 120); do flatpak list --app | grep -q Flatseal && break; sleep 5; done
 flatpak list --app | grep -q Flatseal; ok $? "Flatpak ohne Passwortfrage installiert"
 ! dpkg -l | grep -qE "^ii +(brave|libreoffice-(core|writer))"; ok $? "Brave und LibreOffice sind weg"
+apt-get update -q 2>&1 | grep -E "^(E|W):"; [ $? != 0 ]; ok $? "Suche nach Updates ohne Fehler"
 dpkg -s gnome-shell gdm3 google-chrome-stable >/dev/null 2>&1; ok $? "GNOME und Chrome sind da"
 sudo -u max XDG_CURRENT_DESKTOP=raidpool:zorin:ubuntu:GNOME xdg-mime query default x-scheme-handler/https | grep -q google-chrome; ok $? "Chrome ist der Standardbrowser"
 say "groesse: $(get screen)"; ls -l /var/lib/raidpool-os/windows | tail -n +2

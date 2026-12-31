@@ -214,6 +214,12 @@ T=$(sed -n 's/^XKBLAYOUT="\{0,1\}\([a-z]*\).*/\1/p' /etc/default/keyboard 2>/dev
 printf "[org/gnome/desktop/input-sources]\nsources=[('xkb', '%s')]\n" "${T:-de}" > /etc/dconf/db/gdm.d/96-raidpool-tastatur || true
 command -v dconf >/dev/null && dconf update || true
 systemd-tmpfiles --create raidpool-bild.conf || true
+# Reste von Brave: Eine Paketquelle ohne Schlüssel lässt jede Suche nach Updates scheitern
+dpkg-query -W -f '${Status}' brave-browser 2>/dev/null | grep -q "ok installed" || grep -lis brave /etc/apt/sources.list.d/* 2>/dev/null | xargs -r rm -f
+# Updates zeigt der Marktplatz. Die Update-Verwaltung der Grundlage meldet sich nicht mehr von selbst
+N=/etc/xdg/autostart/update-notifier.desktop
+dpkg-divert --package raidpool-os --rename --divert "$N.aus" --add "$N" >/dev/null 2>&1 || true
+pkill -x update-notifier 2>/dev/null || pkill -f /usr/bin/update-notifier 2>/dev/null || true
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
 systemctl enable raidpool-windows.service raidpool-pending.service raidpool-stand.service raidpool-check.timer >/dev/null 2>&1 || true
 if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.4.0; then
@@ -225,6 +231,7 @@ X
 cat > "$B/DEBIAN/prerm" <<'X'
 #!/bin/sh
 set -e
+if [ "$1" = remove ]; then dpkg-divert --package raidpool-os --rename --remove /etc/xdg/autostart/update-notifier.desktop >/dev/null 2>&1 || true; fi
 [ "$1" = remove ] && pam-auth-update --package --remove raidpool raidpool-face
 exit 0
 X

@@ -127,7 +127,7 @@ export default class RaidpoolShell extends Extension {
         const a = this._ready ? null : this._start?.get_compositor_private();
         if (!a)
             return;
-        a.opacity = 0;
+        a.opacity = 1;   // nicht 0: Ganz unsichtbare Fenster bekommen keine neuen Bilder und bleiben dann halb gezeichnet
         if (!this._late) {
             this._late = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 9000, () => {
                 this._late = 0;
@@ -141,6 +141,7 @@ export default class RaidpoolShell extends Extension {
         if (this._ready)
             return;
         this._ready = true;
+        this._place();
         this._start?.get_compositor_private()?.ease({opacity: 255, duration: 900, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD});
     }
 

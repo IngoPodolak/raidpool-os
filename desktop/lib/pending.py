@@ -71,6 +71,14 @@ def brave(_):
     if not Path("/usr/bin/google-chrome-stable").exists():
         chrome(_)
     purge(r"brave-.*")
+    sources("brave")
+
+
+def sources(word):
+    """Paketquelle eines entfernten Programms löschen. Ohne ihren Schlüssel schlägt sonst jede Suche nach Updates fehl."""
+    for f in Path("/etc/apt/sources.list.d").glob("*"):
+        if f.is_file() and word in f.read_text(errors="replace").lower():
+            f.unlink()
 
 
 def purge(pattern):

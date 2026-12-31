@@ -61,6 +61,22 @@ class View(Gtk.Application):
         g = Gdk.Display.get_default().get_monitor(0).get_geometry()
         w.set_default_size(g.width, g.height)
         w.connect("delete-event", lambda *_: True)   # der Schreibtisch lässt sich nicht schließen
+        self.size = self.fresh = None
+
+        def sized(_w, a):   # nach jeder neuen Größe einmal ganz neu zeichnen, sonst bleibt ein Teil schwarz
+            if self.size == (a.width, a.height):
+                return
+            self.size = (a.width, a.height)
+            if self.fresh:
+                GLib.source_remove(self.fresh)
+            self.fresh = GLib.timeout_add(450, redraw)
+
+        def redraw():
+            self.fresh = None
+            v.queue_draw()
+            v.evaluate_javascript("(b=>{b.style.outline='1px solid transparent';b.style.transform='translateZ(0)';requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.outline=b.style.transform=''}))})(document.getElementById('wp')||document.body)", -1, None, None, None, None)
+            return False
+        w.connect("size-allocate", sized)
         w.add(v)
         w.show_all()
         todo = [("rpos", HOME / "key", False), ("rps", HOME / "first-cookie", True)]
