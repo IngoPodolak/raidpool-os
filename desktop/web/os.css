@@ -6,7 +6,7 @@
 .di.ow>i{background:none!important;box-shadow:none!important}.di.ow .oi{position:static;width:82%;height:82%}.di.ow:after{content:"";position:absolute;bottom:-7px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#ffffff80}.di.ow.act:after{width:16px;margin-left:-8px;border-radius:3px;background:#fff}
 .solo #note{display:none!important}
 #dock [data-go=programs]:not(.os){display:none}
-.open #oss{top:1px;right:30px;height:24px;background:none!important;box-shadow:none;font-size:12.5px;padding:0 10px}.open #oss .i{width:16px;height:16px}
+.open #oss,.part #oss{top:1px;right:30px;height:24px;background:none!important;box-shadow:none;font-size:12.5px;padding:0 10px}.open #oss .i,.part #oss .i{width:16px;height:16px}
 .mto{margin-bottom:12px}.osh .oi{border-radius:9px}.oi[style*="--s:30px"]{width:30px;height:30px}
 .rpos.off #dock .di{opacity:1}
 /* Kacheln im Marktplatz: In der Startseite heißt auch ein Baustein der Karte .mk und verschiebt sie */
