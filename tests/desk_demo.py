@@ -38,6 +38,8 @@ async def change(self, i, on):
 store.Store.installed, store.Store.change = installed, change
 UPD["stands"] = [{"id": "20261230-180500", "at": 1798650300, "why": "Vor dem Update", "v": "0.2.4-0.23.3"}, {"id": "20261228-091200", "at": 1798445520, "why": "Vor dem Update", "v": "0.2.2-0.22.0"}]
 o.updates = lambda: UPD
+CL = {"have": False, "app": "claude-desktop.desktop", "job": "", "look": False}
+o.claude = type("C", (), {"state": staticmethod(lambda: CL), "look": staticmethod(lambda on: CL.update(look=on))})
 
 
 async def hello(): return {"cams": [{"n": "Webcam 4K", "ext": True}, {"n": "Integrated Webcam", "ext": False}], "face": ["Integrated Webcam"], "job": {"state": ""}, "finger": True, "fingers": 2}  # noqa: E704
@@ -65,6 +67,9 @@ class S(o.OsStart):
             CALLS.append(["updates", (await q.json())["do"]])
             UPD["job"] = {"state": "run", "text": "Grundsystem", "pct": 40}
             return o.web.json_response({})
+        if path == "claude-da":
+            CL["have"] = True
+            return web.json_response({})
         if path == "calls":
             return o.web.json_response(CALLS)
         return await super().os(q, path)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Holt beim ersten Start die Programme nach, die nicht aus der Paketquelle kommen. Was fehlschlägt, versucht der nächste Start erneut."""
+import grp
 import hashlib
 import json
 import re
@@ -29,6 +30,24 @@ def chrome(_):
     SRC.write_text(f"deb [arch=amd64 signed-by={KEY}] https://dl.google.com/linux/chrome/deb/ stable main\n")
     run("apt-get", *WAIT, "update", "-q")
     run("apt-get", *WAIT, "install", "-yq", "google-chrome-stable")
+
+
+CLAUDE = Path("/usr/share/keyrings/claude-desktop-archive-keyring.asc")
+FINGER = "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"   # aus der Anleitung von Anthropic
+
+
+def claude(_):
+    """Claude Desktop aus der Paketquelle von Anthropic. Neue Fassungen kommen danach mit den Updates."""
+    data = get("https://downloads.claude.ai/claude-desktop/key.asc")
+    r = subprocess.run(["gpg", "--batch", "--with-colons", "--show-keys"], input=data, capture_output=True, env={"PATH": "/usr/bin:/bin", "HOME": "/root"}).stdout.decode()
+    if re.findall(r"^pub:.*\n(?:fpr:+([0-9A-F]+):)", r, re.M) != [FINGER]:
+        raise ValueError("Der Schlüssel von Anthropic stimmt nicht")
+    CLAUDE.write_bytes(data)
+    Path("/etc/apt/sources.list.d/claude-desktop.list").write_text(f"deb [arch=amd64,arm64 signed-by={CLAUDE}] https://downloads.claude.ai/claude-desktop/apt/stable stable main\n")
+    run("apt-get", *WAIT, "update", "-q")
+    run("apt-get", *WAIT, "install", "-yq", "claude-desktop")
+    for u in grp.getgrnam("sudo").gr_mem:   # für lange Aufgaben startet Claude eine abgeschottete Maschine
+        run("usermod", "-aG", "kvm", u)
 
 
 def asset(rel, pattern):
@@ -105,7 +124,7 @@ def apt(a):
     run("apt-get", *WAIT, "install", "-yq", *a["pkg"])
 
 
-HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "craft": craft, "brave": brave, "swap": swap, "flatpak": flatpak, "apt": apt}
+HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "craft": craft, "brave": brave, "claude": claude, "swap": swap, "flatpak": flatpak, "apt": apt}
 
 
 def migrate():
@@ -120,6 +139,20 @@ def migrate():
     if WEB.exists() and "whatsapp" not in have:
         l.append({"id": "whatsapp", "n": "WhatsApp", "how": "swap"})
     LIST.write_text(json.dumps({"apps": l}, ensure_ascii=False))
+
+
+ADD = {"claude": {"id": "claude", "n": "Claude", "how": "claude"}}   # nur das lässt sich vom Marktplatz aus starten
+
+
+def add(i):
+    a, f = ADD[i], Path(f"/run/raidpool-add-{i}.json")
+    f.write_text('{"state": "run"}')
+    try:
+        HOW[a["how"]](a)
+    except BaseException:
+        f.write_text('{"state": "bad"}')
+        raise
+    f.unlink()
 
 
 def main():
@@ -137,4 +170,4 @@ def main():
 
 
 if __name__ == "__main__":
-    migrate() if sys.argv[1:] == ["migrate"] else main()
+    migrate() if sys.argv[1:] == ["migrate"] else add(sys.argv[2]) if sys.argv[1:2] == ["add"] else main()

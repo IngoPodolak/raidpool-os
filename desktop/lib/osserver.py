@@ -31,6 +31,7 @@ import server  # noqa: E402  (die Startseite)
 sys.path.insert(0, str(HERE))
 from face import DIR as FACES, STATE as FACE, cams  # noqa: E402
 import screen  # noqa: E402
+import claude  # noqa: E402
 from pc import Pc  # noqa: E402
 from stand import ID, stands  # noqa: E402
 from start import start  # noqa: E402
@@ -331,6 +332,8 @@ class OsStart(server.Start):
                 return web.FileResponse(f, headers={"Cache-Control": "max-age=604800"})
             if path == "updates":
                 return web.json_response(updates())
+            if path == "claude":
+                return web.json_response(claude.state())
             if path == "hello":
                 return web.json_response(await hello())
             if path == "windows":
@@ -386,6 +389,11 @@ class OsStart(server.Start):
             elif path == "back":
                 if not re.fullmatch(ID, str(d["id"])) or (await sh("systemctl", "start", "--no-block", f"raidpool-back@{d['id']}.service"))[0]:
                     raise ValueError("Das darf nur ein Benutzer mit Verwaltungsrechten")
+            elif path == "claude":
+                if d["do"] == "look":
+                    claude.look(bool(d["on"]))
+                elif d["do"] != "install" or (await sh("systemctl", "start", "--no-block", "raidpool-add@claude.service"))[0]:
+                    raise ValueError("Programme darf nur ein Benutzer mit Verwaltungsrechten installieren")
             elif path == "hello":
                 if d["do"] == "finger":
                     await asyncio.to_thread(start, "gnome-control-center", "system", "users")

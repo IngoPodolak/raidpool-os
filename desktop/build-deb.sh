@@ -144,6 +144,7 @@ X
 one() { printf '[Unit]\nDescription=RAIDPool OS: %s\n%b[Service]\nType=oneshot\nExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/%s\n%b' "$2" "$4" "$3" "$5" > "$B/usr/lib/systemd/system/$1.service"; }
 one raidpool-back@ "Zurück zum vorigen Stand" "stand.py back %i"
 one raidpool-stand "nach dem Zurückgehen aufräumen" "stand.py done" 'ConditionKernelCommandLine=raidpool.stand\nAfter=local-fs.target\n' '[Install]\nWantedBy=multi-user.target\n'
+one raidpool-add@ "Programm aus dem Marktplatz laden" "pending.py add %i" "After=network-online.target\n" "TimeoutStartSec=1h\n"
 one raidpool-face@ "Gesicht anlernen" "face.py learn %i"
 one raidpool-faceoff@ "Gesicht löschen" "face.py forget %i"
 cat > "$B/usr/share/applications/raidpool-mimeapps.list" <<'X'

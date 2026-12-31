@@ -370,3 +370,33 @@ def test_store_and_updates(tmp_path, monkeypatch):
     assert u.best(rel, u.OWN[0][3])["to"] == "0.2.0-0.16.0" and u.version("Avatar-0.4.7-linux.deb") == "0.4.7"
     x = u.system("Inst libc6 [2.39-0ubuntu8.13] (2.39-0ubuntu8.14 Ubuntu:24.04/noble-updates [amd64])\nInst neu (1.0 Ubuntu [amd64])\nConf libc6 (2)")
     assert x == [{"k": "sys", "id": "libc6", "n": "libc6", "from": "2.39-0ubuntu8.13", "to": "2.39-0ubuntu8.14"}]
+
+
+def test_claude(tmp_path, monkeypatch):
+    """Zugang für Claude: aus heißt aus, fremde Einträge bleiben, Zugangsdaten erscheinen nicht, nichts lässt sich ausführen."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    sys.path.insert(0, str(ROOT / "desktop/lib"))
+    import importlib
+    import claude, mcp  # noqa: E401
+    claude, mcp = importlib.reload(claude), importlib.reload(mcp)
+    ask = lambda n, a={}: mcp.answer({"id": 1, "method": "tools/call", "params": {"name": n, "arguments": a}})  # noqa: E731
+    assert ask("geraet")["isError"] and not claude.state()["look"]
+    claude.APP.parent.mkdir(parents=True)
+    claude.APP.write_text('{"theme": "x", "mcpServers": {"anderer": {"command": "a"}}}')
+    claude.look(True)
+    d = json.loads(claude.APP.read_text())
+    assert d["theme"] == "x" and set(d["mcpServers"]) == {"anderer", "RAIDPool OS"}
+    t = ask("geraet")["content"][0]["text"]
+    assert "## USB" in t and "## Kameras" in t
+    assert ask("protokoll", {"bereich": "-f /etc/shadow"})["isError"] and ask("befehl")["isError"]
+    assert len(mcp.answer({"id": 1, "method": "tools/list"})["tools"]) == 4 and mcp.answer({"id": 1, "method": "x"}) is None
+    s = mcp.clean("Authorization: Bearer abcdefgh1234 password=geheim https://max:geheim@nas.example.com token: 'geheim' eyJhbGciOiJIUzI1.geheim.geheim")
+    assert "geheim" not in s and "abcdefgh1234" not in s
+    claude.look(False)
+    assert ask("updates")["isError"] and list(json.loads(claude.APP.read_text())["mcpServers"]) == ["anderer"]
+    claude.APP.write_text("kaputt")
+    try:
+        claude.look(True)
+        raise AssertionError
+    except ValueError:
+        assert claude.APP.read_text() == "kaputt" and not claude.ON.exists()

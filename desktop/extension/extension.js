@@ -16,6 +16,7 @@ const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="Close"><arg type="t" direction="in"/></method>
 <method name="Home"/>
 <method name="Ready"/>
+<method name="Look"><arg type="b" direction="out"/></method>
 <signal name="Changed"/>
 </interface></node>`;
 
@@ -135,6 +136,32 @@ export default class RaidpoolShell extends Extension {
                 return GLib.SOURCE_REMOVE;
             });
         }
+    }
+
+    // Bildschirmfoto für Claude. Nur, wenn der Benutzer den Zugang eingeschaltet hat, und nie unbemerkt
+    async LookAsync(_args, call) {
+        let ok = false;
+        try {
+            const on = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(), "raidpool-os", "claude"]));
+            if (on.query_exists(null) && !Main.screenShield?.locked) {
+                const f = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_runtime_dir(), "raidpool-claude.png"]));
+                const out = f.replace(null, false, Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+                const cam = new Shell.Screenshot();
+                await new Promise((yes, no) => cam.screenshot(false, out, (o, r) => {
+                    try {
+                        yes(o.screenshot_finish(r));
+                    } catch (e) {
+                        no(e);
+                    }
+                }));
+                out.close(null);
+                ok = true;
+                Main.osdWindowManager.show(-1, Gio.icon_new_for_string("camera-photo-symbolic"), "Claude sieht sich den Bildschirm an", null, null);
+            }
+        } catch (e) {
+            logError(e, "Bildschirmfoto");
+        }
+        call.return_value(new GLib.Variant("(b)", [ok]));
     }
 
     Ready() {

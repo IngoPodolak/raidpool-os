@@ -4,7 +4,7 @@ polkit.addRule(function(action, subject) {
     if (!subject.local || !subject.active || !subject.isInGroup("sudo"))
         return polkit.Result.NOT_HANDLED;
     if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("verb") == "start" &&
-        (action.lookup("unit") == "raidpool-update.service" || action.lookup("unit") == "raidpool-check.service"))
+        (action.lookup("unit") == "raidpool-update.service" || action.lookup("unit") == "raidpool-check.service" || action.lookup("unit") == "raidpool-add@claude.service"))
         return polkit.Result.YES;
     if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("verb") == "start" && /^raidpool-back@\d{8}-\d{6}\.service$/.test(action.lookup("unit")))
         return polkit.Result.YES;
