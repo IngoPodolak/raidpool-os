@@ -275,7 +275,7 @@ class OsStart(server.Start):
         browser()
         keyboard()
         self.key = key.read_text()
-        self.jd = Nebenan(server.PORT + 1, BASE, self.key.strip())
+        self.jd = Nebenan(server.PORT + 3, BASE, self.key.strip())
         if r := read(HOME / "enroll.json").get("refresh"):   # Anmeldung aus dem Setup einmalig übernehmen
             secret(HOME / "first-cookie", self.sessions.create(r))
             (HOME / "enroll.json").unlink()
@@ -493,10 +493,17 @@ if __name__ == "__main__":
 
     async def main():
         o = OsStart()
+
+        async def side():   # Zugabe: Klappt sie nicht, läuft die Startseite trotzdem
+            await asyncio.sleep(1)
+            try:
+                await o.jd.start()
+            except Exception as e:
+                logging.warning("JDownloader im Fenster: %s", e)
+        extra = asyncio.create_task(side())
         try:
-            await o.jd.start()
-        except OSError as e:
-            logging.warning("JDownloader im Fenster: %s", e)
-        await o.run()
+            await o.run()
+        finally:
+            extra.cancel()
 
     asyncio.run(main())
