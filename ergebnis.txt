@@ -1,0 +1,13 @@
+serial-stick.log ok   Hotspot geht ohne Kabel von allein auf
+serial-stick.log bild hotspot
+serial-stick.log Anmeldeseite: 302 http://10.42.0.1/
+serial-stick.log ok   Handy öffnet das Setup von selbst
+serial-stick.log WLAN: {"ok": true, "moved": true}
+serial-stick.log ok   Nach falschem WLAN kommt der Hotspot zurück
+serial-stick.log ok   mit Erklärung
+serial-stick.log ok   noch offline
+serial-stick.log kabel
+serial-stick.log Netz: {"online": true, "lan": true, "wifi": [], "busy": false, "error": "", "joined": "", "ap": {"n": "RAIDPool OS Setup", "k": ""}}
+serial-stick.log ok   Kabel nachträglich eingesteckt wird erkannt
+serial-stick.log ok   Handy bleibt dabei verbunden
+serial-stick.log ende

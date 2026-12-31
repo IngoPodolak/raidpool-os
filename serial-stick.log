@@ -1,0 +1,1221 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU DVD-ROM QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU DVD-ROM QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+Dec 31 15:53:55 kernel: Linux version 6.12.123+deb13-amd64 (debian-kernel@lists.debian.org) (x86_64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #1 SMP PREEMPT_DYNAMIC Debian 6.12.123-1 (2026-12-29)
+Dec 31 15:53:55 kernel: Command line: BOOT_IMAGE=/live/vmlinuz-6.12.123+deb13-amd64 boot=live components quiet splash loglevel=3 hostname=raidpoolos locales=de_DE.UTF-8 keyboard-layouts=de timezone=Europe/Berlin nopersistence findiso=
+Dec 31 15:53:55 kernel: BIOS-provided physical RAM map:
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x0000000000000000-0x000000000009ffff] usable
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x0000000000100000-0x00000000007fffff] usable
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x0000000000800000-0x0000000000807fff] ACPI NVS
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x0000000000808000-0x000000000080afff] usable
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000000080b000-0x000000000080bfff] ACPI NVS
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000000080c000-0x000000000080ffff] usable
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x0000000000810000-0x00000000008fffff] ACPI NVS
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x0000000000900000-0x000000007ed3efff] usable
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000007ed3f000-0x000000007edfffff] reserved
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000007ee00000-0x000000007f8ecfff] usable
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000007f8ed000-0x000000007fb6cfff] reserved
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000007fb6d000-0x000000007fb7efff] ACPI data
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000007fb7f000-0x000000007fbfefff] ACPI NVS
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000007fbff000-0x000000007fee3fff] usable
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000007fee4000-0x000000007ff67fff] reserved
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x000000007ff68000-0x000000007fffffff] ACPI NVS
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x00000000e0000000-0x00000000efffffff] reserved
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x00000000feffc000-0x00000000feffffff] reserved
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x00000000ffc00000-0x00000000ffffffff] reserved
+Dec 31 15:53:55 kernel: BIOS-e820: [mem 0x0000000100000000-0x00000002bfffffff] usable
+Dec 31 15:53:55 kernel: NX (Execute Disable) protection: active
+Dec 31 15:53:55 kernel: APIC: Static calls initialized
+Dec 31 15:53:55 kernel: e820: update [mem 0x7e4bb018-0x7e4ed057] usable ==> usable
+Dec 31 15:53:55 kernel: e820: update [mem 0x7e4b1018-0x7e4baa57] usable ==> usable
+Dec 31 15:53:55 kernel: extended physical RAM map:
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x0000000000000000-0x000000000009ffff] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x0000000000100000-0x00000000007fffff] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x0000000000800000-0x0000000000807fff] ACPI NVS
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x0000000000808000-0x000000000080afff] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000000080b000-0x000000000080bfff] ACPI NVS
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000000080c000-0x000000000080ffff] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x0000000000810000-0x00000000008fffff] ACPI NVS
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x0000000000900000-0x000000007e4b1017] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007e4b1018-0x000000007e4baa57] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007e4baa58-0x000000007e4bb017] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007e4bb018-0x000000007e4ed057] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007e4ed058-0x000000007ed3efff] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007ed3f000-0x000000007edfffff] reserved
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007ee00000-0x000000007f8ecfff] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007f8ed000-0x000000007fb6cfff] reserved
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007fb6d000-0x000000007fb7efff] ACPI data
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007fb7f000-0x000000007fbfefff] ACPI NVS
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007fbff000-0x000000007fee3fff] usable
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007fee4000-0x000000007ff67fff] reserved
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x000000007ff68000-0x000000007fffffff] ACPI NVS
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x00000000e0000000-0x00000000efffffff] reserved
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x00000000feffc000-0x00000000feffffff] reserved
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x00000000ffc00000-0x00000000ffffffff] reserved
+Dec 31 15:53:55 kernel: reserve setup_data: [mem 0x0000000100000000-0x00000002bfffffff] usable
+Dec 31 15:53:55 kernel: efi: EFI v2.7 by Ubuntu distribution of EDK II
+Dec 31 15:53:55 kernel: efi: SMBIOS=0x7f988000 SMBIOS 3.0=0x7f986000 ACPI=0x7fb7e000 ACPI 2.0=0x7fb7e014 MEMATTR=0x7e521018 MOKvar=0x7f97b000 INITRD=0x7e527418 
+Dec 31 15:53:55 kernel: efi: Remove mem148: MMIO range=[0xffc00000-0xffffffff] (4MB) from e820 map
+Dec 31 15:53:55 kernel: e820: remove [mem 0xffc00000-0xffffffff] reserved
+Dec 31 15:53:55 kernel: secureboot: Secure boot disabled
+Dec 31 15:53:55 kernel: SMBIOS 3.0.0 present.
+Dec 31 15:53:55 kernel: DMI: QEMU Standard PC (Q35 + ICH9, 2009), BIOS 2024.02-2ubuntu0.10 09/23/2026
+Dec 31 15:53:55 kernel: DMI: Memory slots populated: 1/1
+Dec 31 15:53:55 kernel: Hypervisor detected: KVM
+Dec 31 15:53:55 kernel: last_pfn = 0x7fee4 max_arch_pfn = 0x10000000000
+Dec 31 15:53:55 kernel: kvm-clock: Using msrs 4b564d01 and 4b564d00
+Dec 31 15:53:55 kernel: kvm-clock: using sched offset of 8220602582 cycles
+Dec 31 15:53:55 kernel: clocksource: kvm-clock: mask: 0xffffffffffffffff max_cycles: 0x1cd42e4dffb, max_idle_ns: 881590591483 ns
+Dec 31 15:53:55 kernel: tsc: Detected 2299.998 MHz processor
+Dec 31 15:53:55 kernel: e820: update [mem 0x00000000-0x00000fff] usable ==> reserved
+Dec 31 15:53:55 kernel: e820: remove [mem 0x000a0000-0x000fffff] usable
+Dec 31 15:53:55 kernel: last_pfn = 0x2c0000 max_arch_pfn = 0x10000000000
+Dec 31 15:53:55 kernel: MTRR map: 4 entries (2 fixed + 2 variable; max 18), built from 8 variable MTRRs
+Dec 31 15:53:55 kernel: x86/PAT: Configuration [0-7]: WB  WC  UC- UC  WB  WP  UC- WT  
+Dec 31 15:53:55 kernel: last_pfn = 0x7fee4 max_arch_pfn = 0x10000000000
+Dec 31 15:53:55 kernel: Using GB pages for direct mapping
+Dec 31 15:53:55 kernel: RAMDISK: [mem 0x72c3d000-0x79ee6fff]
+Dec 31 15:53:55 kernel: ACPI: Early table checksum verification disabled
+Dec 31 15:53:55 kernel: ACPI: RSDP 0x000000007FB7E014 000024 (v02 BOCHS )
+Dec 31 15:53:55 kernel: ACPI: XSDT 0x000000007FB7D0E8 000054 (v01 BOCHS  BXPC     00000001      01000013)
+Dec 31 15:53:55 kernel: ACPI: FACP 0x000000007FB79000 0000F4 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+Dec 31 15:53:55 kernel: ACPI: DSDT 0x000000007FB7A000 002165 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Dec 31 15:53:55 kernel: ACPI: FACS 0x000000007FBDD000 000040
+Dec 31 15:53:55 kernel: ACPI: APIC 0x000000007FB78000 000088 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+Dec 31 15:53:55 kernel: ACPI: HPET 0x000000007FB77000 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Dec 31 15:53:55 kernel: ACPI: MCFG 0x000000007FB76000 00003C (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Dec 31 15:53:55 kernel: ACPI: WAET 0x000000007FB75000 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+Dec 31 15:53:55 kernel: ACPI: BGRT 0x000000007FB74000 000038 (v01 INTEL  EDK2     00000002      01000013)
+Dec 31 15:53:55 kernel: ACPI: Reserving FACP table memory at [mem 0x7fb79000-0x7fb790f3]
+Dec 31 15:53:55 kernel: ACPI: Reserving DSDT table memory at [mem 0x7fb7a000-0x7fb7c164]
+Dec 31 15:53:55 kernel: ACPI: Reserving FACS table memory at [mem 0x7fbdd000-0x7fbdd03f]
+Dec 31 15:53:55 kernel: ACPI: Reserving APIC table memory at [mem 0x7fb78000-0x7fb78087]
+Dec 31 15:53:55 kernel: ACPI: Reserving HPET table memory at [mem 0x7fb77000-0x7fb77037]
+Dec 31 15:53:55 kernel: ACPI: Reserving MCFG table memory at [mem 0x7fb76000-0x7fb7603b]
+Dec 31 15:53:55 kernel: ACPI: Reserving WAET table memory at [mem 0x7fb75000-0x7fb75027]
+Dec 31 15:53:55 kernel: ACPI: Reserving BGRT table memory at [mem 0x7fb74000-0x7fb74037]
+Dec 31 15:53:55 kernel: No NUMA configuration found
+Dec 31 15:53:55 kernel: Faking a node at [mem 0x0000000000000000-0x00000002bfffffff]
+Dec 31 15:53:55 kernel: NODE_DATA(0) allocated [mem 0x2bffd5680-0x2bfffffff]
+Dec 31 15:53:55 kernel: Zone ranges:
+Dec 31 15:53:55 kernel:   DMA      [mem 0x0000000000001000-0x0000000000ffffff]
+Dec 31 15:53:55 kernel:   DMA32    [mem 0x0000000001000000-0x00000000ffffffff]
+Dec 31 15:53:55 kernel:   Normal   [mem 0x0000000100000000-0x00000002bfffffff]
+Dec 31 15:53:55 kernel:   Device   empty
+Dec 31 15:53:55 kernel: Movable zone start for each node
+Dec 31 15:53:55 kernel: Early memory node ranges
+Dec 31 15:53:55 kernel:   node   0: [mem 0x0000000000001000-0x000000000009ffff]
+Dec 31 15:53:55 kernel:   node   0: [mem 0x0000000000100000-0x00000000007fffff]
+Dec 31 15:53:55 kernel:   node   0: [mem 0x0000000000808000-0x000000000080afff]
+Dec 31 15:53:55 kernel:   node   0: [mem 0x000000000080c000-0x000000000080ffff]
+Dec 31 15:53:55 kernel:   node   0: [mem 0x0000000000900000-0x000000007ed3efff]
+Dec 31 15:53:55 kernel:   node   0: [mem 0x000000007ee00000-0x000000007f8ecfff]
+Dec 31 15:53:55 kernel:   node   0: [mem 0x000000007fbff000-0x000000007fee3fff]
+Dec 31 15:53:55 kernel:   node   0: [mem 0x0000000100000000-0x00000002bfffffff]
+Dec 31 15:53:55 kernel: Initmem setup node 0 [mem 0x0000000000001000-0x00000002bfffffff]
+Dec 31 15:53:55 kernel: On node 0, zone DMA: 1 pages in unavailable ranges
+Dec 31 15:53:55 kernel: On node 0, zone DMA: 96 pages in unavailable ranges
+Dec 31 15:53:55 kernel: On node 0, zone DMA: 8 pages in unavailable ranges
+Dec 31 15:53:55 kernel: On node 0, zone DMA: 1 pages in unavailable ranges
+Dec 31 15:53:55 kernel: On node 0, zone DMA: 240 pages in unavailable ranges
+Dec 31 15:53:55 kernel: On node 0, zone DMA32: 193 pages in unavailable ranges
+Dec 31 15:53:55 kernel: On node 0, zone DMA32: 786 pages in unavailable ranges
+Dec 31 15:53:55 kernel: On node 0, zone Normal: 284 pages in unavailable ranges
+Dec 31 15:53:55 kernel: ACPI: PM-Timer IO Port: 0x608
+Dec 31 15:53:55 kernel: ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+Dec 31 15:53:55 kernel: IOAPIC[0]: apic_id 0, version 17, address 0xfec00000, GSI 0-23
+Dec 31 15:53:55 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+Dec 31 15:53:55 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+Dec 31 15:53:55 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+Dec 31 15:53:55 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+Dec 31 15:53:55 kernel: ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+Dec 31 15:53:55 kernel: ACPI: Using ACPI (MADT) for SMP configuration information
+Dec 31 15:53:55 kernel: ACPI: HPET id: 0x8086a201 base: 0xfed00000
+Dec 31 15:53:55 kernel: e820: update [mem 0x7e52d000-0x7e535fff] usable ==> reserved
+Dec 31 15:53:55 kernel: TSC deadline timer available
+Dec 31 15:53:55 kernel: CPU topo: Max. logical packages:   1
+Dec 31 15:53:55 kernel: CPU topo: Max. logical dies:       1
+Dec 31 15:53:55 kernel: CPU topo: Max. dies per package:   1
+Dec 31 15:53:55 kernel: CPU topo: Max. threads per core:   1
+Dec 31 15:53:55 kernel: CPU topo: Num. cores per package:     3
+Dec 31 15:53:55 kernel: CPU topo: Num. threads per package:   3
+Dec 31 15:53:55 kernel: CPU topo: Allowing 3 present CPUs plus 0 hotplug CPUs
+Dec 31 15:53:55 kernel: kvm-guest: APIC: eoi() replaced with kvm_guest_apic_eoi_write()
+Dec 31 15:53:55 kernel: kvm-guest: KVM setup pv remote TLB flush
+Dec 31 15:53:55 kernel: kvm-guest: setup PV sched yield
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x00000000-0x00000fff]
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x000a0000-0x000fffff]
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x00800000-0x00807fff]
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x0080b000-0x0080bfff]
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x00810000-0x008fffff]
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x7e52d000-0x7e535fff]
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x7ed3f000-0x7edfffff]
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x7f8ed000-0x7fbfefff]
+Dec 31 15:53:55 kernel: PM: hibernation: Registered nosave memory: [mem 0x7fee4000-0xffffffff]
+Dec 31 15:53:55 kernel: [mem 0x80000000-0xdfffffff] available for PCI devices
+Dec 31 15:53:55 kernel: Booting paravirtualized kernel on KVM
+Dec 31 15:53:55 kernel: clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645519600211568 ns
+Dec 31 15:53:55 kernel: setup_percpu: NR_CPUS:8192 nr_cpumask_bits:3 nr_cpu_ids:3 nr_node_ids:1
+Dec 31 15:53:55 kernel: percpu: Embedded 66 pages/cpu s233472 r8192 d28672 u524288
+Dec 31 15:53:55 kernel: pcpu-alloc: s233472 r8192 d28672 u524288 alloc=1*2097152
+Dec 31 15:53:55 kernel: pcpu-alloc: [0] 0 1 2 - 
+Dec 31 15:53:55 kernel: kvm-guest: PV spinlocks enabled
+Dec 31 15:53:55 kernel: PV qspinlock hash table entries: 256 (order: 0, 4096 bytes, linear)
+Dec 31 15:53:55 kernel: Kernel command line: BOOT_IMAGE=/live/vmlinuz-6.12.123+deb13-amd64 boot=live components quiet splash loglevel=3 hostname=raidpoolos locales=de_DE.UTF-8 keyboard-layouts=de timezone=Europe/Berlin nopersistence findiso=
+Dec 31 15:53:55 kernel: Unknown kernel command line parameters "components splash nopersistence boot=live locales=de_DE.UTF-8 keyboard-layouts=de timezone=Europe/Berlin findiso=", will be passed to user space.
+Dec 31 15:53:55 kernel: random: crng init done
+Dec 31 15:53:55 kernel: Dentry cache hash table entries: 2097152 (order: 12, 16777216 bytes, linear)
+Dec 31 15:53:55 kernel: Inode-cache hash table entries: 1048576 (order: 11, 8388608 bytes, linear)
+Dec 31 15:53:55 kernel: Fallback order for Node 0: 0 
+Dec 31 15:53:55 kernel: Built 1 zonelists, mobility grouping on.  Total pages: 2357687
+Dec 31 15:53:55 kernel: Policy zone: Normal
+Dec 31 15:53:55 kernel: mem auto-init: stack:all(zero), heap alloc:on, heap free:off
+Dec 31 15:53:55 kernel: software IO TLB: area num 4.
+Dec 31 15:53:55 kernel: SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=3, Nodes=1
+Dec 31 15:53:55 kernel: ftrace: allocating 45378 entries in 180 pages
+Dec 31 15:53:55 kernel: ftrace: allocated 180 pages with 4 groups
+Dec 31 15:53:55 kernel: Dynamic Preempt: voluntary
+Dec 31 15:53:55 kernel: rcu: Preemptible hierarchical RCU implementation.
+Dec 31 15:53:55 kernel: rcu:         RCU restricting CPUs from NR_CPUS=8192 to nr_cpu_ids=3.
+Dec 31 15:53:55 kernel:         Trampoline variant of Tasks RCU enabled.
+Dec 31 15:53:55 kernel:         Rude variant of Tasks RCU enabled.
+Dec 31 15:53:55 kernel:         Tracing variant of Tasks RCU enabled.
+Dec 31 15:53:55 kernel: rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+Dec 31 15:53:55 kernel: rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=3
+Dec 31 15:53:55 kernel: RCU Tasks: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=3.
+Dec 31 15:53:55 kernel: RCU Tasks Rude: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=3.
+Dec 31 15:53:55 kernel: RCU Tasks Trace: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=3.
+Dec 31 15:53:55 kernel: NR_IRQS: 524544, nr_irqs: 448, preallocated irqs: 16
+Dec 31 15:53:55 kernel: rcu: srcu_init: Setting srcu_struct sizes based on contention.
+Dec 31 15:53:55 kernel: clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+Dec 31 15:53:55 kernel: Console: colour dummy device 80x25
+Dec 31 15:53:55 kernel: printk: legacy console [tty0] enabled
+Dec 31 15:53:55 kernel: ACPI: Core revision 20240827
+Dec 31 15:53:55 kernel: clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+Dec 31 15:53:55 kernel: APIC: Switch to symmetric I/O mode setup
+Dec 31 15:53:55 kernel: x2apic enabled
+Dec 31 15:53:55 kernel: APIC: Switched APIC routing to: physical x2apic
+Dec 31 15:53:55 kernel: kvm-guest: APIC: send_IPI_mask() replaced with kvm_send_ipi_mask()
+Dec 31 15:53:55 kernel: kvm-guest: APIC: send_IPI_mask_allbutself() replaced with kvm_send_ipi_mask_allbutself()
+Dec 31 15:53:55 kernel: kvm-guest: setup PV IPIs
+Dec 31 15:53:55 kernel: ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+Dec 31 15:53:55 kernel: clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x212733415c7, max_idle_ns: 440795236380 ns
+Dec 31 15:53:55 kernel: Calibrating delay loop (skipped) preset value.. 4599.99 BogoMIPS (lpj=9199992)
+Dec 31 15:53:55 kernel: x86/cpu: User Mode Instruction Prevention (UMIP) activated
+Dec 31 15:53:55 kernel: Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
+Dec 31 15:53:55 kernel: Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
+Dec 31 15:53:55 kernel: Spectre V1 : Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+Dec 31 15:53:55 kernel: Spectre V2 : Mitigation: Retpolines
+Dec 31 15:53:55 kernel: Spectre V2 : Spectre v2 / SpectreRSB: Filling RSB on context switch and VMEXIT
+Dec 31 15:53:55 kernel: RETBleed: WARNING: Spectre v2 mitigation leaves CPU vulnerable to RETBleed attacks, data leaks possible!
+Dec 31 15:53:55 kernel: RETBleed: Vulnerable
+Dec 31 15:53:55 kernel: Speculative Store Bypass: Vulnerable
+Dec 31 15:53:55 kernel: TAA: Vulnerable: Clear CPU buffers attempted, no microcode
+Dec 31 15:53:55 kernel: MMIO Stale Data: Unknown: No mitigations
+Dec 31 15:53:55 kernel: active return thunk: its_return_thunk
+Dec 31 15:53:55 kernel: ITS: Mitigation: Aligned branch/return thunks
+Dec 31 15:53:55 kernel: x86/fpu: Supporting XSAVE feature 0x001: 'x87 floating point registers'
+Dec 31 15:53:55 kernel: x86/fpu: Supporting XSAVE feature 0x002: 'SSE registers'
+Dec 31 15:53:55 kernel: x86/fpu: Supporting XSAVE feature 0x004: 'AVX registers'
+Dec 31 15:53:55 kernel: x86/fpu: Supporting XSAVE feature 0x020: 'AVX-512 opmask'
+Dec 31 15:53:55 kernel: x86/fpu: Supporting XSAVE feature 0x040: 'AVX-512 Hi256'
+Dec 31 15:53:55 kernel: x86/fpu: Supporting XSAVE feature 0x080: 'AVX-512 ZMM_Hi256'
+Dec 31 15:53:55 kernel: x86/fpu: xstate_offset[2]:  576, xstate_sizes[2]:  256
+Dec 31 15:53:55 kernel: x86/fpu: xstate_offset[5]:  832, xstate_sizes[5]:   64
+Dec 31 15:53:55 kernel: x86/fpu: xstate_offset[6]:  896, xstate_sizes[6]:  512
+Dec 31 15:53:55 kernel: x86/fpu: xstate_offset[7]: 1408, xstate_sizes[7]: 1024
+Dec 31 15:53:55 kernel: x86/fpu: Enabled xstate features 0xe7, context size is 2432 bytes, using 'compacted' format.
+Dec 31 15:53:55 kernel: Freeing SMP alternatives memory: 40K
+Dec 31 15:53:55 kernel: pid_max: default: 32768 minimum: 301
+Dec 31 15:53:55 kernel: LSM: initializing lsm=lockdown,capability,landlock,yama,apparmor,tomoyo,bpf,ipe,ima,evm
+Dec 31 15:53:55 kernel: landlock: Up and running.
+Dec 31 15:53:55 kernel: Yama: disabled by default; enable with sysctl kernel.yama.*
+Dec 31 15:53:55 kernel: AppArmor: AppArmor initialized
+Dec 31 15:53:55 kernel: TOMOYO Linux initialized
+Dec 31 15:53:55 kernel: LSM support for eBPF active
+Dec 31 15:53:55 kernel: VFS: Disk quotas dquot_6.6.0
+Dec 31 15:53:55 kernel: VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+Dec 31 15:53:55 kernel: Mount-cache hash table entries: 32768 (order: 6, 262144 bytes, linear)
+Dec 31 15:53:55 kernel: Mountpoint-cache hash table entries: 32768 (order: 6, 262144 bytes, linear)
+Dec 31 15:53:55 kernel: smpboot: CPU0: Intel INTEL(R) XEON(R) PLATINUM 8573C (family: 0x6, model: 0xcf, stepping: 0x2)
+Dec 31 15:53:55 kernel: Performance Events: unsupported p6 CPU model 207 no PMU driver, software events only.
+Dec 31 15:53:55 kernel: signal: max sigframe size: 3632
+Dec 31 15:53:55 kernel: rcu: Hierarchical SRCU implementation.
+Dec 31 15:53:55 kernel: rcu:         Max phase no-delay instances is 1000.
+Dec 31 15:53:55 kernel: Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+Dec 31 15:53:55 kernel: NMI watchdog: Perf NMI watchdog permanently disabled
+Dec 31 15:53:55 kernel: smp: Bringing up secondary CPUs ...
+Dec 31 15:53:55 kernel: smpboot: x86: Booting SMP configuration:
+Dec 31 15:53:55 kernel: .... node  #0, CPUs:      #1 #2
+Dec 31 15:53:55 kernel: smp: Brought up 1 node, 3 CPUs
+Dec 31 15:53:55 kernel: smpboot: Total of 3 processors activated (13799.98 BogoMIPS)
+Dec 31 15:53:55 kernel: node 0 deferred pages initialised in 16ms
+Dec 31 15:53:55 kernel: Memory: 8983248K/9430748K available (16384K kernel code, 2500K rwdata, 11848K rodata, 4184K init, 4864K bss, 441936K reserved, 0K cma-reserved)
+Dec 31 15:53:55 kernel: devtmpfs: initialized
+Dec 31 15:53:55 kernel: x86/mm: Memory block size: 128MB
+Dec 31 15:53:55 kernel: ACPI: PM: Registering ACPI NVS region [mem 0x00800000-0x00807fff] (32768 bytes)
+Dec 31 15:53:55 kernel: ACPI: PM: Registering ACPI NVS region [mem 0x0080b000-0x0080bfff] (4096 bytes)
+Dec 31 15:53:55 kernel: ACPI: PM: Registering ACPI NVS region [mem 0x00810000-0x008fffff] (983040 bytes)
+Dec 31 15:53:55 kernel: ACPI: PM: Registering ACPI NVS region [mem 0x7fb7f000-0x7fbfefff] (524288 bytes)
+Dec 31 15:53:55 kernel: ACPI: PM: Registering ACPI NVS region [mem 0x7ff68000-0x7fffffff] (622592 bytes)
+Dec 31 15:53:55 kernel: futex hash table entries: 1024 (order: 4, 65536 bytes, linear)
+Dec 31 15:53:55 kernel: pinctrl core: initialized pinctrl subsystem
+Dec 31 15:53:55 kernel: NET: Registered PF_NETLINK/PF_ROUTE protocol family
+Dec 31 15:53:55 kernel: DMA: preallocated 2048 KiB GFP_KERNEL pool for atomic allocations
+Dec 31 15:53:55 kernel: DMA: preallocated 2048 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+Dec 31 15:53:55 kernel: DMA: preallocated 2048 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+Dec 31 15:53:55 kernel: audit: initializing netlink subsys (disabled)
+Dec 31 15:53:55 kernel: audit: type=2000 audit(1798732431.482:1): state=initialized audit_enabled=0 res=1
+Dec 31 15:53:55 kernel: thermal_sys: Registered thermal governor 'fair_share'
+Dec 31 15:53:55 kernel: thermal_sys: Registered thermal governor 'bang_bang'
+Dec 31 15:53:55 kernel: thermal_sys: Registered thermal governor 'step_wise'
+Dec 31 15:53:55 kernel: thermal_sys: Registered thermal governor 'user_space'
+Dec 31 15:53:55 kernel: thermal_sys: Registered thermal governor 'power_allocator'
+Dec 31 15:53:55 kernel: cpuidle: using governor ladder
+Dec 31 15:53:55 kernel: cpuidle: using governor menu
+Dec 31 15:53:55 kernel: efi: Freeing EFI boot services memory: 37092K
+Dec 31 15:53:55 kernel: acpiphp: ACPI Hot Plug PCI Controller Driver version: 0.5
+Dec 31 15:53:55 kernel: PCI: ECAM [mem 0xe0000000-0xefffffff] (base 0xe0000000) for domain 0000 [bus 00-ff]
+Dec 31 15:53:55 kernel: PCI: Using configuration type 1 for base access
+Dec 31 15:53:55 kernel: kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+Dec 31 15:53:55 kernel: HugeTLB: registered 1.00 GiB page size, pre-allocated 0 pages
+Dec 31 15:53:55 kernel: HugeTLB: 16380 KiB vmemmap can be freed for a 1.00 GiB page
+Dec 31 15:53:55 kernel: HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+Dec 31 15:53:55 kernel: HugeTLB: 28 KiB vmemmap can be freed for a 2.00 MiB page
+Dec 31 15:53:55 kernel: ACPI: Added _OSI(Module Device)
+Dec 31 15:53:55 kernel: ACPI: Added _OSI(Processor Device)
+Dec 31 15:53:55 kernel: ACPI: Added _OSI(Processor Aggregator Device)
+Dec 31 15:53:55 kernel: ACPI: 1 ACPI AML tables successfully acquired and loaded
+Dec 31 15:53:55 kernel: ACPI: Interpreter enabled
+Dec 31 15:53:55 kernel: ACPI: PM: (supports S0 S3 S4 S5)
+Dec 31 15:53:55 kernel: ACPI: Using IOAPIC for interrupt routing
+Dec 31 15:53:55 kernel: PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+Dec 31 15:53:55 kernel: PCI: Ignoring E820 reservations for host bridge windows
+Dec 31 15:53:55 kernel: ACPI: Enabled 2 GPEs in block 00 to 3F
+Dec 31 15:53:55 kernel: ACPI: PCI Root Bridge [PCI0] (domain 0000 [bus 00-ff])
+Dec 31 15:53:55 kernel: acpi PNP0A08:00: _OSC: OS supports [ExtendedConfig ASPM ClockPM Segments MSI HPX-Type3]
+Dec 31 15:53:55 kernel: acpi PNP0A08:00: _OSC: platform does not support [PCIeHotplug LTR]
+Dec 31 15:53:55 kernel: acpi PNP0A08:00: _OSC: OS now controls [SHPCHotplug PME AER PCIeCapability]
+Dec 31 15:53:55 kernel: PCI host bridge to bus 0000:00
+Dec 31 15:53:55 kernel: pci_bus 0000:00: root bus resource [io  0x0000-0x0cf7 window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: root bus resource [io  0x0d00-0xffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: root bus resource [mem 0x000a0000-0x000bffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: root bus resource [mem 0x80000000-0xdfffffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: root bus resource [mem 0xf0000000-0xfebfffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: root bus resource [mem 0x380000000000-0x3807ffffffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: root bus resource [bus 00-ff]
+Dec 31 15:53:55 kernel: pci 0000:00:00.0: [8086:29c0] type 00 class 0x060000 conventional PCI endpoint
+Dec 31 15:53:55 kernel: pci 0000:00:01.0: [1b36:0010] type 00 class 0x010802 PCIe Root Complex Integrated Endpoint
+Dec 31 15:53:55 kernel: pci 0000:00:01.0: BAR 0 [mem 0x380000008000-0x38000000bfff 64bit]
+Dec 31 15:53:55 kernel: pci 0000:00:02.0: [1af4:1000] type 00 class 0x020000 conventional PCI endpoint
+Dec 31 15:53:55 kernel: pci 0000:00:02.0: BAR 0 [io  0x6060-0x607f]
+Dec 31 15:53:55 kernel: pci 0000:00:02.0: BAR 1 [mem 0x80882000-0x80882fff]
+Dec 31 15:53:55 kernel: pci 0000:00:02.0: BAR 4 [mem 0x380000000000-0x380000003fff 64bit pref]
+Dec 31 15:53:55 kernel: pci 0000:00:02.0: ROM [mem 0xfff80000-0xffffffff pref]
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: [1af4:1050] type 00 class 0x030000 conventional PCI endpoint
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: BAR 0 [mem 0x80000000-0x807fffff pref]
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: BAR 2 [mem 0x380000004000-0x380000007fff 64bit pref]
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: BAR 4 [mem 0x80881000-0x80881fff]
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: ROM [mem 0xffff0000-0xffffffff pref]
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: Video device with shadowed ROM at [mem 0x000c0000-0x000dffff]
+Dec 31 15:53:55 kernel: pci 0000:00:1f.0: [8086:2918] type 00 class 0x060100 conventional PCI endpoint
+Dec 31 15:53:55 kernel: pci 0000:00:1f.0: quirk: [io  0x0600-0x067f] claimed by ICH6 ACPI/GPIO/TCO
+Dec 31 15:53:55 kernel: pci 0000:00:1f.2: [8086:2922] type 00 class 0x010601 conventional PCI endpoint
+Dec 31 15:53:55 kernel: pci 0000:00:1f.2: BAR 4 [io  0x6040-0x605f]
+Dec 31 15:53:55 kernel: pci 0000:00:1f.2: BAR 5 [mem 0x80880000-0x80880fff]
+Dec 31 15:53:55 kernel: pci 0000:00:1f.3: [8086:2930] type 00 class 0x0c0500 conventional PCI endpoint
+Dec 31 15:53:55 kernel: pci 0000:00:1f.3: BAR 4 [io  0x6000-0x603f]
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link LNKA configured for IRQ 10
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link LNKB configured for IRQ 10
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link LNKC configured for IRQ 11
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link LNKD configured for IRQ 11
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link LNKE configured for IRQ 10
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link LNKF configured for IRQ 10
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link LNKG configured for IRQ 11
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link LNKH configured for IRQ 11
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link GSIA configured for IRQ 16
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link GSIB configured for IRQ 17
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link GSIC configured for IRQ 18
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link GSID configured for IRQ 19
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link GSIE configured for IRQ 20
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link GSIF configured for IRQ 21
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link GSIG configured for IRQ 22
+Dec 31 15:53:55 kernel: ACPI: PCI: Interrupt link GSIH configured for IRQ 23
+Dec 31 15:53:55 kernel: iommu: Default domain type: Translated
+Dec 31 15:53:55 kernel: iommu: DMA domain TLB invalidation policy: lazy mode
+Dec 31 15:53:55 kernel: pps_core: LinuxPPS API ver. 1 registered
+Dec 31 15:53:55 kernel: pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+Dec 31 15:53:55 kernel: PTP clock support registered
+Dec 31 15:53:55 kernel: EDAC MC: Ver: 3.0.0
+Dec 31 15:53:55 kernel: efivars: Registered efivars operations
+Dec 31 15:53:55 kernel: NetLabel: Initializing
+Dec 31 15:53:55 kernel: NetLabel:  domain hash size = 128
+Dec 31 15:53:55 kernel: NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO
+Dec 31 15:53:55 kernel: NetLabel:  unlabeled traffic allowed by default
+Dec 31 15:53:55 kernel: PCI: Using ACPI for IRQ routing
+Dec 31 15:53:55 kernel: PCI: pci_cache_line_size set to 64 bytes
+Dec 31 15:53:55 kernel: e820: reserve RAM buffer [mem 0x0080b000-0x008fffff]
+Dec 31 15:53:55 kernel: e820: reserve RAM buffer [mem 0x00810000-0x008fffff]
+Dec 31 15:53:55 kernel: e820: reserve RAM buffer [mem 0x7e4b1018-0x7fffffff]
+Dec 31 15:53:55 kernel: e820: reserve RAM buffer [mem 0x7e4bb018-0x7fffffff]
+Dec 31 15:53:55 kernel: e820: reserve RAM buffer [mem 0x7e52d000-0x7fffffff]
+Dec 31 15:53:55 kernel: e820: reserve RAM buffer [mem 0x7ed3f000-0x7fffffff]
+Dec 31 15:53:55 kernel: e820: reserve RAM buffer [mem 0x7f8ed000-0x7fffffff]
+Dec 31 15:53:55 kernel: e820: reserve RAM buffer [mem 0x7fee4000-0x7fffffff]
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: vgaarb: setting as boot VGA device
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: vgaarb: bridge control possible
+Dec 31 15:53:55 kernel: pci 0000:00:03.0: vgaarb: VGA device added: decodes=io+mem,owns=io+mem,locks=none
+Dec 31 15:53:55 kernel: vgaarb: loaded
+Dec 31 15:53:55 kernel: hpet0: at MMIO 0xfed00000, IRQs 2, 8, 0
+Dec 31 15:53:55 kernel: hpet0: 3 comparators, 64-bit 100.000000 MHz counter
+Dec 31 15:53:55 kernel: clocksource: Switched to clocksource kvm-clock
+Dec 31 15:53:55 kernel: AppArmor: AppArmor Filesystem Enabled
+Dec 31 15:53:55 kernel: pnp: PnP ACPI init
+Dec 31 15:53:55 kernel: system 00:05: [mem 0xe0000000-0xefffffff window] has been reserved
+Dec 31 15:53:55 kernel: pnp: PnP ACPI: found 6 devices
+Dec 31 15:53:55 kernel: clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+Dec 31 15:53:55 kernel: NET: Registered PF_INET protocol family
+Dec 31 15:53:55 kernel: IP idents hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+Dec 31 15:53:55 kernel: tcp_listen_portaddr_hash hash table entries: 8192 (order: 5, 131072 bytes, linear)
+Dec 31 15:53:55 kernel: TCP established hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+Dec 31 15:53:55 kernel: TCP bind hash table entries: 65536 (order: 9, 2097152 bytes, linear)
+Dec 31 15:53:55 kernel: TCP: Hash tables configured (established 131072 bind 65536)
+Dec 31 15:53:55 kernel: MPTCP token hash table entries: 16384 (order: 7, 393216 bytes, linear)
+Dec 31 15:53:55 kernel: UDP hash table entries: 8192 (order: 6, 262144 bytes, linear)
+Dec 31 15:53:55 kernel: UDP-Lite hash table entries: 8192 (order: 6, 262144 bytes, linear)
+Dec 31 15:53:55 kernel: NET: Registered PF_UNIX/PF_LOCAL protocol family
+Dec 31 15:53:55 kernel: NET: Registered PF_XDP protocol family
+Dec 31 15:53:55 kernel: pci 0000:00:02.0: ROM [mem 0xfff80000-0xffffffff pref]: can't claim; no compatible bridge window
+Dec 31 15:53:55 kernel: pci 0000:00:02.0: ROM [mem 0x80800000-0x8087ffff pref]: assigned
+Dec 31 15:53:55 kernel: pci_bus 0000:00: resource 4 [io  0x0000-0x0cf7 window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: resource 5 [io  0x0d00-0xffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: resource 6 [mem 0x000a0000-0x000bffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: resource 7 [mem 0x80000000-0xdfffffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: resource 8 [mem 0xf0000000-0xfebfffff window]
+Dec 31 15:53:55 kernel: pci_bus 0000:00: resource 9 [mem 0x380000000000-0x3807ffffffff window]
+Dec 31 15:53:55 kernel: PCI: CLS 0 bytes, default 64
+Dec 31 15:53:55 kernel: PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+Dec 31 15:53:55 kernel: software IO TLB: mapped [mem 0x000000006ec3d000-0x0000000072c3d000] (64MB)
+Dec 31 15:53:55 kernel: clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x212733415c7, max_idle_ns: 440795236380 ns
+Dec 31 15:53:55 kernel: Trying to unpack rootfs image as initramfs...
+Dec 31 15:53:55 kernel: Initialise system trusted keyrings
+Dec 31 15:53:55 kernel: Key type blacklist registered
+Dec 31 15:53:55 kernel: workingset: timestamp_bits=36 max_order=22 bucket_order=0
+Dec 31 15:53:55 kernel: zbud: loaded
+Dec 31 15:53:55 kernel: fuse: init (API version 7.41)
+Dec 31 15:53:55 kernel: integrity: Platform Keyring initialized
+Dec 31 15:53:55 kernel: integrity: Machine keyring initialized
+Dec 31 15:53:55 kernel: Key type asymmetric registered
+Dec 31 15:53:55 kernel: Asymmetric key parser 'x509' registered
+Dec 31 15:53:55 kernel: Freeing initrd memory: 117416K
+Dec 31 15:53:55 kernel: Block layer SCSI generic (bsg) driver version 0.4 loaded (major 246)
+Dec 31 15:53:55 kernel: io scheduler mq-deadline registered
+Dec 31 15:53:55 kernel: ledtrig-cpu: registered to indicate activity on CPUs
+Dec 31 15:53:55 kernel: shpchp: Standard Hot Plug PCI Controller Driver version: 0.4
+Dec 31 15:53:55 kernel: ACPI: \_SB_.GSIG: Enabled at IRQ 22
+Dec 31 15:53:55 kernel: ACPI: \_SB_.GSIH: Enabled at IRQ 23
+Dec 31 15:53:55 kernel: Serial: 8250/16550 driver, 4 ports, IRQ sharing enabled
+Dec 31 15:53:55 kernel: 00:03: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+Dec 31 15:53:55 kernel: Linux agpgart interface v0.103
+Dec 31 15:53:55 kernel: i8042: PNP: PS/2 Controller [PNP0303:KBD,PNP0f13:MOU] at 0x60,0x64 irq 1,12
+Dec 31 15:53:55 kernel: serio: i8042 KBD port at 0x60,0x64 irq 1
+Dec 31 15:53:55 kernel: serio: i8042 AUX port at 0x60,0x64 irq 12
+Dec 31 15:53:55 kernel: mousedev: PS/2 mouse device common for all mice
+Dec 31 15:53:55 kernel: rtc_cmos 00:04: RTC can wake from S4
+Dec 31 15:53:55 kernel: input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
+Dec 31 15:53:55 kernel: rtc_cmos 00:04: registered as rtc0
+Dec 31 15:53:55 kernel: rtc_cmos 00:04: setting system clock to 2026-12-31T15:53:52 UTC (1798732432)
+Dec 31 15:53:55 kernel: rtc_cmos 00:04: alarms up to one day, y3k, 242 bytes nvram
+Dec 31 15:53:55 kernel: intel_pstate: CPU model not supported
+Dec 31 15:53:55 kernel: efifb: probing for efifb
+Dec 31 15:53:55 kernel: efifb: framebuffer at 0x80000000, using 1876k, total 1875k
+Dec 31 15:53:55 kernel: efifb: mode is 800x600x32, linelength=3200, pages=1
+Dec 31 15:53:55 kernel: efifb: scrolling: redraw
+Dec 31 15:53:55 kernel: efifb: Truecolor: size=8:8:8:8, shift=24:16:8:0
+Dec 31 15:53:55 kernel: Console: switching to colour frame buffer device 100x37
+Dec 31 15:53:55 kernel: fb0: EFI VGA frame buffer device
+Dec 31 15:53:55 kernel: NET: Registered PF_INET6 protocol family
+Dec 31 15:53:55 kernel: Segment Routing with IPv6
+Dec 31 15:53:55 kernel: In-situ OAM (IOAM) with IPv6
+Dec 31 15:53:55 kernel: mip6: Mobile IPv6
+Dec 31 15:53:55 kernel: NET: Registered PF_PACKET protocol family
+Dec 31 15:53:55 kernel: mpls_gso: MPLS GSO support
+Dec 31 15:53:55 kernel: IPI shorthand broadcast: enabled
+Dec 31 15:53:55 kernel: sched_clock: Marking stable (1109101439, 1268762)->(1115013995, -4643794)
+Dec 31 15:53:55 kernel: registered taskstats version 1
+Dec 31 15:53:55 kernel: Loading compiled-in X.509 certificates
+Dec 31 15:53:55 kernel: Loaded X.509 cert 'Build time autogenerated kernel key: 4c9d2de78660118137252207faa155cbe848bc45'
+Dec 31 15:53:55 kernel: Demotion targets for Node 0: null
+Dec 31 15:53:55 kernel: Key type .fscrypt registered
+Dec 31 15:53:55 kernel: Key type fscrypt-provisioning registered
+Dec 31 15:53:55 kernel: Key type encrypted registered
+Dec 31 15:53:55 kernel: AppArmor: AppArmor sha256 policy hashing enabled
+Dec 31 15:53:55 kernel: ima: No TPM chip found, activating TPM-bypass!
+Dec 31 15:53:55 kernel: ima: Allocated hash algorithm: sha256
+Dec 31 15:53:55 kernel: ima: No architecture policies found
+Dec 31 15:53:55 kernel: evm: Initialising EVM extended attributes:
+Dec 31 15:53:55 kernel: evm: security.selinux
+Dec 31 15:53:55 kernel: evm: security.SMACK64 (disabled)
+Dec 31 15:53:55 kernel: evm: security.SMACK64EXEC (disabled)
+Dec 31 15:53:55 kernel: evm: security.SMACK64TRANSMUTE (disabled)
+Dec 31 15:53:55 kernel: evm: security.SMACK64MMAP (disabled)
+Dec 31 15:53:55 kernel: evm: security.apparmor
+Dec 31 15:53:55 kernel: evm: security.ima
+Dec 31 15:53:55 kernel: evm: security.capability
+Dec 31 15:53:55 kernel: evm: HMAC attrs: 0x1
+Dec 31 15:53:55 kernel: RAS: Correctable Errors collector initialized.
+Dec 31 15:53:55 kernel: clk: Disabling unused clocks
+Dec 31 15:53:55 kernel: PM: genpd: Disabling unused power domains
+Dec 31 15:53:55 kernel: Freeing unused decrypted memory: 2028K
+Dec 31 15:53:55 kernel: Freeing unused kernel image (initmem) memory: 4184K
+Dec 31 15:53:55 kernel: Write protecting the kernel read-only data: 28672k
+Dec 31 15:53:55 kernel: Freeing unused kernel image (rodata/data gap) memory: 440K
+Dec 31 15:53:55 kernel: x86/mm: Checked W+X mappings: passed, no W+X pages found.
+Dec 31 15:53:55 kernel: Run /init as init process
+Dec 31 15:53:55 kernel:   with arguments:
+Dec 31 15:53:55 kernel:     /init
+Dec 31 15:53:55 kernel:     components
+Dec 31 15:53:55 kernel:     splash
+Dec 31 15:53:55 kernel:     nopersistence
+Dec 31 15:53:55 kernel:   with environment:
+Dec 31 15:53:55 kernel:     HOME=/
+Dec 31 15:53:55 kernel:     TERM=linux
+Dec 31 15:53:55 kernel:     boot=live
+Dec 31 15:53:55 kernel:     locales=de_DE.UTF-8
+Dec 31 15:53:55 kernel:     keyboard-layouts=de
+Dec 31 15:53:55 kernel:     timezone=Europe/Berlin
+Dec 31 15:53:55 kernel:     findiso=
+Dec 31 15:53:55 kernel: input: Power Button as /devices/LNXSYSTM:00/LNXPWRBN:00/input/input2
+Dec 31 15:53:55 kernel: ACPI: button: Power Button [PWRF]
+Dec 31 15:53:55 kernel: SCSI subsystem initialized
+Dec 31 15:53:55 kernel: lpc_ich 0000:00:1f.0: I/O space for GPIO uninitialized
+Dec 31 15:53:55 kernel: ACPI: \_SB_.GSIA: Enabled at IRQ 16
+Dec 31 15:53:55 kernel: i801_smbus 0000:00:1f.3: Enabling SMBus device
+Dec 31 15:53:55 kernel: i801_smbus 0000:00:1f.3: SMBus using PCI interrupt
+Dec 31 15:53:55 kernel: i2c i2c-0: Memory type 0x07 not supported yet, not instantiating SPD
+Dec 31 15:53:55 kernel: input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input4
+Dec 31 15:53:55 kernel: input: VirtualPS/2 VMware VMMouse as /devices/platform/i8042/serio1/input/input3
+Dec 31 15:53:55 kernel: nvme nvme0: pci function 0000:00:01.0
+Dec 31 15:53:55 kernel: ACPI: \_SB_.GSIF: Enabled at IRQ 21
+Dec 31 15:53:55 kernel: nvme nvme0: 3/0/0 default/read/poll queues
+Dec 31 15:53:55 kernel: nvme nvme0: Ignoring bogus Namespace Identifiers
+Dec 31 15:53:55 kernel: iTCO_vendor_support: vendor-support=0
+Dec 31 15:53:55 kernel: virtio_net virtio0 enp0s2: renamed from eth0
+Dec 31 15:53:55 kernel: iTCO_wdt iTCO_wdt.1.auto: Found a ICH9 TCO device (Version=2, TCOBASE=0x0660)
+Dec 31 15:53:55 kernel: libata version 3.00 loaded.
+Dec 31 15:53:55 kernel: iTCO_wdt iTCO_wdt.1.auto: initialized. heartbeat=30 sec (nowayout=0)
+Dec 31 15:53:55 kernel: ahci 0000:00:1f.2: version 3.0
+Dec 31 15:53:55 kernel: ahci 0000:00:1f.2: AHCI vers 0001.0000, 32 command slots, 1.5 Gbps, SATA mode
+Dec 31 15:53:55 kernel: ahci 0000:00:1f.2: 6/6 ports implemented (port mask 0x3f)
+Dec 31 15:53:55 kernel: ahci 0000:00:1f.2: flags: 64bit ncq only 
+Dec 31 15:53:55 kernel: scsi host0: ahci
+Dec 31 15:53:55 kernel: scsi host1: ahci
+Dec 31 15:53:55 kernel: scsi host2: ahci
+Dec 31 15:53:55 kernel: scsi host3: ahci
+Dec 31 15:53:55 kernel: scsi host4: ahci
+Dec 31 15:53:55 kernel: scsi host5: ahci
+Dec 31 15:53:55 kernel: ata1: SATA max UDMA/133 abar m4096@0x80880000 port 0x80880100 irq 31 lpm-pol 1
+Dec 31 15:53:55 kernel: ata2: SATA max UDMA/133 abar m4096@0x80880000 port 0x80880180 irq 31 lpm-pol 1
+Dec 31 15:53:55 kernel: ata3: SATA max UDMA/133 abar m4096@0x80880000 port 0x80880200 irq 31 lpm-pol 1
+Dec 31 15:53:55 kernel: ata4: SATA max UDMA/133 abar m4096@0x80880000 port 0x80880280 irq 31 lpm-pol 1
+Dec 31 15:53:55 kernel: ata5: SATA max UDMA/133 abar m4096@0x80880000 port 0x80880300 irq 31 lpm-pol 1
+Dec 31 15:53:55 kernel: ata6: SATA max UDMA/133 abar m4096@0x80880000 port 0x80880380 irq 31 lpm-pol 1
+Dec 31 15:53:55 kernel: ata3: SATA link up 1.5 Gbps (SStatus 113 SControl 300)
+Dec 31 15:53:55 kernel: ata3.00: LPM support broken, forcing max_power
+Dec 31 15:53:55 kernel: ata3.00: ATAPI: QEMU DVD-ROM, 2.5+, max UDMA/100
+Dec 31 15:53:55 kernel: ata3.00: applying bridge limits
+Dec 31 15:53:55 kernel: ata3.00: LPM support broken, forcing max_power
+Dec 31 15:53:55 kernel: ata3.00: configured for UDMA/100
+Dec 31 15:53:55 kernel: ata2: SATA link down (SStatus 0 SControl 300)
+Dec 31 15:53:55 kernel: ata1: SATA link up 1.5 Gbps (SStatus 113 SControl 300)
+Dec 31 15:53:55 kernel: ata4: SATA link down (SStatus 0 SControl 300)
+Dec 31 15:53:55 kernel: ata6: SATA link down (SStatus 0 SControl 300)
+Dec 31 15:53:55 kernel: ata5: SATA link down (SStatus 0 SControl 300)
+Dec 31 15:53:55 kernel: ata1.00: LPM support broken, forcing max_power
+Dec 31 15:53:55 kernel: ata1.00: ATAPI: QEMU DVD-ROM, 2.5+, max UDMA/100
+Dec 31 15:53:55 kernel: ata1.00: applying bridge limits
+Dec 31 15:53:55 kernel: ata1.00: LPM support broken, forcing max_power
+Dec 31 15:53:55 kernel: ata1.00: configured for UDMA/100
+Dec 31 15:53:55 kernel: scsi 0:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
+Dec 31 15:53:55 kernel: scsi 2:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
+Dec 31 15:53:55 kernel: sr 0:0:0:0: [sr0] scsi3-mmc drive: 4x/4x cd/rw xa/form2 tray
+Dec 31 15:53:55 kernel: cdrom: Uniform CD-ROM driver Revision: 3.20
+Dec 31 15:53:55 kernel: sr 0:0:0:0: Attached scsi CD-ROM sr0
+Dec 31 15:53:55 kernel: sr 2:0:0:0: [sr1] scsi3-mmc drive: 4x/4x cd/rw xa/form2 tray
+Dec 31 15:53:55 kernel: sr 2:0:0:0: Attached scsi CD-ROM sr1
+Dec 31 15:53:55 kernel: ISO 9660 Extensions: Microsoft Joliet Level 3
+Dec 31 15:53:55 kernel: ISO 9660 Extensions: RRIP_1991A
+Dec 31 15:53:55 kernel: loop: module loaded
+Dec 31 15:53:55 kernel: loop0: detected capacity change from 0 to 1822680
+Dec 31 15:53:55 kernel: squashfs: version 4.0 (2009/01/31) Phillip Lougher
+Dec 31 15:53:55 kernel: evm: overlay not supported
+Dec 31 15:53:55 kernel: Not activating Mandatory Access Control as /sbin/tomoyo-init does not exist.
+Dec 31 15:53:55 systemd[1]: Inserted module 'autofs4'
+Dec 31 15:53:55 systemd[1]: systemd 257.13-1~deb13u1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
+Dec 31 15:53:55 systemd[1]: Detected virtualization kvm.
+Dec 31 15:53:55 systemd[1]: Detected architecture x86-64.
+Dec 31 15:53:55 systemd[1]: Received regular credentials: systemd.extra-unit.pruefung.service, systemd.extra-unit.wlan-pruefung.service, systemd.unit-dropin.multi-user.target, systemd.unit-dropin.sysinit.target, tmpfiles.extra
+Dec 31 15:53:55 systemd[1]: Acquired 5 regular credentials, 0 untrusted credentials.
+Dec 31 15:53:55 systemd[1]: Hostname set to <localhost.localdomain>.
+Dec 31 15:53:55 systemd[1]: Initializing machine ID from random generator.
+Dec 31 15:53:55 systemd[1]: bpf-restrict-fs: LSM BPF program attached
+Dec 31 15:53:55 systemd-gpt-auto-generator[385]: EFI loader partition unknown, exiting.
+Dec 31 15:53:55 systemd-gpt-auto-generator[385]: (The boot loader did not set EFI variable LoaderDevicePartUUID.)
+Dec 31 15:53:55 systemd[1]: Queued start job for default target multi-user.target.
+Dec 31 15:53:55 systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+Dec 31 15:53:55 systemd[1]: Created slice user.slice - User and Session Slice.
+Dec 31 15:53:55 systemd[1]: Started systemd-ask-password-console.path - Dispatch Password Requests to Console Directory Watch.
+Dec 31 15:53:55 systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+Dec 31 15:53:55 systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+Dec 31 15:53:55 systemd[1]: Reached target paths.target - Path Units.
+Dec 31 15:53:55 systemd[1]: Reached target remote-fs.target - Remote File Systems.
+Dec 31 15:53:55 systemd[1]: Reached target slices.target - Slice Units.
+Dec 31 15:53:55 systemd[1]: Reached target swap.target - Swaps.
+Dec 31 15:53:55 systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
+Dec 31 15:53:55 systemd[1]: Listening on systemd-initctl.socket - initctl Compatibility Named Pipe.
+Dec 31 15:53:55 systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+Dec 31 15:53:55 systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
+Dec 31 15:53:55 systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 31 15:53:55 systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 31 15:53:55 systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+Dec 31 15:53:55 systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+Dec 31 15:53:55 systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
+Dec 31 15:53:55 systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+Dec 31 15:53:55 systemd[1]: Mounting run-lock.mount - Legacy Locks Directory /run/lock...
+Dec 31 15:53:55 systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+Dec 31 15:53:55 systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+Dec 31 15:53:55 systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+Dec 31 15:53:55 systemd[1]: Starting modprobe@configfs.service - Load Kernel Module configfs...
+Dec 31 15:53:55 systemd[1]: Starting modprobe@drm.service - Load Kernel Module drm...
+Dec 31 15:53:55 systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+Dec 31 15:53:55 systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
+Dec 31 15:53:55 systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
+Dec 31 15:53:55 systemd[1]: Starting systemd-journald.service - Journal Service...
+Dec 31 15:53:55 systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+Dec 31 15:53:55 systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 31 15:53:55 systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+Dec 31 15:53:55 systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 31 15:53:55 systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+Dec 31 15:53:55 systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+Dec 31 15:53:55 systemd[1]: Mounted dev-hugepages.mount - Huge Pages File System.
+Dec 31 15:53:55 systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
+Dec 31 15:53:55 systemd[1]: Mounted run-lock.mount - Legacy Locks Directory /run/lock.
+Dec 31 15:53:55 systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
+Dec 31 15:53:55 systemd[1]: Mounted sys-kernel-tracing.mount - Kernel Trace File System.
+Dec 31 15:53:55 systemd[1]: Finished kmod-static-nodes.service - Create List of Static Device Nodes.
+Dec 31 15:53:55 systemd[1]: modprobe@configfs.service: Deactivated successfully.
+Dec 31 15:53:55 systemd[1]: Finished modprobe@configfs.service - Load Kernel Module configfs.
+Dec 31 15:53:55 systemd[1]: modprobe@fuse.service: Deactivated successfully.
+Dec 31 15:53:55 systemd[1]: Finished modprobe@fuse.service - Load Kernel Module fuse.
+Dec 31 15:53:55 systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
+Dec 31 15:53:55 kernel: pstore: Using crash dump compression: deflate
+Dec 31 15:53:55 kernel: pstore: Registered efi_pstore as persistent store backend
+Dec 31 15:53:55 systemd[1]: Mounting sys-kernel-config.mount - Kernel Configuration File System...
+Dec 31 15:53:55 systemd[1]: Starting systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully...
+Dec 31 15:53:55 systemd[1]: modprobe@efi_pstore.service: Deactivated successfully.
+Dec 31 15:53:55 systemd[1]: Finished modprobe@efi_pstore.service - Load Kernel Module efi_pstore.
+Dec 31 15:53:55 systemd[1]: Finished systemd-modules-load.service - Load Kernel Modules.
+Dec 31 15:53:55 systemd[1]: Finished systemd-remount-fs.service - Remount Root and Kernel File Systems.
+Dec 31 15:53:55 systemd[1]: Finished systemd-udev-load-credentials.service - Load udev Rules from Credentials.
+Dec 31 15:53:55 systemd-journald[420]: Collecting audit messages is disabled.
+Dec 31 15:53:55 systemd[1]: Mounted sys-fs-fuse-connections.mount - FUSE Control File System.
+Dec 31 15:53:55 systemd[1]: systemd-hwdb-update.service - Rebuild Hardware Database skipped, no trigger condition checks were met.
+Dec 31 15:53:55 systemd[1]: systemd-pstore.service - Platform Persistent Storage Archival skipped, unmet condition check ConditionDirectoryNotEmpty=/sys/fs/pstore
+Dec 31 15:53:55 systemd[1]: Starting systemd-random-seed.service - Load/Save OS Random Seed...
+Dec 31 15:53:55 systemd-journald[420]: Journal started
+Dec 31 15:53:55 systemd-journald[420]: Runtime Journal (/run/log/journal/1a55afb57319425184937866394a8095) is 8M, max 89.3M, 81.3M free.
+Dec 31 15:53:55 systemd[1]: Mounted sys-kernel-config.mount - Kernel Configuration File System.
+Dec 31 15:53:55 systemd[1]: Starting systemd-sysctl.service - Apply Kernel Variables...
+Dec 31 15:53:55 systemd[1]: systemd-tpm2-setup.service - TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 31 15:53:55 systemd[1]: Started systemd-journald.service - Journal Service.
+Dec 31 15:53:55 kernel: ACPI: bus type drm_connector registered
+Dec 31 15:53:55 systemd[1]: modprobe@drm.service: Deactivated successfully.
+Dec 31 15:53:55 systemd[1]: Finished modprobe@drm.service - Load Kernel Module drm.
+Dec 31 15:53:55 systemd[1]: Finished systemd-random-seed.service - Load/Save OS Random Seed.
+Dec 31 15:53:55 systemd[1]: Started pruefung.service.
+Dec 31 15:53:55 systemd[1]: Starting systemd-journal-flush.service - Flush Journal to Persistent Storage...
+Dec 31 15:53:55 systemd[1]: Finished systemd-udev-trigger.service - Coldplug All udev Devices.
+Dec 31 15:53:55 systemd[1]: Finished systemd-tmpfiles-setup-dev-early.service - Create Static Device Nodes in /dev gracefully.
+Dec 31 15:53:55 systemd[1]: Finished systemd-sysctl.service - Apply Kernel Variables.
+Dec 31 15:53:56 systemd[1]: Starting ifupdown-pre.service - Helper to synchronize boot up for ifupdown...
+Dec 31 15:53:56 systemd[1]: Starting systemd-sysusers.service - Create System Users...
+Dec 31 15:53:56 systemd[1]: Finished ifupdown-pre.service - Helper to synchronize boot up for ifupdown.
+Dec 31 15:53:56 systemd-journald[420]: Time spent on flushing to /var/log/journal/1a55afb57319425184937866394a8095 is 3.170ms for 639 entries.
+Dec 31 15:53:56 systemd-journald[420]: System Journal (/var/log/journal/1a55afb57319425184937866394a8095) is 8M, max 446.7M, 438.7M free.
+Dec 31 15:53:56 systemd-journald[420]: Received client request to flush runtime journal.
+Dec 31 15:53:56 systemd[1]: Finished systemd-journal-flush.service - Flush Journal to Persistent Storage.
+Dec 31 15:53:56 systemd[1]: Finished systemd-sysusers.service - Create System Users.
+Dec 31 15:53:56 systemd[1]: Starting systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev...
+Dec 31 15:53:56 systemd[1]: Finished systemd-tmpfiles-setup-dev.service - Create Static Device Nodes in /dev.
+Dec 31 15:53:56 systemd[1]: Reached target local-fs-pre.target - Preparation for Local File Systems.
+Dec 31 15:53:56 systemd[1]: Mounting tmp.mount - /tmp...
+Dec 31 15:53:56 systemd[1]: Starting systemd-udevd.service - Rule-based Manager for Device Events and Files...
+Dec 31 15:53:56 systemd[1]: Mounted tmp.mount - /tmp.
+Dec 31 15:53:56 systemd[1]: Reached target local-fs.target - Local File Systems.
+Dec 31 15:53:56 systemd[1]: Listening on systemd-sysext.socket - System Extension Image Management.
+Dec 31 15:53:56 systemd[1]: Starting networking.service - Raise network interfaces...
+Dec 31 15:53:56 systemd[1]: Starting systemd-binfmt.service - Set Up Additional Binary Formats...
+Dec 31 15:53:56 systemd[1]: Starting systemd-tmpfiles-setup.service - Create System Files and Directories...
+Dec 31 15:53:56 systemd-tmpfiles[474]: /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
+Dec 31 15:53:56 systemd[1]: proc-sys-fs-binfmt_misc.automount: Got automount request for /proc/sys/fs/binfmt_misc, triggered by 473 (systemd-binfmt)
+Dec 31 15:53:56 systemd[1]: Finished systemd-tmpfiles-setup.service - Create System Files and Directories.
+Dec 31 15:53:56 systemd[1]: Starting ldconfig.service - Rebuild Dynamic Linker Cache...
+Dec 31 15:53:56 systemd-udevd[470]: Using default interface naming scheme 'v257'.
+Dec 31 15:53:56 systemd[1]: Starting live-config.service - live-config contains the components that configure a live system during the boot process (late userspace)....
+Dec 31 15:53:56 systemd[1]: systemd-firstboot.service - First Boot Wizard skipped, unmet condition check ConditionFirstBoot=yes
+Dec 31 15:53:56 systemd[1]: first-boot-complete.target - First Boot Complete skipped, unmet condition check ConditionFirstBoot=yes
+Dec 31 15:53:56 systemd[1]: Starting systemd-journal-catalog-update.service - Rebuild Journal Catalog...
+Dec 31 15:53:56 systemd[1]: systemd-machine-id-commit.service - Save Transient machine-id to Disk skipped, unmet condition check ConditionPathIsMountPoint=/etc/machine-id
+Dec 31 15:53:57 systemd[1]: Finished systemd-journal-catalog-update.service - Rebuild Journal Catalog.
+Dec 31 15:53:57 systemd[1]: Started systemd-udevd.service - Rule-based Manager for Device Events and Files.
+Dec 31 15:53:57 systemd[1]: Finished networking.service - Raise network interfaces.
+Dec 31 15:53:57 kernel: input: PC Speaker as /devices/platform/pcspkr/input/input5
+Dec 31 15:53:57 live-config[524]: live-config: debconf hostnameDevice "eth0" does not exist.
+Dec 31 15:53:57 live-config[524]: Device "eth0" does not exist.
+Dec 31 15:53:57 kernel: parport_pc 00:02: reported by Plug and Play ACPI
+Dec 31 15:53:57 kernel: parport0: PC-style at 0x378, irq 7 [PCSPP,TRISTATE]
+Dec 31 15:53:57 live-config[524]: Device "eth0" does not exist.
+Dec 31 15:53:57 kernel: sr 0:0:0:0: Attached scsi generic sg0 type 5
+Dec 31 15:53:57 kernel: sr 2:0:0:0: Attached scsi generic sg1 type 5
+Dec 31 15:53:57 kernel: RAPL PMU: API unit is 2^-32 Joules, 1 fixed counters, 10737418240 ms ovfl timer
+Dec 31 15:53:57 kernel: RAPL PMU: hw unit of domain psys 2^-0 Joules
+Dec 31 15:53:57 kernel: [drm] pci: virtio-vga detected at 0000:00:03.0
+Dec 31 15:53:57 kernel: Console: switching to colour dummy device 80x25
+Dec 31 15:53:57 kernel: virtio-pci 0000:00:03.0: vgaarb: deactivate vga console
+Dec 31 15:53:57 kernel: [drm] features: -virgl +edid -resource_blob -host_visible
+Dec 31 15:53:57 kernel: [drm] features: -context_init
+Dec 31 15:53:57 kernel: [drm] number of scanouts: 1
+Dec 31 15:53:57 kernel: [drm] number of cap sets: 0
+Dec 31 15:53:57 kernel: [drm] Initialized virtio_gpu 0.1.0 for 0000:00:03.0 on minor 0
+Dec 31 15:53:57 kernel: fbcon: virtio_gpudrmfb (fb0) is primary device
+Dec 31 15:53:57 kernel: Console: switching to colour frame buffer device 160x50
+Dec 31 15:53:57 kernel: virtio-pci 0000:00:03.0: [drm] fb0: virtio_gpudrmfb frame buffer device
+Dec 31 15:53:57 kernel: ppdev: user-space parallel port driver
+Dec 31 15:53:57 kernel: cryptd: max_cpu_qlen set to 1000
+Dec 31 15:53:57 kernel: AES CTR mode by8 optimization enabled
+Dec 31 15:53:57 systemd[1]: Mounting proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System...
+Dec 31 15:53:57 systemd[1]: Mounted proc-sys-fs-binfmt_misc.mount - Arbitrary Executable File Formats File System.
+Dec 31 15:53:57 systemd[1]: Finished systemd-binfmt.service - Set Up Additional Binary Formats.
+Dec 31 15:53:58 live-config[524]:  tzdata
+Dec 31 15:53:58 live-config[524]: Current default time zone: 'Europe/Berlin'
+Dec 31 15:53:58 live-config[524]: Local time is now:      Thu Dec 31 16:53:58 CET 2026.
+Dec 31 15:53:58 live-config[524]: Universal Time is now:  Thu Dec 31 15:53:58 UTC 2026.
+Dec 31 15:53:58 live-config[524]:  util-linux login.
+Dec 31 15:53:58 systemd[1]: Finished live-config.service - live-config contains the components that configure a live system during the boot process (late userspace)..
+Dec 31 15:53:59 systemd[1]: Finished ldconfig.service - Rebuild Dynamic Linker Cache.
+Dec 31 15:53:59 systemd[1]: Starting systemd-update-done.service - Update is Completed...
+Dec 31 15:53:59 systemd[1]: Finished systemd-update-done.service - Update is Completed.
+Dec 31 15:53:59 systemd[1]: Reached target sysinit.target - System Initialization.
+Dec 31 15:53:59 systemd[1]: Started apt-daily.timer - Daily apt download activities.
+Dec 31 15:53:59 systemd[1]: Started apt-daily-upgrade.timer - Daily apt upgrade and clean activities.
+Dec 31 15:53:59 systemd[1]: Started dpkg-db-backup.timer - Daily dpkg database backup timer.
+Dec 31 15:53:59 systemd[1]: Started e2scrub_all.timer - Periodic ext4 Online Metadata Check for All Filesystems.
+Dec 31 15:53:59 systemd[1]: Started fstrim.timer - Discard unused filesystem blocks once a week.
+Dec 31 15:53:59 systemd[1]: Started logrotate.timer - Daily rotation of log files.
+Dec 31 15:53:59 systemd[1]: Started systemd-tmpfiles-clean.timer - Daily Cleanup of Temporary Directories.
+Dec 31 15:53:59 systemd[1]: Reached target timers.target - Timer Units.
+Dec 31 15:53:59 systemd[1]: Listening on avahi-daemon.socket - Avahi mDNS/DNS-SD Stack Activation Socket.
+Dec 31 15:53:59 systemd[1]: Listening on dbus.socket - D-Bus System Message Bus Socket.
+Dec 31 15:53:59 systemd[1]: Listening on systemd-hostnamed.socket - Hostname Service Socket.
+Dec 31 15:53:59 systemd[1]: Reached target sockets.target - Socket Units.
+Dec 31 15:53:59 systemd[1]: systemd-pcrphase-sysinit.service - TPM PCR Barrier (Initialization) skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 31 15:53:59 systemd[1]: Reached target basic.target - Basic System.
+Dec 31 15:53:59 systemd[1]: System is tainted: unmerged-bin
+Dec 31 15:53:59 systemd[1]: Starting avahi-daemon.service - Avahi mDNS/DNS-SD Stack...
+Dec 31 15:53:59 systemd[1]: Started cron.service - Regular background program processing daemon.
+Dec 31 15:53:59 systemd[1]: Starting dbus.service - D-Bus System Message Bus...
+Dec 31 15:53:59 systemd[1]: Starting e2scrub_reap.service - Remove Stale Online ext4 Metadata Check Snapshots...
+Dec 31 15:53:59 systemd[1]: getty-static.service - getty on tty2-tty6 if dbus and logind are not available skipped, unmet condition check ConditionPathExists=!/usr/bin/dbus-daemon
+Dec 31 15:53:59 systemd[1]: Reached target getty.target - Login Prompts.
+Dec 31 15:53:59 cron[834]: (CRON) INFO (pidfile fd = 3)
+Dec 31 15:53:59 cron[834]: (CRON) INFO (Running @reboot jobs)
+Dec 31 15:53:59 systemd[1]: Starting systemd-logind.service - User Login Management...
+Dec 31 15:53:59 systemd[1]: systemd-pcrphase.service - TPM PCR Barrier (User) skipped, unmet condition check ConditionSecurity=measured-uki
+Dec 31 15:53:59 systemd[1]: Started wlan-pruefung.service.
+Dec 31 15:53:59 avahi-daemon[833]: Found user 'avahi' (UID 101) and group 'avahi' (GID 102).
+Dec 31 15:53:59 avahi-daemon[833]: Successfully dropped root privileges.
+Dec 31 15:53:59 avahi-daemon[833]: avahi-daemon 0.8 starting up.
+Dec 31 15:53:59 systemd[1]: Started dbus.service - D-Bus System Message Bus.
+Dec 31 15:53:59 systemd[1]: Starting NetworkManager.service - Network Manager...
+Dec 31 15:53:59 systemd[1]: Starting wpa_supplicant.service - WPA supplicant...
+Dec 31 15:53:59 avahi-daemon[833]: Successfully called chroot().
+Dec 31 15:53:59 avahi-daemon[833]: Successfully dropped remaining capabilities.
+Dec 31 15:53:59 systemd[1]: Started avahi-daemon.service - Avahi mDNS/DNS-SD Stack.
+Dec 31 15:53:59 avahi-daemon[833]: No service file found in /etc/avahi/services.
+Dec 31 15:53:59 avahi-daemon[833]: Joining mDNS multicast group on interface lo.IPv6 with address ::1.
+Dec 31 15:53:59 avahi-daemon[833]: New relevant interface lo.IPv6 for mDNS.
+Dec 31 15:53:59 avahi-daemon[833]: Joining mDNS multicast group on interface lo.IPv4 with address 127.0.0.1.
+Dec 31 15:53:59 avahi-daemon[833]: New relevant interface lo.IPv4 for mDNS.
+Dec 31 15:53:59 avahi-daemon[833]: Network interface enumeration completed.
+Dec 31 15:53:59 avahi-daemon[833]: Registering new address record for ::1 on lo.*.
+Dec 31 15:53:59 avahi-daemon[833]: Registering new address record for 127.0.0.1 on lo.IPv4.
+Dec 31 15:53:59 systemd[1]: Listening on systemd-rfkill.socket - Load/Save RF Kill Switch Status /dev/rfkill Watch.
+Dec 31 15:53:59 systemd[1]: e2scrub_reap.service: Deactivated successfully.
+Dec 31 15:53:59 systemd[1]: Finished e2scrub_reap.service - Remove Stale Online ext4 Metadata Check Snapshots.
+Dec 31 15:53:59 wpa_supplicant[846]: Successfully initialized wpa_supplicant
+Dec 31 15:53:59 systemd[1]: Started wpa_supplicant.service - WPA supplicant.
+Dec 31 15:53:59 systemd-logind[837]: New seat seat0.
+Dec 31 15:53:59 systemd-logind[837]: Watching system buttons on /dev/input/event1 (Power Button)
+Dec 31 15:53:59 systemd-logind[837]: Watching system buttons on /dev/input/event0 (AT Translated Set 2 keyboard)
+Dec 31 15:53:59 systemd[1]: Started systemd-logind.service - User Login Management.
+Dec 31 15:53:59 kernel: cfg80211: Loading compiled-in X.509 certificates for regulatory database
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.0185] NetworkManager (version 1.52.1) is starting... (boot:f4c5e6d5-fedb-4d4a-90b8-feb37952fb69)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.0185] Read config: /etc/NetworkManager/NetworkManager.conf, /usr/lib/NetworkManager/conf.d/no-mac-addr-change.conf, /etc/NetworkManager/conf.d/raidpool.conf
+Dec 31 15:54:00 kernel: Loaded X.509 cert 'benh@debian.org: 577e021cb980e0e820821ba7b54b4961b8b4fadf'
+Dec 31 15:54:00 kernel: Loaded X.509 cert 'romain.perier@gmail.com: 3abbc6ec146e09d1b6016ab9d6cf71dd233f0328'
+Dec 31 15:54:00 kernel: Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+Dec 31 15:54:00 kernel: Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.0622] manager[0x562a6f93cbf0]: monitoring kernel firmware directory '/lib/firmware'.
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.0623] monitoring ifupdown state file '/run/network/ifstate'.
+Dec 31 15:54:00 dbus-daemon[835]: [system] Activating via systemd: service name='org.freedesktop.hostname1' unit='dbus-org.freedesktop.hostname1.service' requested by ':1.4' (uid=0 pid=845 comm="/usr/sbin/NetworkManager --no-daemon")
+Dec 31 15:54:00 systemd[1]: Starting systemd-hostnamed.service - Hostname Service...
+Dec 31 15:54:00 systemd[1]: Started systemd-hostnamed.service - Hostname Service.
+Dec 31 15:54:00 dbus-daemon[835]: [system] Successfully activated service 'org.freedesktop.hostname1'
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.1768] hostname: hostname: using hostnamed
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.1768] hostname: static hostname changed from (none) to "raidpoolos"
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.1771] dns-mgr: init: dns=default,systemd-resolved rc-manager=file
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.1778] rfkill0: found Wi-Fi radio killswitch (at /sys/devices/virtual/mac80211_hwsim/hwsim0/ieee80211/phy0/rfkill0) (driver (unknown))
+Dec 31 15:54:00 kernel: mac80211_hwsim: initializing netlink
+Dec 31 15:54:00 kernel: ieee80211 phy0: Selected rate control algorithm 'minstrel_ht'
+Dec 31 15:54:00 kernel: ieee80211 phy1: Selected rate control algorithm 'minstrel_ht'
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.1783] manager[0x562a6f93cbf0]: rfkill: Wi-Fi hardware radio set enabled
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.1784] manager[0x562a6f93cbf0]: rfkill: WWAN hardware radio set enabled
+Dec 31 15:54:00 systemd[1]: Starting systemd-rfkill.service - Load/Save RF Kill Switch Status...
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2070] Loaded device plugin: NMAtmManager (/usr/lib/x86_64-linux-gnu/NetworkManager/1.52.1/libnm-device-plugin-adsl.so)
+Dec 31 15:54:00 systemd[1]: Started systemd-rfkill.service - Load/Save RF Kill Switch Status.
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2261] Loaded device plugin: NMBluezManager (/usr/lib/x86_64-linux-gnu/NetworkManager/1.52.1/libnm-device-plugin-bluetooth.so)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2300] Loaded device plugin: NMTeamFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.52.1/libnm-device-plugin-team.so)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2394] Loaded device plugin: NMWifiFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.52.1/libnm-device-plugin-wifi.so)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2399] Loaded device plugin: NMWwanFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.52.1/libnm-device-plugin-wwan.so)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2402] manager: rfkill: Wi-Fi enabled by radio killswitch; enabled by state file
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2402] manager: rfkill: WWAN enabled by radio killswitch; enabled by state file
+Dec 31 15:54:00 dbus-daemon[835]: [system] Activating via systemd: service name='org.freedesktop.nm_dispatcher' unit='dbus-org.freedesktop.nm-dispatcher.service' requested by ':1.4' (uid=0 pid=845 comm="/usr/sbin/NetworkManager --no-daemon")
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2403] manager: Networking is enabled by state file
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2436] settings: Loaded settings plugin: ifupdown ("/usr/lib/x86_64-linux-gnu/NetworkManager/1.52.1/libnm-settings-plugin-ifupdown.so")
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2437] settings: Loaded settings plugin: keyfile (internal)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2437] ifupdown: management mode: unmanaged
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2437] ifupdown:       interface-parser: parsing file /etc/network/interfaces
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2437] ifupdown:       interface-parser: finished parsing file /etc/network/interfaces
+Dec 31 15:54:00 systemd[1]: Starting NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service...
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2560] dhcp: init: Using DHCP client 'internal'
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2562] manager: (lo): new Loopback device (/org/freedesktop/NetworkManager/Devices/1)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2611] device (lo): state change: unmanaged -> unavailable (reason 'connection-assumed', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2614] device (lo): state change: unavailable -> disconnected (reason 'connection-assumed', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2619] device (lo): Activation: starting connection 'lo' (e603daca-5c66-4b39-93a1-4ba3d2bf131f)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2624] manager: (enp0s2): new Ethernet device (/org/freedesktop/NetworkManager/Devices/2)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2633] settings: (enp0s2): created default wired connection 'Wired connection 1'
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2633] device (enp0s2): state change: unmanaged -> unavailable (reason 'managed', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2659] manager: (hwsim0): new Generic device (/org/freedesktop/NetworkManager/Devices/3)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2663] device (wlan0): driver supports Access Point (AP) mode
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2667] manager: (wlan0): new 802.11 Wi-Fi device (/org/freedesktop/NetworkManager/Devices/4)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2672] device (wlan1): driver supports Access Point (AP) mode
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2674] manager: (wlan1): new 802.11 Wi-Fi device (/org/freedesktop/NetworkManager/Devices/5)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2722] bus-manager: acquired D-Bus service "org.freedesktop.NetworkManager"
+Dec 31 15:54:00 systemd[1]: Started NetworkManager.service - Network Manager.
+Dec 31 15:54:00 systemd[1]: Reached target network.target - Network.
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2752] rfkill1: found Wi-Fi radio killswitch (at /sys/devices/virtual/mac80211_hwsim/hwsim1/ieee80211/phy1/rfkill1) (driver (unknown))
+Dec 31 15:54:00 systemd[1]: Started raidpool-setup.service - RAIDPool OS Setup.
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2891] device (lo): state change: disconnected -> prepare (reason 'none', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2895] device (lo): state change: prepare -> config (reason 'none', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2897] device (lo): state change: config -> ip-config (reason 'none', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2900] device (lo): state change: ip-config -> ip-check (reason 'none', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.2903] device (wlan0): state change: unmanaged -> unavailable (reason 'managed', managed-type: 'external')
+Dec 31 15:54:00 systemd[1]: Starting systemd-user-sessions.service - Permit User Sessions...
+Dec 31 15:54:00 systemd[1]: Finished systemd-user-sessions.service - Permit User Sessions.
+Dec 31 15:54:00 systemd[1]: Started raidpool-kiosk.service - RAIDPool OS Setup am Bildschirm.
+Dec 31 15:54:00 systemd[1]: Reached target multi-user.target - Multi-User System.
+Dec 31 15:54:00 (cage)[892]: pam_unix(login:session): session opened for user root(uid=0) by root(uid=0)
+Dec 31 15:54:00 systemd[1]: Created slice user-0.slice - User Slice of UID 0.
+Dec 31 15:54:00 systemd[1]: Starting user-runtime-dir@0.service - User Runtime Directory /run/user/0...
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.4240] device (wlan0): set-hw-addr: set MAC address to CE:CA:D1:3F:FE:4A (scanning)
+Dec 31 15:54:00 systemd-logind[837]: New session 1 of user root.
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.4277] device (wlan1): state change: unmanaged -> unavailable (reason 'managed', managed-type: 'external')
+Dec 31 15:54:00 dbus-daemon[835]: [system] Successfully activated service 'org.freedesktop.nm_dispatcher'
+Dec 31 15:54:00 systemd[1]: Finished user-runtime-dir@0.service - User Runtime Directory /run/user/0.
+Dec 31 15:54:00 systemd[1]: Started NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service.
+Dec 31 15:54:00 systemd[1]: Starting user@0.service - User Manager for UID 0...
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.4497] device (wlan1): set-hw-addr: set MAC address to 6E:88:B4:59:32:A3 (scanning)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.4501] modem-manager: oFono is not available
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.4511] device (lo): state change: ip-check -> secondaries (reason 'none', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.4550] device (lo): state change: secondaries -> activated (reason 'none', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.4553] device (lo): Activation: successful, device activated.
+Dec 31 15:54:00 (systemd)[901]: pam_unix(systemd-user:session): session opened for user root(uid=0) by root(uid=0)
+Dec 31 15:54:00 systemd-logind[837]: New session 2 of user root.
+Dec 31 15:54:00 avahi-daemon[833]: Server startup complete. Host name is raidpoolos.local. Local service cookie is 1142401683.
+Dec 31 15:54:00 systemd[901]: Queued start job for default target default.target.
+Dec 31 15:54:00 systemd[901]: Created slice app.slice - User Application Slice.
+Dec 31 15:54:00 systemd[901]: Reached target paths.target - Paths.
+Dec 31 15:54:00 systemd[901]: Reached target timers.target - Timers.
+Dec 31 15:54:00 systemd[901]: Starting dbus.socket - D-Bus User Message Bus Socket...
+Dec 31 15:54:00 systemd[901]: Listening on dbus.socket - D-Bus User Message Bus Socket.
+Dec 31 15:54:00 systemd[901]: Reached target sockets.target - Sockets.
+Dec 31 15:54:00 systemd[901]: Reached target basic.target - Basic System.
+Dec 31 15:54:00 systemd[901]: Reached target default.target - Main User Target.
+Dec 31 15:54:00 systemd[901]: Startup finished in 193ms.
+Dec 31 15:54:00 systemd[1]: Started user@0.service - User Manager for UID 0.
+Dec 31 15:54:00 systemd[1]: Started session-1.scope - Session 1 of User root.
+Dec 31 15:54:00 systemd[1]: Startup finished in 3.782s (kernel) + 5.489s (userspace) = 9.272s.
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6921] device (wlan0): supplicant interface state: internal-starting -> disconnected
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6924] Wi-Fi P2P device controlled by interface wlan0 created
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6926] manager: (p2p-dev-wlan0): new 802.11 Wi-Fi P2P device (/org/freedesktop/NetworkManager/Devices/6)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6928] device (p2p-dev-wlan0): state change: unmanaged -> unavailable (reason 'managed', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6934] device (wlan1): supplicant interface state: internal-starting -> disconnected
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6937] Wi-Fi P2P device controlled by interface wlan1 created
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6940] manager: (p2p-dev-wlan1): new 802.11 Wi-Fi P2P device (/org/freedesktop/NetworkManager/Devices/7)
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6942] device (p2p-dev-wlan1): state change: unmanaged -> unavailable (reason 'managed', managed-type: 'external')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6945] device (wlan0): state change: unavailable -> disconnected (reason 'supplicant-available', managed-type: 'full')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6951] device (p2p-dev-wlan0): state change: unavailable -> disconnected (reason 'none', managed-type: 'full')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6955] device (wlan1): state change: unavailable -> disconnected (reason 'supplicant-available', managed-type: 'full')
+Dec 31 15:54:00 NetworkManager[845]: <info>  [1798732440.6960] device (p2p-dev-wlan1): state change: unavailable -> disconnected (reason 'none', managed-type: 'full')
+Dec 31 15:54:01 NetworkManager[845]: <info>  [1798732441.2847] device (wlan1): state change: disconnected -> unmanaged (reason 'unmanaged-link-not-init', managed-type: 'removed')
+Dec 31 15:54:01 NetworkManager[845]: <info>  [1798732441.2895] device (p2p-dev-wlan1): state change: disconnected -> unmanaged (reason 'unmanaged-link-not-init', managed-type: 'removed')
+Dec 31 15:54:01 wpa_supplicant[846]: wlan1: CTRL-EVENT-DSCP-POLICY clear_all
+Dec 31 15:54:01 wpa_supplicant[846]: wlan1: CTRL-EVENT-DSCP-POLICY clear_all
+Dec 31 15:54:01 wpa_supplicant[846]: nl80211: deinit ifname=wlan1 disabled_11b_rates=0
+Dec 31 15:54:02 cage[892]: libEGL warning: egl: failed to create dri2 screen
+Dec 31 15:54:02 cage[892]: 00:00:01.996 [ERROR] [EGL] command: eglInitialize, error: EGL_NOT_INITIALIZED (0x3001), message: "DRI2: failed to create screen"
+Dec 31 15:54:02 cage[892]: libEGL warning: egl: failed to create dri2 screen
+Dec 31 15:54:02 cage[892]: 00:00:01.998 [ERROR] [EGL] command: eglInitialize, error: EGL_NOT_INITIALIZED (0x3001), message: "DRI2: failed to create screen"
+Dec 31 15:54:02 cage[892]: libEGL warning: NEEDS EXTENSION: falling back to kms_swrast
+Dec 31 15:54:04 systemd[901]: Created slice session.slice - User Core Session Slice.
+Dec 31 15:54:04 systemd[901]: Starting dbus.service - D-Bus User Message Bus...
+Dec 31 15:54:04 systemd[901]: Started dbus.service - D-Bus User Message Bus.
+Dec 31 15:54:04 python3[951]: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+Dec 31 15:54:05 systemd[1]: systemd-rfkill.service: Deactivated successfully.
+Dec 31 15:54:05 cage[951]: libEGL warning: egl: failed to create dri2 screen
+Dec 31 15:54:05 cage[951]: libEGL warning: egl: failed to create dri2 screen
+Dec 31 15:54:05 cage[951]: libEGL warning: egl: failed to create dri2 screen
+Dec 31 15:54:05 cage[951]: libEGL warning: DRI2: failed to create screen
+Dec 31 15:54:05 cage[951]: libEGL warning: egl: failed to create dri2 screen
+Dec 31 15:54:05 cage[951]: libEGL warning: DRI2: failed to create screen
+Dec 31 15:54:05 cage[892]: 00:00:05.009 [ERROR] [types/xdg_shell/wlr_xdg_surface.c:169] A configure is scheduled for an uninitialized xdg_surface 0x55bc693044c0
+Dec 31 15:54:05 cage[892]: 00:00:05.009 [ERROR] [types/xdg_shell/wlr_xdg_surface.c:169] A configure is scheduled for an uninitialized xdg_surface 0x55bc693044c0
+Dec 31 15:54:08 NetworkManager[845]: <info>  [1798732448.7727] manager: startup complete
+Dec 31 15:54:10 systemd[1]: NetworkManager-dispatcher.service: Deactivated successfully.
+Dec 31 15:54:12 wpa_supplicant[846]: wlan0: Reject scan trigger since one is already pending
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0106] audit: op="connection-add" uuid="6d14377c-cae5-4533-be1d-98c1f34e304d" name="raidpool-hotspot" pid=1068 uid=0 result="success"
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0247] agent-manager: agent[03a74ac7214822c6,:1.29/nmcli-connect/0]: agent registered
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0255] device (wlan0): Activation: starting connection 'raidpool-hotspot' (6d14377c-cae5-4533-be1d-98c1f34e304d)
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0255] audit: op="connection-activate" uuid="6d14377c-cae5-4533-be1d-98c1f34e304d" name="raidpool-hotspot" pid=1073 uid=0 result="success"
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0256] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0257] manager: NetworkManager state is now CONNECTING
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0515] device (wlan0): set-hw-addr: reset MAC address to 02:00:00:00:00:00 (preserve)
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0521] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0523] device (wlan0): Activation: (wifi) access point 'raidpool-hotspot' has security, but secrets are required.
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0524] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0528] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0531] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0532] device (wlan0): Activation: (wifi) connection 'raidpool-hotspot' has security, and secrets exist.  No new secrets needed.
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'ssid' value 'RAIDPool OS Setup'
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'mode' value '2'
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'frequency' value '2412'
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'ht40' value '0'
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'freq_list' value '2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462 2467 2472 2484'
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 SAE'
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'psk' value '<hidden>'
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'proto' value 'RSN'
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0533] Config: added 'pairwise' value 'CCMP'
+Dec 31 15:54:17 wpa_supplicant[846]: Note: nl80211 driver interface is not designed to be used with ap_scan=2; this can result in connection failures
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0741] device (wlan0): supplicant interface state: disconnected -> inactive
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.0742] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> inactive
+Dec 31 15:54:17 wpa_supplicant[846]: wlan0: interface state UNINITIALIZED->ENABLED
+Dec 31 15:54:17 wpa_supplicant[846]: wlan0: AP-ENABLED
+Dec 31 15:54:17 wpa_supplicant[846]: wlan0: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:00:00 completed [id=0 id_str=]
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.1621] device (wlan0): supplicant interface state: inactive -> completed
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.1621] device (wlan0): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Started Wi-Fi Hotspot "RAIDPool OS Setup"
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.1621] device (p2p-dev-wlan0): supplicant management interface state: inactive -> completed
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.1623] device (wlan0): state change: config -> ip-config (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 avahi-daemon[833]: Joining mDNS multicast group on interface wlan0.IPv4 with address 10.42.0.1.
+Dec 31 15:54:17 avahi-daemon[833]: New relevant interface wlan0.IPv4 for mDNS.
+Dec 31 15:54:17 avahi-daemon[833]: Registering new address record for 10.42.0.1 on wlan0.IPv4.
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.7119] dnsmasq-manager: starting dnsmasq...
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.7214] device (wlan0): state change: ip-config -> ip-check (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 dbus-daemon[835]: [system] Activating via systemd: service name='org.freedesktop.nm_dispatcher' unit='dbus-org.freedesktop.nm-dispatcher.service' requested by ':1.4' (uid=0 pid=845 comm="/usr/sbin/NetworkManager --no-daemon")
+Dec 31 15:54:17 systemd[1]: Starting NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service...
+Dec 31 15:54:17 dnsmasq[1129]: started, version 2.91 cachesize 150
+Dec 31 15:54:17 dnsmasq[1129]: compile time options: IPv6 GNU-getopt DBus no-UBus i18n IDN2 DHCP DHCPv6 no-Lua TFTP conntrack ipset nftset auth DNSSEC loop-detect inotify dumpfile
+Dec 31 15:54:17 dnsmasq[1129]: chown of PID file /run/nm-dnsmasq-wlan0.pid failed: please add capability CAP_CHOWN
+Dec 31 15:54:17 dnsmasq-dhcp[1129]: DHCP, IP range 10.42.0.10 -- 10.42.0.254, lease time 1h
+Dec 31 15:54:17 dnsmasq[1129]: no servers found in /etc/resolv.conf, will retry
+Dec 31 15:54:17 dnsmasq[1129]: cleared cache
+Dec 31 15:54:17 dbus-daemon[835]: [system] Successfully activated service 'org.freedesktop.nm_dispatcher'
+Dec 31 15:54:17 systemd[1]: Started NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service.
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.7500] device (wlan0): state change: ip-check -> secondaries (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.7502] device (wlan0): state change: secondaries -> activated (reason 'none', managed-type: 'full')
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.7504] manager: NetworkManager state is now CONNECTED_LOCAL
+Dec 31 15:54:17 NetworkManager[845]: <info>  [1798732457.7507] device (wlan0): Activation: successful, device activated.
+Dec 31 15:54:17 python3[888]: 2026-12-31 16:54:17,753 Hotspot offen: RAIDPool OS Setup
+[32mwlan0[0m:[32mwifi[0m:[32mconnected[0m:[32mraidpool-hotspot[0m
+[32;2mlo[0m:[32;2mloopback[0m:[32;2mconnected (externally)[0m:[32;2mlo[0m
+[31mp2p-dev-wlan0[0m:[31mwifi-p2p[0m:[31mdisconnected[0m:[31m[0m
+[2menp0s2[0m:[2methernet[0m:[2munavailable[0m:[2m[0m
+[2mhwsim0[0m:[2munknown[0m:[2munmanaged[0m:[2m[0m
+@@ ok   Hotspot geht ohne Kabel von allein auf
+
+@@ bild hotspot
+
+Dec 31 15:54:27 systemd[1]: NetworkManager-dispatcher.service: Deactivated successfully.
+Dec 31 15:54:30 systemd[1]: systemd-hostnamed.service: Deactivated successfully.
+Dec 31 15:54:35 kernel: wlan1: authenticate with 02:00:00:00:00:00 (local address=6e:88:b4:59:32:a3)
+Dec 31 15:54:35 kernel: wlan1: send auth to 02:00:00:00:00:00 (try 1/3)
+Dec 31 15:54:35 kernel: wlan1: authenticated
+Dec 31 15:54:35 kernel: wlan1: associate with 02:00:00:00:00:00 (try 1/3)
+Dec 31 15:54:35 kernel: wlan1: RX AssocResp from 02:00:00:00:00:00 (capab=0x411 status=0 aid=1)
+Dec 31 15:54:35 kernel: wlan1: associated
+Dec 31 15:54:35 wpa_supplicant[846]: wlan0: AP-STA-CONNECTED 6e:88:b4:59:32:a3
+Dec 31 15:54:35 wpa_supplicant[846]: wlan0: EAPOL-4WAY-HS-COMPLETED 6e:88:b4:59:32:a3
+Connected to 02:00:00:00:00:00 (on wlan1)
+	SSID: RAIDPool OS Setup
+@@ Anmeldeseite: 302 http://10.42.0.1/
+
+@@ ok   Handy öffnet das Setup von selbst
+
+{"version": "0.8.0", "taken": false, "here": false, "progress": {"state": "idle", "step": "", "text": "", "note": "", "pct": 0, "error": ""}, "net": {"online": false, "lan": false, "wifi": [], "busy":
+@@ WLAN: {"ok": true, "moved": true}
+
+Dec 31 15:54:41 NetworkManager[845]: <info>  [1798732481.2092] device (wlan0): state change: activated -> deactivating (reason 'user-requested', managed-type: 'full')
+Dec 31 15:54:41 NetworkManager[845]: <info>  [1798732481.2094] manager: NetworkManager state is now DISCONNECTING
+Dec 31 15:54:41 NetworkManager[845]: <info>  [1798732481.2103] audit: op="connection-deactivate" uuid="6d14377c-cae5-4533-be1d-98c1f34e304d" name="raidpool-hotspot" pid=1240 uid=0 result="success"
+Dec 31 15:54:41 dbus-daemon[835]: [system] Activating via systemd: service name='org.freedesktop.nm_dispatcher' unit='dbus-org.freedesktop.nm-dispatcher.service' requested by ':1.4' (uid=0 pid=845 comm="/usr/sbin/NetworkManager --no-daemon")
+Dec 31 15:54:41 systemd[1]: Starting NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service...
+Dec 31 15:54:41 dbus-daemon[835]: [system] Successfully activated service 'org.freedesktop.nm_dispatcher'
+Dec 31 15:54:41 systemd[1]: Started NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service.
+Dec 31 15:54:41 wpa_supplicant[846]: wlan0: interface state ENABLED->DISABLED
+Dec 31 15:54:41 wpa_supplicant[846]: wlan0: AP-STA-DISCONNECTED 6e:88:b4:59:32:a3
+Dec 31 15:54:41 wpa_supplicant[846]: wlan0: AP-DISABLED
+Dec 31 15:54:41 wpa_supplicant[846]: wlan0: CTRL-EVENT-DISCONNECTED bssid=02:00:00:00:00:00 reason=3 locally_generated=1
+Dec 31 15:54:41 wpa_supplicant[846]: wlan0: CTRL-EVENT-DSCP-POLICY clear_all
+Dec 31 15:54:41 NetworkManager[845]: <info>  [1798732481.2957] device (wlan0): supplicant interface state: completed -> disconnected
+Dec 31 15:54:41 NetworkManager[845]: <info>  [1798732481.2958] device (p2p-dev-wlan0): supplicant management interface state: completed -> disconnected
+Dec 31 15:54:41 NetworkManager[845]: <info>  [1798732481.2958] device (wlan0): state change: deactivating -> disconnected (reason 'user-requested', managed-type: 'full')
+Dec 31 15:54:41 dnsmasq[1129]: exiting on receipt of SIGTERM
+Dec 31 15:54:41 avahi-daemon[833]: Interface wlan0.IPv4 no longer relevant for mDNS.
+Dec 31 15:54:41 avahi-daemon[833]: Leaving mDNS multicast group on interface wlan0.IPv4 with address 10.42.0.1.
+Dec 31 15:54:41 avahi-daemon[833]: Withdrawing address record for 10.42.0.1 on wlan0.
+Dec 31 15:54:41 NetworkManager[845]: <info>  [1798732481.3396] device (wlan0): set-hw-addr: set MAC address to EA:04:90:CC:9D:C0 (scanning)
+Dec 31 15:54:41 avahi-daemon[833]: Joining mDNS multicast group on interface wlan0.IPv4 with address 10.42.0.1.
+Dec 31 15:54:41 avahi-daemon[833]: New relevant interface wlan0.IPv4 for mDNS.
+Dec 31 15:54:41 avahi-daemon[833]: Registering new address record for 10.42.0.1 on wlan0.IPv4.
+Dec 31 15:54:41 avahi-daemon[833]: Withdrawing address record for 10.42.0.1 on wlan0.
+Dec 31 15:54:41 avahi-daemon[833]: Leaving mDNS multicast group on interface wlan0.IPv4 with address 10.42.0.1.
+Dec 31 15:54:41 avahi-daemon[833]: Interface wlan0.IPv4 no longer relevant for mDNS.
+Dec 31 15:54:41 NetworkManager[845]: <info>  [1798732481.3555] manager: NetworkManager state is now DISCONNECTED
+Dec 31 15:54:42 wpa_supplicant[846]: wlan0: CTRL-EVENT-REGDOM-CHANGE init=CORE type=WORLD
+Dec 31 15:54:43 wpa_supplicant[846]: wlan0: Reject scan trigger since one is already pending
+Dec 31 15:54:46 kernel: wlan1: authenticate with 02:00:00:00:00:00 (local address=6e:88:b4:59:32:a3)
+Dec 31 15:54:46 kernel: wlan1: send auth to 02:00:00:00:00:00 (try 1/3)
+Dec 31 15:54:46 kernel: wlan1: send auth to 02:00:00:00:00:00 (try 2/3)
+Dec 31 15:54:46 kernel: wlan1: send auth to 02:00:00:00:00:00 (try 3/3)
+Dec 31 15:54:46 kernel: wlan1: authentication with 02:00:00:00:00:00 timed out
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4096] audit: op="connection-add" uuid="727c2a22-b441-4e19-849e-6c6942da6ff8" name="raidpool-wlan" pid=1263 uid=0 result="success"
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4239] agent-manager: agent[5f0f5d50f1861ae9,:1.48/nmcli-connect/0]: agent registered
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4248] device (wlan0): Activation: starting connection 'raidpool-wlan' (727c2a22-b441-4e19-849e-6c6942da6ff8)
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4249] audit: op="connection-activate" uuid="727c2a22-b441-4e19-849e-6c6942da6ff8" name="raidpool-wlan" pid=1268 uid=0 result="success"
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4249] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4251] manager: NetworkManager state is now CONNECTING
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4599] device (wlan0): set-hw-addr: reset MAC address to 02:00:00:00:00:00 (preserve)
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4606] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4608] device (wlan0): Activation: (wifi) access point 'raidpool-wlan' has security, but secrets are required.
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4608] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4659] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4660] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4663] device (wlan0): Activation: (wifi) connection 'raidpool-wlan' has security, and secrets exist.  No new secrets needed.
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4663] Config: added 'ssid' value 'Gibt es nicht'
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4663] Config: added 'scan_ssid' value '1'
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4663] Config: added 'bgscan' value 'simple:30:-70:86400'
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4663] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 FT-PSK SAE FT-SAE'
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4663] Config: added 'psk' value '<hidden>'
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4893] device (wlan0): supplicant interface state: disconnected -> scanning
+Dec 31 15:54:46 NetworkManager[845]: <info>  [1798732486.4894] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+Dec 31 15:54:51 systemd[1]: NetworkManager-dispatcher.service: Deactivated successfully.
+Dec 31 15:55:11 NetworkManager[845]: <warn>  [1798732511.4040] device (wlan0): Activation: (wifi) association took too long, failing activation
+Dec 31 15:55:11 NetworkManager[845]: <info>  [1798732511.4041] device (wlan0): state change: config -> failed (reason 'ssid-not-found', managed-type: 'full')
+Dec 31 15:55:11 NetworkManager[845]: <info>  [1798732511.4043] manager: NetworkManager state is now DISCONNECTED
+Dec 31 15:55:11 wpa_supplicant[846]: wlan0: CTRL-EVENT-DSCP-POLICY clear_all
+Dec 31 15:55:11 NetworkManager[845]: <info>  [1798732511.4199] device (wlan0): set-hw-addr: set MAC address to 12:29:CD:B1:02:27 (scanning)
+Dec 31 15:55:11 NetworkManager[845]: <warn>  [1798732511.4204] device (wlan0): Activation: failed for connection 'raidpool-wlan'
+Dec 31 15:55:11 NetworkManager[845]: <info>  [1798732511.4215] device (wlan0): supplicant interface state: scanning -> disconnected
+Dec 31 15:55:11 NetworkManager[845]: <info>  [1798732511.4216] device (p2p-dev-wlan0): supplicant management interface state: scanning -> disconnected
+Dec 31 15:55:11 NetworkManager[845]: <info>  [1798732511.4219] device (wlan0): state change: failed -> disconnected (reason 'none', managed-type: 'full')
+Dec 31 15:55:11 wpa_supplicant[846]: wlan0: Reject scan trigger since one is already pending
+Dec 31 15:55:12 wpa_supplicant[846]: wlan0: Reject scan trigger since one is already pending
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.4435] audit: op="connection-delete" uuid="727c2a22-b441-4e19-849e-6c6942da6ff8" name="raidpool-wlan" pid=1317 uid=0 result="success"
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.4596] audit: op="connection-add" uuid="8c468af1-a91b-4c4a-a524-dd393afb31c1" name="raidpool-wlan" pid=1322 uid=0 result="success"
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.4743] agent-manager: agent[e711155ea8f6896f,:1.57/nmcli-connect/0]: agent registered
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.4753] device (wlan0): Activation: starting connection 'raidpool-wlan' (8c468af1-a91b-4c4a-a524-dd393afb31c1)
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.4754] audit: op="connection-activate" uuid="8c468af1-a91b-4c4a-a524-dd393afb31c1" name="raidpool-wlan" pid=1327 uid=0 result="success"
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.4754] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.4756] manager: NetworkManager state is now CONNECTING
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5079] device (wlan0): set-hw-addr: reset MAC address to 02:00:00:00:00:00 (preserve)
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5086] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5087] device (wlan0): Activation: (wifi) access point 'raidpool-wlan' has security, but secrets are required.
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5088] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5110] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5112] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5114] device (wlan0): Activation: (wifi) connection 'raidpool-wlan' has security, and secrets exist.  No new secrets needed.
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5114] Config: added 'ssid' value 'Gibt es nicht'
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5114] Config: added 'scan_ssid' value '1'
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5114] Config: added 'bgscan' value 'simple:30:-70:86400'
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5114] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 FT-PSK SAE FT-SAE'
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5114] Config: added 'psk' value '<hidden>'
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5221] device (wlan0): supplicant interface state: disconnected -> scanning
+Dec 31 15:55:14 NetworkManager[845]: <info>  [1798732514.5221] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+Dec 31 15:55:39 NetworkManager[845]: <warn>  [1798732539.4034] device (wlan0): Activation: (wifi) association took too long, failing activation
+Dec 31 15:55:39 NetworkManager[845]: <info>  [1798732539.4035] device (wlan0): state change: config -> failed (reason 'ssid-not-found', managed-type: 'full')
+Dec 31 15:55:39 NetworkManager[845]: <info>  [1798732539.4037] manager: NetworkManager state is now DISCONNECTED
+Dec 31 15:55:39 NetworkManager[845]: <info>  [1798732539.4196] device (wlan0): set-hw-addr: set MAC address to EA:0C:FE:63:92:C4 (scanning)
+Dec 31 15:55:39 wpa_supplicant[846]: wlan0: CTRL-EVENT-DSCP-POLICY clear_all
+Dec 31 15:55:39 NetworkManager[845]: <warn>  [1798732539.4204] device (wlan0): Activation: failed for connection 'raidpool-wlan'
+Dec 31 15:55:39 NetworkManager[845]: <info>  [1798732539.4212] device (wlan0): supplicant interface state: scanning -> disconnected
+Dec 31 15:55:39 NetworkManager[845]: <info>  [1798732539.4212] device (p2p-dev-wlan0): supplicant management interface state: scanning -> disconnected
+Dec 31 15:55:39 NetworkManager[845]: <info>  [1798732539.4213] device (wlan0): state change: failed -> disconnected (reason 'none', managed-type: 'full')
+Dec 31 15:55:39 wpa_supplicant[846]: wlan0: Reject scan trigger since one is already pending
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.4455] audit: op="connection-delete" uuid="8c468af1-a91b-4c4a-a524-dd393afb31c1" name="raidpool-wlan" pid=1411 uid=0 result="success"
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.4607] audit: op="connection-add" uuid="9a6e19ac-2af7-453e-928b-23bff611490c" name="raidpool-wlan" pid=1416 uid=0 result="success"
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.4753] agent-manager: agent[0d0794961f980dc3,:1.71/nmcli-connect/0]: agent registered
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.4761] device (wlan0): Activation: starting connection 'raidpool-wlan' (9a6e19ac-2af7-453e-928b-23bff611490c)
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.4761] audit: op="connection-activate" uuid="9a6e19ac-2af7-453e-928b-23bff611490c" name="raidpool-wlan" pid=1421 uid=0 result="success"
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.4762] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.4763] manager: NetworkManager state is now CONNECTING
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5118] device (wlan0): set-hw-addr: reset MAC address to 02:00:00:00:00:00 (preserve)
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5124] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5126] device (wlan0): Activation: (wifi) access point 'raidpool-wlan' has security, but secrets are required.
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5127] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5149] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5150] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5151] device (wlan0): Activation: (wifi) connection 'raidpool-wlan' has security, and secrets exist.  No new secrets needed.
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5152] Config: added 'ssid' value 'Gibt es nicht'
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5152] Config: added 'scan_ssid' value '1'
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5152] Config: added 'bgscan' value 'simple:30:-70:86400'
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5152] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 FT-PSK SAE FT-SAE'
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5152] Config: added 'psk' value '<hidden>'
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5253] device (wlan0): supplicant interface state: disconnected -> scanning
+Dec 31 15:55:42 NetworkManager[845]: <info>  [1798732542.5253] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> scanning
+Dec 31 15:56:07 NetworkManager[845]: <warn>  [1798732567.4041] device (wlan0): Activation: (wifi) association took too long, failing activation
+Dec 31 15:56:07 NetworkManager[845]: <info>  [1798732567.4041] device (wlan0): state change: config -> failed (reason 'ssid-not-found', managed-type: 'full')
+Dec 31 15:56:07 NetworkManager[845]: <info>  [1798732567.4044] manager: NetworkManager state is now DISCONNECTED
+Dec 31 15:56:07 python3[888]: 2026-12-31 16:56:07,407 WLAN: nmcli: Error: Connection activation failed: The Wi-Fi network could not be found Hint: use 'journalctl -xe NM_CONNECTION=9a6e19ac-2af7-453e-928b-23bff611490c + NM_DEVICE=wlan0' to get more details.
+Dec 31 15:56:07 wpa_supplicant[846]: wlan0: CTRL-EVENT-DSCP-POLICY clear_all
+Dec 31 15:56:07 NetworkManager[845]: <info>  [1798732567.4234] device (wlan0): set-hw-addr: set MAC address to 1A:78:A0:DE:E4:60 (scanning)
+Dec 31 15:56:07 NetworkManager[845]: <warn>  [1798732567.4241] device (wlan0): Activation: failed for connection 'raidpool-wlan'
+Dec 31 15:56:07 NetworkManager[845]: <info>  [1798732567.4252] device (wlan0): supplicant interface state: scanning -> disconnected
+Dec 31 15:56:07 NetworkManager[845]: <info>  [1798732567.4253] device (p2p-dev-wlan0): supplicant management interface state: scanning -> disconnected
+Dec 31 15:56:07 NetworkManager[845]: <info>  [1798732567.4255] device (wlan0): state change: failed -> disconnected (reason 'none', managed-type: 'full')
+Dec 31 15:56:07 wpa_supplicant[846]: wlan0: Reject scan trigger since one is already pending
+Dec 31 15:56:07 NetworkManager[845]: <info>  [1798732567.4296] audit: op="connection-delete" uuid="9a6e19ac-2af7-453e-928b-23bff611490c" name="raidpool-wlan" pid=1485 uid=0 result="success"
+Dec 31 15:56:08 wpa_supplicant[846]: wlan0: Reject scan trigger since one is already pending
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.1947] audit: op="connection-delete" uuid="6d14377c-cae5-4533-be1d-98c1f34e304d" name="raidpool-hotspot" pid=1502 uid=0 result="success"
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2094] audit: op="connection-add" uuid="2ea17f48-d884-48dd-a0f8-895efe838fcf" name="raidpool-hotspot" pid=1507 uid=0 result="success"
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2239] agent-manager: agent[21da5ea080bcdb54,:1.85/nmcli-connect/0]: agent registered
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2249] device (wlan0): Activation: starting connection 'raidpool-hotspot' (2ea17f48-d884-48dd-a0f8-895efe838fcf)
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2249] audit: op="connection-activate" uuid="2ea17f48-d884-48dd-a0f8-895efe838fcf" name="raidpool-hotspot" pid=1512 uid=0 result="success"
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2251] device (wlan0): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2251] manager: NetworkManager state is now CONNECTING
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2514] device (wlan0): set-hw-addr: reset MAC address to 02:00:00:00:00:00 (preserve)
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2521] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2523] device (wlan0): Activation: (wifi) access point 'raidpool-hotspot' has security, but secrets are required.
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2523] device (wlan0): state change: config -> need-auth (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2529] device (wlan0): state change: need-auth -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2532] device (wlan0): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2534] device (wlan0): Activation: (wifi) connection 'raidpool-hotspot' has security, and secrets exist.  No new secrets needed.
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2535] Config: added 'ssid' value 'RAIDPool OS Setup'
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2535] Config: added 'mode' value '2'
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2536] Config: added 'frequency' value '2412'
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2536] Config: added 'ht40' value '0'
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2536] Config: added 'freq_list' value '2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462 2467 2472 2484'
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2536] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 SAE'
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2536] Config: added 'psk' value '<hidden>'
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2536] Config: added 'proto' value 'RSN'
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.2536] Config: added 'pairwise' value 'CCMP'
+Dec 31 15:56:11 wpa_supplicant[846]: Note: nl80211 driver interface is not designed to be used with ap_scan=2; this can result in connection failures
+Dec 31 15:56:11 wpa_supplicant[846]: wlan0: interface state UNINITIALIZED->ENABLED
+Dec 31 15:56:11 wpa_supplicant[846]: wlan0: AP-ENABLED
+Dec 31 15:56:11 wpa_supplicant[846]: wlan0: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:00:00 completed [id=0 id_str=]
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.3115] device (wlan0): supplicant interface state: disconnected -> completed
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.3115] device (wlan0): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Started Wi-Fi Hotspot "RAIDPool OS Setup"
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.3115] device (p2p-dev-wlan0): supplicant management interface state: disconnected -> completed
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.3116] device (wlan0): state change: config -> ip-config (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 avahi-daemon[833]: Joining mDNS multicast group on interface wlan0.IPv4 with address 10.42.0.1.
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.4764] dnsmasq-manager: starting dnsmasq...
+Dec 31 15:56:11 avahi-daemon[833]: New relevant interface wlan0.IPv4 for mDNS.
+Dec 31 15:56:11 avahi-daemon[833]: Registering new address record for 10.42.0.1 on wlan0.IPv4.
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.5504] device (wlan0): state change: ip-config -> ip-check (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 dbus-daemon[835]: [system] Activating via systemd: service name='org.freedesktop.nm_dispatcher' unit='dbus-org.freedesktop.nm-dispatcher.service' requested by ':1.4' (uid=0 pid=845 comm="/usr/sbin/NetworkManager --no-daemon")
+Dec 31 15:56:11 systemd[1]: Starting NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service...
+Dec 31 15:56:11 dnsmasq[1526]: started, version 2.91 cachesize 150
+Dec 31 15:56:11 dnsmasq[1526]: compile time options: IPv6 GNU-getopt DBus no-UBus i18n IDN2 DHCP DHCPv6 no-Lua TFTP conntrack ipset nftset auth DNSSEC loop-detect inotify dumpfile
+Dec 31 15:56:11 dnsmasq[1526]: chown of PID file /run/nm-dnsmasq-wlan0.pid failed: please add capability CAP_CHOWN
+Dec 31 15:56:11 dnsmasq-dhcp[1526]: DHCP, IP range 10.42.0.10 -- 10.42.0.254, lease time 1h
+Dec 31 15:56:11 dnsmasq[1526]: no servers found in /etc/resolv.conf, will retry
+Dec 31 15:56:11 dnsmasq[1526]: cleared cache
+Dec 31 15:56:11 dbus-daemon[835]: [system] Successfully activated service 'org.freedesktop.nm_dispatcher'
+Dec 31 15:56:11 systemd[1]: Started NetworkManager-dispatcher.service - Network Manager Script Dispatcher Service.
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.5859] device (wlan0): state change: ip-check -> secondaries (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.5863] device (wlan0): state change: secondaries -> activated (reason 'none', managed-type: 'full')
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.5865] manager: NetworkManager state is now CONNECTED_LOCAL
+Dec 31 15:56:11 NetworkManager[845]: <info>  [1798732571.5870] device (wlan0): Activation: successful, device activated.
+Dec 31 15:56:11 python3[888]: 2026-12-31 16:56:11,588 Hotspot offen: RAIDPool OS Setup
+@@ ok   Nach falschem WLAN kommt der Hotspot zurück
+
+Dec 31 15:56:17 kernel: wlan1: authenticate with 02:00:00:00:00:00 (local address=6e:88:b4:59:32:a3)
+Dec 31 15:56:17 kernel: wlan1: send auth to 02:00:00:00:00:00 (try 1/3)
+Dec 31 15:56:17 kernel: wlan1: authenticated
+Dec 31 15:56:17 kernel: wlan1: associate with 02:00:00:00:00:00 (try 1/3)
+Dec 31 15:56:17 kernel: wlan1: RX AssocResp from 02:00:00:00:00:00 (capab=0x411 status=0 aid=1)
+Dec 31 15:56:17 kernel: wlan1: associated
+Dec 31 15:56:18 wpa_supplicant[846]: wlan0: AP-STA-CONNECTED 6e:88:b4:59:32:a3
+Dec 31 15:56:18 wpa_supplicant[846]: wlan0: EAPOL-4WAY-HS-COMPLETED 6e:88:b4:59:32:a3
+@@ ok   mit Erklärung
+
+@@ ok   noch offline
+
+@@ kabel
+
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9584] device (enp0s2): carrier: link connected
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9591] device (enp0s2): state change: unavailable -> disconnected (reason 'carrier-changed', managed-type: 'full')
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9598] policy: auto-activating connection 'Wired connection 1' (90c9e2c1-6c7a-3b2b-848c-7e00ab1c624d)
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9626] device (enp0s2): Activation: starting connection 'Wired connection 1' (90c9e2c1-6c7a-3b2b-848c-7e00ab1c624d)
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9633] device (enp0s2): state change: disconnected -> prepare (reason 'none', managed-type: 'full')
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9635] manager: NetworkManager state is now CONNECTING
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9636] device (enp0s2): state change: prepare -> config (reason 'none', managed-type: 'full')
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9644] device (enp0s2): state change: config -> ip-config (reason 'none', managed-type: 'full')
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9649] dhcp4 (enp0s2): activation: beginning transaction (timeout in 45 seconds)
+Dec 31 15:56:20 avahi-daemon[833]: Joining mDNS multicast group on interface enp0s2.IPv6 with address fe80::ee:5975:8ef4:3b0e.
+Dec 31 15:56:20 avahi-daemon[833]: New relevant interface enp0s2.IPv6 for mDNS.
+Dec 31 15:56:20 avahi-daemon[833]: Registering new address record for fe80::ee:5975:8ef4:3b0e on enp0s2.*.
+Dec 31 15:56:20 NetworkManager[845]: <info>  [1798732580.9666] dhcp4 (enp0s2): state changed new lease, address=10.0.2.15, acd pending
+Dec 31 15:56:21 NetworkManager[845]: <info>  [1798732581.0829] dhcp4 (enp0s2): state changed new lease, address=10.0.2.15
+Dec 31 15:56:21 avahi-daemon[833]: Joining mDNS multicast group on interface enp0s2.IPv4 with address 10.0.2.15.
+Dec 31 15:56:21 avahi-daemon[833]: New relevant interface enp0s2.IPv4 for mDNS.
+Dec 31 15:56:21 avahi-daemon[833]: Registering new address record for 10.0.2.15 on enp0s2.IPv4.
+Dec 31 15:56:21 NetworkManager[845]: <info>  [1798732581.0837] policy: set 'Wired connection 1' (enp0s2) as default for IPv4 routing and DNS
+Dec 31 15:56:21 dnsmasq[1526]: reading /etc/resolv.conf
+Dec 31 15:56:21 dnsmasq[1526]: using nameserver 10.0.2.3#53
+Dec 31 15:56:21 dnsmasq[1526]: cleared cache
+Dec 31 15:56:21 NetworkManager[845]: <info>  [1798732581.0856] device (enp0s2): state change: ip-config -> ip-check (reason 'none', managed-type: 'full')
+Dec 31 15:56:21 NetworkManager[845]: <info>  [1798732581.0868] device (enp0s2): state change: ip-check -> secondaries (reason 'none', managed-type: 'full')
+Dec 31 15:56:21 NetworkManager[845]: <info>  [1798732581.0875] device (enp0s2): state change: secondaries -> activated (reason 'none', managed-type: 'full')
+Dec 31 15:56:21 NetworkManager[845]: <info>  [1798732581.0877] manager: NetworkManager state is now CONNECTED_SITE
+Dec 31 15:56:21 NetworkManager[845]: <info>  [1798732581.0879] device (enp0s2): Activation: successful, device activated.
+Dec 31 15:56:21 NetworkManager[845]: <info>  [1798732581.0881] manager: NetworkManager state is now CONNECTED_GLOBAL
+Dec 31 15:56:21 systemd[1]: NetworkManager-dispatcher.service: Deactivated successfully.
+Dec 31 15:56:22 avahi-daemon[833]: Leaving mDNS multicast group on interface enp0s2.IPv6 with address fe80::ee:5975:8ef4:3b0e.
+Dec 31 15:56:22 NetworkManager[845]: <info>  [1798732582.9317] policy: set 'Wired connection 1' (enp0s2) as default for IPv6 routing and DNS
+Dec 31 15:56:22 avahi-daemon[833]: Joining mDNS multicast group on interface enp0s2.IPv6 with address fec0::7184:64a5:9eed:8901.
+Dec 31 15:56:22 avahi-daemon[833]: Registering new address record for fec0::7184:64a5:9eed:8901 on enp0s2.*.
+Dec 31 15:56:22 avahi-daemon[833]: Withdrawing address record for fe80::ee:5975:8ef4:3b0e on enp0s2.
+@@ Netz: {"online": true, "lan": true, "wifi": [], "busy": false, "error": "", "joined": "", "ap": {"n": "RAIDPool OS Setup", "k": ""}}
+
+@@ ok   Kabel nachträglich eingesteckt wird erkannt
+
+@@ ok   Handy bleibt dabei verbunden
+
+Dec 31 16:54:00 raidpoolos systemd[1]: Started raidpool-setup.service - RAIDPool OS Setup.
+Dec 31 16:54:17 raidpoolos python3[888]: 2026-12-31 16:54:17,753 Hotspot offen: RAIDPool OS Setup
+Dec 31 16:56:07 raidpoolos python3[888]: 2026-12-31 16:56:07,407 WLAN: nmcli: Error: Connection activation failed: The Wi-Fi network could not be found Hint: use 'journalctl -xe NM_CONNECTION=9a6e19ac-2af7-453e-928b-23bff611490c + NM_DEVICE=wlan0' to get more details.
+Dec 31 16:56:11 raidpoolos python3[888]: 2026-12-31 16:56:11,588 Hotspot offen: RAIDPool OS Setup
+@@ ende
+
+Dec 31 15:56:24 kernel: wlan1: deauthenticating from 02:00:00:00:00:00 by local choice (Reason: 3=DEAUTH_LEAVING)
+Dec 31 15:56:24 wpa_supplicant[846]: wlan0: AP-STA-DISCONNECTED 6e:88:b4:59:32:a3
+Dec 31 15:56:24 systemd[1]: wlan-pruefung.service: Deactivated successfully.
+Dec 31 15:56:24 systemd[1]: wlan-pruefung.service: Consumed 1.230s CPU time, 11.2M memory peak.
