@@ -5,6 +5,7 @@ import GLib from "gi://GLib";
 import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
+import * as Keyboard from "resource:///org/gnome/shell/ui/status/keyboard.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
 import {Aufnahme} from "./aufnahme.js";
@@ -34,7 +35,11 @@ export default class RaidpoolShell extends Extension {
         this._start = null;
         this._wait = 0;
         this._tries = 0;
-        this._ready = false;
+        // Beim Sperren des Bildschirms schaltet GNOME Erweiterungen ab und danach wieder ein. Die Startseite läuft dabei weiter und merkt nichts davon.
+        // Was vorher galt, wird darum hier aufgehoben und beim Einschalten wieder eingesetzt
+        const keep = this._keep;
+        this._keep = null;
+        this._ready = !!keep?.ready;
         this._calm = 0;
         this._late = 0;
         // Die obere Leiste verschwindet ganz, auch der Platz, den sie freihält
@@ -54,6 +59,8 @@ export default class RaidpoolShell extends Extension {
         this._on(global.window_manager, "destroy", () => this._changed());
         this._on(global.window_manager, "minimize", () => this._changed());
         this._wins = new Fenster(this);
+        if (keep)
+            this._wins.recall(keep.wins);
         this._shots = new Aufnahme();
         try {
             this._dock = new Leiste(this);
@@ -68,7 +75,56 @@ export default class RaidpoolShell extends Extension {
         this._name = Gio.bus_own_name(Gio.BusType.SESSION, "org.raidpool.Shell", Gio.BusNameOwnerFlags.NONE, null, null, null);
         if (Main.layoutManager._startingUp)
             this._on(Main.layoutManager, "startup-complete", () => Main.overview.hide());
+        if (Main.layoutManager._startingUp)   // GNOME zeigt sonst zuerst seine Übersicht, darin steht das Hintergrundbild kurz verkleinert da
+            Main.layoutManager._startupAnimationSession = function () {
+                delete this._startupAnimationSession;
+                this._startupAnimationComplete();
+            };
+        if (!keep)
+            this._keys();
         this._place();
+        if (keep) {
+            if (this._last)
+                this._feed({...this._last, pics: this._pics});
+            this._wins.run({cut: keep.wins.cut}, () => null);
+            let n = 0;   // und die Startseite schickt alles noch einmal frisch, sobald sie wieder zuhört
+            this._back = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
+                this._feed({hello: 1});
+                this._changed();
+                if (++n < 2)
+                    return GLib.SOURCE_CONTINUE;
+                this._back = 0;
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    // Stehen mehrere Tastaturen in der Liste, nimmt GNOME die zuletzt benutzte. Beim Anmelden gilt die eingerichtete
+    _keys() {
+        try {
+            const [, b] = GLib.file_get_contents("/etc/default/keyboard"), want = /^XKBLAYOUT="?([a-z]{2,3})/m.exec(new TextDecoder().decode(b))?.[1];
+            const m = Keyboard.getInputSourceManager(), set = () => {
+                const s = Object.values(m.inputSources).find(x => x.type === "xkb" && x.id.split("+")[0] === want);
+                if (s && m.currentSource !== s)
+                    s.activate(false);
+            };
+            // GNOME lädt die Liste erst, wenn es seine Sprachanzeige in der oberen Leiste aufbaut. Die gibt es hier nicht, ohne diesen Aufruf bliebe es bei Englisch
+            if (!m.currentSource)
+                m.reload();
+            if (!want)
+                return;
+            set();
+            const id = m.connect("sources-changed", set);   // die Liste füllt sich erst kurz nach dem Start
+            this._ids.push([m, id]);
+            this._first = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 20, () => {   // danach entscheidet nur noch der Benutzer
+                this._first = 0;
+                this._ids = this._ids.filter(([o, i]) => o !== m || i !== id);
+                m.disconnect(id);
+                return GLib.SOURCE_REMOVE;
+            });
+        } catch (e) {
+            logError(e, "Tastatur");
+        }
     }
 
     // Was die Startseite zuletzt geschickt hat, reicht für eine neue Leiste, auch wenn die Startseite selbst gerade nicht antwortet
@@ -145,6 +201,13 @@ export default class RaidpoolShell extends Extension {
         if (this._again)
             GLib.source_remove(this._again);
         this._again = 0;
+        if (this._first)
+            GLib.source_remove(this._first);
+        this._first = 0;
+        if (this._back)
+            GLib.source_remove(this._back);
+        this._back = 0;
+        this._keep = {ready: this._ready, wins: this._wins.keep()};
         this._dock?.destroy();
         this._dock = null;
         this._wins.destroy();
@@ -229,7 +292,7 @@ export default class RaidpoolShell extends Extension {
 
     _adopt(w) {
         const take = () => {
-            if (this._start || !this._isStart(w))   // weitere Fenster derselben Anwendung sind eigene Programme
+            if (this._start || !this._isStart(w) || this.own(w))   // weitere Fenster derselben Anwendung sind eigene Programme
                 return;
             this._start = w;
             this._wins?.drop(w);

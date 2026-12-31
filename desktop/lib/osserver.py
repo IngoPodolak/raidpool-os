@@ -132,7 +132,8 @@ def report():
     rows = "\n".join(f"{c['dev']} {c['name']} {c['usb'] or 'ohne USB'} {' '.join(c['fm'])}{' IR' if c['ir'] else ''}{' extern' if c['ext'] else ''}" for c in cams(True))
     log = mcp.out("journalctl", "-b", "--no-pager", "-o", "short", "-n", "40", "-u", "raidpool-face@*")
     film = mcp.out(sys.executable, "-c", "import gi;gi.require_version('Gst','1.0');from gi.repository import Gst;Gst.init(None);print(' '.join(sorted(f.get_name() for f in Gst.ElementFactory.list_get_elements(Gst.ELEMENT_FACTORY_TYPE_DECODER,Gst.Rank.MARGINAL) if 'Hardware' in (f.get_metadata('klass') or ''))) or 'keine')")
-    return mcp.clean(f"{mcp.device()}\n\n## Video in Hardware\n{film}\n\n## Kameras im Einzelnen\n{rows or 'nichts gefunden'}\n\n## Gesicht\n{json.dumps(read(FACE, {}), ensure_ascii=False)}\n{log}")[-60000:]
+    keys = " | ".join(mcp.out("gsettings", "get", "org.gnome.desktop.input-sources", k) for k in ("sources", "mru-sources", "xkb-options")) + " | " + mcp.out("grep", "^XKB", "/etc/default/keyboard")
+    return mcp.clean(f"{mcp.device()}\n\n## Tastatur\n{keys}\n\n## Video in Hardware\n{film}\n\n## Kameras im Einzelnen\n{rows or 'nichts gefunden'}\n\n## Gesicht\n{json.dumps(read(FACE, {}), ensure_ascii=False)}\n{log}")[-60000:]
 
 
 def browser():
@@ -342,9 +343,10 @@ class OsStart(server.Start):
             data = await q.content.read(12_000_000)
             if not data.startswith(b"\xff\xd8"):
                 raise ValueError("Kein Bild")
+            olds = list(HOME.glob("hintergrund-*.jpg"))
+            if len(olds) == 1 and olds[0].read_bytes() == data:   # dasselbe wie beim letzten Mal: nichts anfassen, sonst flackert es bei jedem Anmelden
+                return web.json_response({"ok": True})
             f = HOME / f"hintergrund-{secrets.token_hex(3)}.jpg"
-            for old in HOME.glob("hintergrund-*.jpg"):
-                old.unlink()
             f.write_bytes(data)
             try:   # und auf dem Anmeldebildschirm, dann steht es vom Passwort bis zum Schreibtisch
                 (LOGIN / "neu.jpg").write_bytes(data)
@@ -355,6 +357,8 @@ class OsStart(server.Start):
             for k in ("picture-uri", "picture-uri-dark"):
                 await sh("gsettings", "set", "org.gnome.desktop.background", k, f.as_uri())
             await sh("gsettings", "set", "org.gnome.desktop.background", "picture-options", "zoom")
+            for old in olds:   # erst jetzt, bis eben hat GNOME es noch gezeigt
+                old.unlink(missing_ok=True)
             return web.json_response({"ok": True})
         if q.method == "GET":
             if path == "state":

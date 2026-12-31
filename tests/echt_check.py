@@ -146,6 +146,17 @@ is_("Absturz der Startseite lässt die Fenster stehen", all(own(k) and (own(k)["
 dock("files")
 is_("und die Leiste kennt sie wieder", soon(lambda: own("files")["min"], 4))
 shot("absturz")
+ev("import('resource:///org/gnome/shell/ui/status/keyboard.js').then(m => {global._kb = m.getInputSourceManager();}); 1")
+time.sleep(.5)
+is_("Tastatur ist nach dem Anmelden eingeschaltet", "de" in str(ev("global._kb.currentSource?.id ?? 'keine'")))
+ev("Main.sessionMode.pushMode('unlock-dialog'); 1")   # Bildschirm gesperrt: GNOME schaltet die Erweiterung ab
+time.sleep(2)
+ev("Main.sessionMode.popMode('unlock-dialog'); 1")
+time.sleep(4)
+is_("Nach dem Entsperren ist die Leiste wieder da", "true,true" in str(ev("(d => [d?._root.visible, d?._items.size > 9].join())(Main.extensionManager.lookup('raidpool-shell@raidpool').stateObj._dock)")))
+n = own("files")["min"]
+dock("files")
+is_("und sie kennt die offenen Fenster", soon(lambda: own("files")["min"] != n, 4))
 ev("Main.extensionManager.lookup('raidpool-shell@raidpool').stateObj.dockGone(); 1")
 time.sleep(1)
 is_("Ohne native Leiste geht alles weiter", own("settings") is not None)

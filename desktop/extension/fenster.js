@@ -147,6 +147,15 @@ export class Fenster {
         this._ghost.destroy();
     }
 
+    keep() {
+        return {r: this._r, px: this._px, cut: this._cutNow ?? {}};
+    }
+
+    recall(k) {
+        this._r = k.r;
+        this._px = k.px;
+    }
+
     // Bildpunkte je Maß der Startseite
     get scale() {
         return this._px;
@@ -278,6 +287,7 @@ export class Fenster {
                 this._place(w, p);
         }
         if (d.cut) {
+            this._cutNow = d.cut;
             const m = Main.layoutManager.primaryMonitor;
             for (const w of this._watch.keys()) {
                 const l = d.cut[w.get_id()] ?? [];
