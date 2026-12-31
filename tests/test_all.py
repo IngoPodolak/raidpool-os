@@ -196,6 +196,36 @@ def test_windows():
         m.choose(None, {"ProductDownloadOptions": [{"Uri": "https://example.com/Win11_x64.iso"}]})
 
 
+def test_windows_boot(tmp_path, monkeypatch):
+    """Taste drücken, bis wirklich vom Abbild geladen wird. Hängt die Maschine, neu starten. Läuft die Einrichtung schon, nichts tun."""
+    m = load("win3", "desktop/lib/windows.py")
+    (tmp_path / "windows.qcow2").touch()
+    clock, calls, vm = [0.0], [], {"state": "shut off", "rd": 0, "since": 0.0, "miss": 1}
+
+    def virsh(*a, ok=True):
+        calls.append(a[0])
+        if a[0] in ("start", "reset"):
+            vm.update(state="running", since=clock[0])
+            vm["miss"] -= a[0] == "reset"
+        elif a[0] == "send-key" and 8 < clock[0] - vm["since"] < 13 and vm["miss"] <= 0:
+            vm["rd"] += 500 << 20
+        return vm["state"] if a[0] == "domstate" else f"sdb rd_bytes {vm['rd']}" if a[0] == "domblkstat" else ""
+    monkeypatch.setattr(m, "DIR", tmp_path)
+    monkeypatch.setattr(m, "virsh", virsh)
+    monkeypatch.setattr(m, "launch", lambda *a: calls.append("viewer"))
+    monkeypatch.setattr(m.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(m.time, "monotonic", lambda: clock[0])
+    m.start()
+    assert vm["rd"] and calls.count("reset") == 1 and calls.count("viewer") == 1
+    calls.clear()
+    m.start()   # wartet gerade auf Lizenz und Bedingungen
+    assert "reset" not in calls and "send-key" not in calls and "viewer" in calls
+    vm.update(rd=0, miss=0)
+    calls.clear()
+    m.start()   # läuft, hängt aber am Startbild
+    assert calls.count("reset") == 1 and vm["rd"]
+
+
 def test_windows_download(tmp_path, monkeypatch):
     """Ein abgebrochener Download geht an derselben Stelle weiter."""
     import http.server

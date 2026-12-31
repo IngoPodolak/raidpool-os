@@ -19,6 +19,7 @@ from start import start as launch  # eigener Bereich, sonst endet das Fenster mi
 
 VM, URI = "raidpool-windows", "qemu:///system"
 DIR = Path(os.environ.get("RPOS_WINDOWS", "/var/lib/raidpool-os/windows"))
+BOOT = 40 << 20   # so viel liest erst die Einrichtung vom Abbild, der Startbildschirm davor viel weniger
 ISO, STATE = DIR / "Windows11.iso", DIR / "state.json"
 PAGE = "https://www.microsoft.com/de-de/software-download/windows11"
 AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
@@ -53,7 +54,11 @@ def status():
         except OSError:
             return r
         if gb < 1:
-            r["note"] = "Wartet auf dich: Lizenz eingeben und Bedingungen bestätigen"
+            r["note"] = "Wartet auf dich: Lizenz eingeben und Bedingungen bestätigen" if s == "running" else "Noch nicht eingerichtet: öffnen, dann beginnt die Einrichtung"
+            try:
+                r["note"] = json.loads(STATE.read_text()).get("note") or r["note"]
+            except (OSError, ValueError):
+                pass
         elif gb < 9 and s == "running":
             r["note"] = "Richtet sich ein"
         return r
@@ -101,7 +106,9 @@ def own_iso():
 def fetch(quiet=False):
     if not quiet and (f := own_iso()):
         state(state="load", pct=99, note="Abbild aus Downloads wird übernommen")
-        subprocess.run(["cp", "--reflink=auto", f, ISO], check=True)
+        part = ISO.with_suffix(".kopie")
+        subprocess.run(["cp", "--reflink=auto", f, part], check=True)
+        part.replace(ISO)
         return True
     try:
         url = find_link()
@@ -204,6 +211,11 @@ def install(show=True):
         state(state="load", pct=0)
         if not fetch(not show):
             return None
+    with open(ISO, "rb") as fh:
+        fh.seek(32769)
+        if fh.read(5) != b"CD001":
+            ISO.unlink()
+            raise RuntimeError("Das Windows-Abbild ist beschädigt. Bitte noch einmal laden")
     disk = DIR / "windows.qcow2"
     if not disk.exists():
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(disk), f"{int(c['disk'])}G"], check=True)
@@ -212,13 +224,40 @@ def install(show=True):
     f.write_text(domain(int(c["ram"]), max(2, (os.cpu_count() or 4) // 2), ISO, disk, helper(cfg.get("name") or "")))
     virsh("define", str(f))
     STATE.unlink(missing_ok=True)
+    if show:
+        return start()
     virsh("net-start", "default", ok=False)
     virsh("start", VM)
-    if show:
-        start()
-    for _ in range(12):   # „Taste drücken, um von CD zu starten“
-        virsh("send-key", VM, "KEY_SPACE", ok=False)
-        time.sleep(1)
+    press()
+
+
+def empty():
+    """Ist auf der Platte noch kein Windows?"""
+    try:
+        return (DIR / "windows.qcow2").stat().st_blocks * 512 < 1e9
+    except OSError:
+        return False
+
+
+def loaded():
+    """So viele Bytes hat die Maschine seit dem Einschalten vom Abbild gelesen."""
+    m = re.search(r"rd_bytes (\d+)", virsh("domblkstat", VM, "sdb", ok=False))
+    return int(m[1]) if m else 0
+
+
+def press(rounds=3, wait=60):
+    """Windows fragt am Anfang nur wenige Sekunden lang nach einer Taste („Press any key to boot from CD“). Deshalb so lange drücken,
+    bis es wirklich vom Abbild lädt, und sonst noch einmal von vorn beginnen."""
+    for i in range(rounds):
+        if i:
+            virsh("reset", VM, ok=False)
+        base, end = loaded(), time.monotonic() + wait
+        while time.monotonic() < end:
+            if loaded() - base > BOOT:
+                return True
+            virsh("send-key", VM, "KEY_SPACE", ok=False)
+            time.sleep(0.4)
+    return False
 
 
 def auto():
@@ -234,9 +273,19 @@ def auto():
 
 def start():
     virsh("net-start", "default", ok=False)
-    if virsh("domstate", VM) != "running":
-        virsh("start", VM)
+    STATE.unlink(missing_ok=True)
+    s, new = virsh("domstate", VM), empty()
+    if s == "paused":
+        virsh("resume", VM)
+    elif s != "running":   # ohne Windows darauf auch die Firmware frisch anlegen, damit sie die aktuellen Zertifikate kennt
+        virsh("start", VM, *(["--reset-nvram"] if new else []))
+    elif new and loaded() < BOOT:   # hängt seit dem letzten Mal am Startbild
+        virsh("reset", VM)
+    else:
+        new = False
     launch("virt-viewer", "-c", URI, "--attach", "--full-screen", "--auto-resize=always", VM)
+    if new and not press():
+        raise RuntimeError("Windows startet nicht vom Abbild. Bitte die Datei neu laden")
 
 
 def main():
