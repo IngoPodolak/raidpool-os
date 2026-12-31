@@ -67,6 +67,22 @@ for(let k=0;k<d.length-8;k+=4)if((k/4)%w<w-1)m=Math.max(m,Math.abs(d[k+1]-d[k+5]
     yield from js("document.querySelector('#dock [data-go=files]').click()")
     row = "[...f.querySelectorAll('.fm-dn')].find(e=>e.textContent.includes('%s')&&e.getBoundingClientRect().height)"
     tree = "[...f.querySelectorAll('.fm-tn *')].filter(e=>e.textContent.trim()==='%s'&&e.getBoundingClientRect().height).pop()"
+    # Eine Datei aus dem Dateimanager auf ein Ablagefeld der Startseite ziehen
+    p = yield from at(tree % "Dokumente")
+    click(p, "click", "1")
+    yield 1500
+    yield from js("""const l=document.createElement('label');l.id='feld';l.style.cssText='position:fixed;left:560px;top:12px;width:320px;height:70px;background:#234;z-index:99999';l.innerHTML='<input type="file">';document.body.append(l);const i=l.firstChild;i.onchange=async()=>{window.__got=i.files[0].name+': '+await i.files[0].text()};return 1""")
+    p = yield from at(row % "Notizen.txt")
+    say("Datei zum Ziehen zu sehen", p)
+    if p:
+        click(p, "mousedown", "1")
+        for n in range(1, 16):
+            yield 60
+            click((p[0] + (720 - p[0]) * n / 15, p[1] + (46 - p[1]) * n / 15))
+        yield 500
+        subprocess.run(["xdotool", "mouseup", "1"])
+        say("Gezogene Datei kommt an", (yield from until("return window.__got", 6)) == "Notizen.txt: Einkaufen")
+    yield from js("document.querySelector('#feld').remove();return 1")
     for name in ("Videos", "Familie"):
         p = yield from at((tree if name == "Videos" else row) % name)
         say(f"Ordner {name} zu sehen", p)
