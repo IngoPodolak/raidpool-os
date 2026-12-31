@@ -14,11 +14,11 @@ const Pane = GObject.registerClass(class RaidpoolPane extends Shell.GLSLEffect {
             `uniform vec2 size; uniform vec4 box; uniform float r; uniform vec4 tint; uniform vec4 opt;
              float away(vec2 p) { vec2 q = abs(p - box.xy - box.zw * .5) - box.zw * .5 + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }`,
             `vec2 p = cogl_tex_coord_in[0].xy * (size + 3.) - 2.; float d = away(p);
-             vec3 c = cogl_color_out.rgb; c = clamp(mix(vec3(dot(c, vec3(.299, .587, .114))), c, 1.3), 0., 1.);
+             float in_a = cogl_color_out.a; vec3 c = cogl_color_out.rgb / max(in_a, .004); c = clamp(mix(vec3(dot(c, vec3(.299, .587, .114))), c, 1.3), 0., 1.);
              c = mix(c, tint.rgb, tint.a);
              c = mix(c, vec3(1.), opt.x * smoothstep(-1.5 * opt.w, -.5 * opt.w, d));
              c = mix(c, vec3(1.), opt.y * smoothstep(-.5, .5, away(p - vec2(0., opt.w))));
-             float a = max(opt.z, tint.a) * (1. - smoothstep(-.5, .5, d));
+             float a = max(opt.z > 1.5 ? in_a : opt.z, tint.a) * (1. - smoothstep(-.5, .5, d));
              cogl_color_out = vec4(c, 1.) * a;`, false);
     }
 
@@ -29,7 +29,7 @@ const Pane = GObject.registerClass(class RaidpoolPane extends Shell.GLSLEffect {
         put("box", box);
         put("r", [Math.min(r, box[2] / 2, box[3] / 2)]);
         put("tint", [look.tint[0] / 255, look.tint[1] / 255, look.tint[2] / 255, look.tint[3]]);
-        put("opt", [look.rim, look.edge, look.blur ? 1 : 0, k]);
+        put("opt", [look.rim, look.edge, look.blur ? look.holes ? 2 : 1 : 0, k]);
         this.queue_repaint();
     }
 });

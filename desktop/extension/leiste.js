@@ -4,6 +4,7 @@ import Clutter from "gi://Clutter";
 import Cogl from "gi://Cogl";
 import GdkPixbuf from "gi://GdkPixbuf";
 import GLib from "gi://GLib";
+import Mtk from "gi://Mtk";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
@@ -274,6 +275,11 @@ export class Leiste {
         if (!this._data || this._dead)
             return;
         const k = this._k, wins = this._shell.windows();
+        for (const {w} of wins) {   // GNOME lässt Fenster beim Ablegen dorthin gleiten
+            const s = this._shell.spot(w);
+            if (s)
+                w.set_icon_geometry(new Mtk.Rectangle(s));
+        }
         for (const r of this._row) {
             if (r.hr)
                 continue;
@@ -483,6 +489,12 @@ export class Leiste {
         // Kurzes Hüpfen als Antwort, bis das Fenster da ist
         if (!this._data.look.still)
             i.face.ease({translation_y: -16 * this._k, duration: 170, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => i.face.ease({translation_y: 0, duration: 420, mode: Clutter.AnimationMode.EASE_OUT_BOUNCE})});
+    }
+
+    /** Wo liegt das Symbol dieses Fensters? */
+    spot(key, app) {
+        const i = this._row.find(r => !r.hr && (key ? r.key === key : r.e.app && r.e.app === app)) ?? this._row[0], k = this._k;
+        return i?.a && this._shown ? {x: Math.round(this._x + (i.c - B / 2) * k), y: Math.round(this._root.y + (OVER + (HIGH - B) / 2) * k), width: Math.round(B * k), height: Math.round(B * k)} : null;
     }
 
     launch(id) {

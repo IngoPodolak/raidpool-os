@@ -153,7 +153,9 @@ class View(Gtk.Application):
         k.key, k.now = key, {"k": "be", "id": d["id"], "arg": d.get("arg")}
         self.kids[key] = k
         k.win.set_title(str(d.get("name") or "RAIDPool"))
-        self.shell({"own": {"path": f"{self.get_dbus_object_path()}/window/{k.win.get_id()}", "key": key, "id": d["id"]}})
+        self.shell({"own": {"path": f"{self.get_dbus_object_path()}/window/{k.win.get_id()}", "key": key, "id": d["id"], "r": d.get("r")}})
+        if r := d.get("r"):
+            k.win.resize(max(200, int(r[2])), max(160, int(r[3])))
         self.to_kid(k, k.now)
         k.win.show_all()
         k.win.present()

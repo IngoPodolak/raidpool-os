@@ -87,6 +87,11 @@ export default class RaidpoolShell extends Extension {
         return this._ready;
     }
 
+    /** Platz des Symbols in der Leiste, dorthin legen sich Fenster ab. */
+    spot(w) {
+        return this._dock?.spot(this.own(w)?.key, Shell.WindowTracker.get_default().get_window_app(w)?.get_id());
+    }
+
     repane() {
         this._wins?.panes();
     }
@@ -180,7 +185,7 @@ export default class RaidpoolShell extends Extension {
     Do(s) {
         const d = JSON.parse(s);
         if (d.own)
-            this._own.set(d.own.path, {key: d.own.key, id: d.own.id});
+            this._own.set(d.own.path, {key: d.own.key, id: d.own.id, r: d.own.r});
         this._wins?.run(d, id => id ? this._find(id) : null);
         if (d.dock)
             this._dock?.take(d.dock, this._wins?.scale ?? 1);
@@ -218,7 +223,10 @@ export default class RaidpoolShell extends Extension {
         // Unter Wayland steht der Name erst kurz nach dem Anlegen fest
         const id = w.connect("notify::wm-class", take);
         this._ids.push([w, id]);
-        const at = w.connect("notify::gtk-window-object-path", () => this._changed());
+        const at = w.connect("notify::gtk-window-object-path", () => {
+            this._wins?.birth(w);
+            this._changed();
+        });
         this._ids.push([w, at]);
         const gone = w.connect("unmanaging", () => {
             this._ids = this._ids.filter(([o]) => o !== w || o === this._start);
@@ -333,7 +341,7 @@ export default class RaidpoolShell extends Extension {
         const f = global.display.focus_window;
         return this._windows().map(({w, app}) => {
             this._wins?.add(w);
-            return {...this._wins?.info(w), own: this.own(w), pin: !!w._raidpoolPin, id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized};
+            return {...this._wins?.info(w), own: this.own(w) && {key: this.own(w).key, id: this.own(w).id}, pin: !!w._raidpoolPin, id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized};
         });
     }
 

@@ -22,7 +22,7 @@ const Holes = GObject.registerClass(class RaidpoolHoles extends Shell.GLSLEffect
         this.add_glsl_snippet(Shell.SnippetHook?.FRAGMENT ?? Cogl.SnippetHook.FRAGMENT,
             `uniform vec2 size; uniform vec4 f; uniform float fr; ${holes.map(i => `uniform vec4 h${i}; uniform float r${i};`).join(" ")}
              float away(vec2 p, vec4 h, float r) { vec2 q = abs(p - h.xy - h.zw * .5) - h.zw * .5 + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }`,
-            `vec2 p = cogl_tex_coord_in[0].xy * size; float d = 1e5;
+            `vec2 p = cogl_tex_coord_in[0].xy * (size + 3.) - 2.; float d = 1e5;
              ${holes.map(i => `if (h${i}.z > 0.) d = min(d, away(p, h${i}, r${i}));`).join("\n")}
              float e = away(p, f, fr);
              if (f.z > 0. && e > -1. && e <= 0.) cogl_color_out.rgb = mix(cogl_color_out.rgb, vec3(cogl_color_out.a), .13);
@@ -79,6 +79,11 @@ export class Fenster {
         this._keys = new Map();
         this._skins = new Map();
         this._panes = new Map();   // eigene Fenster -> {glass, shade}
+        // Eigene Fenster wachsen aus ihrem Symbol, die übliche Bewegung von GNOME entfällt dafür
+        const wm = Main.wm, own = w => this._shell.own(w), was = this._was = wm._shouldAnimateActor;
+        wm._shouldAnimateActor = function (a, types) {
+            return a.meta_window && !a.meta_window._raidpoolBorn && own(a.meta_window) ? false : was.call(this, a, types);
+        };
         this._r = 20;
         this._px = 1;
         this._grab = null;
@@ -107,7 +112,7 @@ export class Fenster {
                 logError(e, schema);
             }
         };
-        set("org.gnome.mutter", s => s.get_boolean("edge-tiling") && s.set_boolean("edge-tiling", false));
+        set("org.gnome.mutter", s => ["edge-tiling", "auto-maximize"].forEach(k => s.get_boolean(k) && s.set_boolean(k, false)));   // große neue Fenster nicht von allein maximieren
         set("org.gnome.mutter.keybindings", s => ["toggle-tiled-left", "toggle-tiled-right"].forEach(k => s.set_strv(k, [])));
         set("org.gnome.desktop.wm.keybindings", s => {
             for (const k of ["maximize", "unmaximize"])
@@ -130,6 +135,7 @@ export class Fenster {
     destroy() {
         if (this._idle)
             GLib.source_remove(this._idle);
+        Main.wm._shouldAnimateActor = this._was;
         this._stop();
         for (const a of this._keys.keys())
             global.display.ungrab_accelerator(a);
@@ -398,6 +404,38 @@ export class Fenster {
         this._shell.changed();
     }
 
+    /** Neues eigenes Fenster: gleich an seinen Platz, dann wächst es aus dem Symbol in der Leiste. */
+    birth(w) {
+        const o = this._shell.own(w), a = w.get_compositor_private();
+        if (!o?.r || w._raidpoolBirth || !a)
+            return;
+        w._raidpoolBirth = true;
+        a.opacity = 1;
+        const go = () => {
+            const m = Main.layoutManager.primaryMonitor, k = this._px, [x, y, W, H] = o.r.map(v => Math.round(v * k)), s = this._shell.spot(w);
+            w.move_resize_frame(true, m.x + x, m.y + y, W, H);
+            this.add(w);
+            this._pane(w);
+            const p = this._panes.get(w), soft = St.Settings.get().enable_animations && s;
+            for (const q of p ? [a, p.glass, p.shade] : [a]) {
+                const e = q === p?.glass ? 2 : 0;
+                q.remove_all_transitions();
+                q.set_pivot_point(0, 0);
+                q.set({opacity: 1, scale_x: soft ? s.width / W : 1, scale_y: soft ? s.height / H : 1, translation_x: (soft ? s.x - m.x - x : 0) - e, translation_y: (soft ? s.y - m.y - y : 0) - e});
+                q.ease({opacity: 255, duration: soft ? 220 : 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                q.ease({scale_x: 1, scale_y: 1, translation_x: -e, translation_y: -e, duration: soft ? 460 : 1, mode: Clutter.AnimationMode.EASE_OUT_QUINT, onStopped: () => {
+                    q.set({scale_x: 1, scale_y: 1, translation_x: -e, translation_y: -e, opacity: 255});
+                    w._raidpoolBorn = true;
+                    this._cut(w);
+                }});
+            }
+        };
+        const id = a.connect("first-frame", () => {
+            a.disconnect(id);
+            go();
+        });
+    }
+
     // ---------- Glas hinter eigenen Fenstern
     _unpane(w) {
         const p = this._panes.get(w);
@@ -425,7 +463,7 @@ export class Fenster {
         const L = this._shell.look;
         if (!this._panes.size || !L)
             return;
-        const start = this._shell.actor(), all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), look = {...L, tint: [0, 0, 0, 0], rim: 0, edge: 0};
+        const start = this._shell.actor(), all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), look = {...L, tint: [0, 0, 0, 0], rim: 0, edge: 0, holes: true};
         for (const [w, p] of this._panes) {
             const a = w.get_compositor_private(), f = w.get_frame_rect(), r = Math.round(this._r);
             if (!a?.get_parent() || !start || !f.width)
@@ -448,6 +486,7 @@ export class Fenster {
             }).map(q => [q.get_compositor_private()?.get_first_child(), q.get_buffer_rect()]).filter(([x]) => x).map(([x, b]) => [x, b.x, b.y]);
             p.glass.scene([[start, sx, sy], ...under], f.x, f.y);
             p.glass.form([0, 0, f.width, f.height], r);
+            p.shade.visible = !this._cuts.get(w)?.cut;   // sonst läge der Schatten auch über dem, was durch das Loch zu sehen ist
             const over = this._cuts.get(w)?.cut ? this._cuts.get(w).over : null;
             if (over && !p.holes)
                 p.glass.add_effect(p.holes = new Holes());
