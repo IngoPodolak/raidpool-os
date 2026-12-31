@@ -248,6 +248,9 @@ POWER = {"lock": ["loginctl", "lock-session"], "sleep": ["systemctl", "suspend"]
          "restart": ["systemctl", "reboot"], "off": ["systemctl", "poweroff"]}
 
 
+# Lädt der Zusatz nicht, weil dieser Dienst nach einem Update gerade neu startet, wartet die Seite auf ihn und lädt noch einmal
+BOOT = """<script type="module">import("/js/os.js").then(()=>sessionStorage.removeItem("rpboot")).catch(async(e)=>{console.error(e);const n=+sessionStorage.getItem("rpboot")||0;if(n>4)return;sessionStorage.setItem("rpboot",n+1);
+for(;;){await new Promise(r=>setTimeout(r,900+n*2000));try{if((await fetch("/js/os.js",{cache:"no-store"})).ok)break}catch{}}location.reload()})</script>"""
 NOCACHE = """self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== "show" && x !== "bild").map((x) => caches.delete(x)))).then(() => self.clients.claim())));"""
 
@@ -321,7 +324,7 @@ class OsStart(server.Start):
             # Ohne Anmeldung am Server bleibt der Laptop voll nutzbar. Der Anmeldebildschirm kommt erst auf Wunsch
             return web.json_response({"in": False, "ha": self.o["ha"], "version": server.VERSION, "ready": False}, headers={"Cache-Control": "no-store"})
         if q.path in ("/", "/index.html") and q.method == "GET":
-            t = (server.WEB / "index.html").read_text().replace("</head>", self.pc.tag(self.paired()) + "</head>").replace("</body>", '<script type="module" src="/js/os.js"></script></body>')
+            t = (server.WEB / "index.html").read_text().replace("</head>", self.pc.tag(self.paired()) + "</head>").replace("</body>", BOOT + "</body>")
             return web.Response(text=t, content_type="text/html", headers={"Cache-Control": "no-cache"})
         if q.path in ("/js/os.js", "/js/vms.js", "/js/nativ.js", "/os.css"):
             return web.FileResponse(HERE.parent / "web" / q.path.rsplit("/", 1)[-1], headers={"Cache-Control": "no-cache"})

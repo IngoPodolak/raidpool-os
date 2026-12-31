@@ -4,7 +4,7 @@ import GLib from "gi://GLib";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import {Glas} from "./glas.js";
+import {Glas, shadow} from "./glas.js";
 
 const C = Clutter.ActorAlign.CENTER;
 const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${(c[3] ?? 1) * a})`;
@@ -102,7 +102,7 @@ class Tafel {
         const {x, y, w, h} = this.at(), r = this.round * this.s, m = this.monitor, L = {...this.L, tint: this.L.wt};
         this._p.set({x, y, width: w, height: h});
         this.box.set({x: 0, y: 0, width: w, height: h});
-        this._shade.set({x: 0, y: 0, width: w, height: h, style: `border-radius: ${r}px; box-shadow: 0 ${26 * this.s}px ${70 * this.s}px rgba(0,0,0,.5);`});
+        shadow(this._shade, 0, 0, w, h, r, 26 * this.s, 70 * this.s, .5);
         this._glass.lay(m.x + x, m.y + y, w, h, L, this.s);
         this._glass.form([0, 0, w, h], r);
     }
@@ -599,9 +599,9 @@ export class Menue extends Tafel {
                 continue;
             }
             const x = new St.BoxLayout({style: `spacing: ${13 * s}px;`}), t = this._lines(e);
-            x.add_child(e.p ? this.d.glyph(e.p, 20) : new St.Widget({width: 20 * s}));
+            x.add_child(e.face ? this.d.face(e.face, 26 * s) : e.p ? this.d.glyph(e.p, 20) : new St.Widget({width: 20 * s}));
             x.add_child(t);
-            const plain = `border-radius: ${16 * s}px; padding: ${(e.s ? 7 : 0) * s}px ${12 * s}px;`, b = this.press(plain, () => this.done(() => this.d.page("pick", e.i)), {child: x, x_align: Clutter.ActorAlign.FILL});
+            const plain = `border-radius: ${16 * s}px; padding: ${(e.s ? 7 : 0) * s}px ${12 * s}px;`, b = this.press(plain, () => this.done(() => e.f ? e.f() : this.d.page("pick", e.i)), {child: x, x_align: Clutter.ActorAlign.FILL});
             if (!e.s)
                 b.height = 40 * s;
             b.connect("notify::hover", () => (b.style = plain + (b.hover ? ` background-color: ${css(L.inn)};` : "")));

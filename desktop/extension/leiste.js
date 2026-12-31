@@ -8,11 +8,12 @@ import Mtk from "gi://Mtk";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import {Glas} from "./glas.js";
+import {Glas, shadow} from "./glas.js";
 import {System} from "./system.js";
 import {Menue, Programme, Schnell} from "./tafel.js";
+import {Vorschau} from "./vorschau.js";
 
-const B = 58, GAP = 12, PAD = 13, HIGH = 84, LOW = 16, UP = 34, REACH = 176, SIDE = 90, OVER = 110;
+const B = 58, GAP = 12, PAD = 13, HIGH = 84, LOW = 16, UP = 34, REACH = 176, SIDE = 90, OVER = 110, SMALL = .68, MORE = "+mehr";
 const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${(c[3] ?? 1) * a})`;
 
 export class Leiste {
@@ -67,6 +68,7 @@ export class Leiste {
     destroy() {
         this._dead = true;
         this._panel?.close(true);
+        this.unpeek(true);
         this.sys.destroy();
         this._run.stop();
         GLib.source_remove(this._tick);
@@ -159,6 +161,10 @@ export class Leiste {
     _build() {
         const was = new Map(this._items), row = [];
         this._items.clear();
+        if (was.has(MORE)) {   // gehört der Leiste selbst, nicht der Startseite
+            this._items.set(MORE, was.get(MORE));
+            was.delete(MORE);
+        }
         for (const e of this._data.l) {
             if (e.hr) {
                 row.push({hr: true, a: null});
@@ -177,6 +183,7 @@ export class Leiste {
             if (this._hand?.i === i)
                 this._let(false);
             i.dot.destroy();
+            i.two.destroy();
             i.num.destroy();
             i.a.ease({opacity: 0, scale_x: .4, scale_y: .4, duration: 180, onStopped: () => i.a.destroy()});
         }
@@ -189,18 +196,18 @@ export class Leiste {
             this._front.insert_child_at_index(r.a, 0);
         }
         if (!this._hand)
-            this._row = row;
+            this._row = this._full = row;
         const L = this._data.look;
         this._tip.style = `background-color: rgba(22,24,28,.88); color: #fff; font-family: Roboto, sans-serif; font-weight: 600; font-size: ${13 * this._scale}px; padding: ${6 * this._scale}px ${13 * this._scale}px; border-radius: ${16 * this._scale}px;`;
         this._round = (L.square ? 30 : 42);
     }
 
     _item(key) {
-        const i = {key, neu: true, a: new St.Widget({reactive: true, accessible_role: 43}), face: new Clutter.Actor(), dot: new St.Widget({reactive: false}), num: new St.Label({reactive: false, visible: false}), u: 0, shift: 0};
+        const i = {key, neu: true, a: new St.Widget({reactive: true, accessible_role: 43}), face: new Clutter.Actor(), dot: new St.Widget({reactive: false}), two: new St.Widget({reactive: false, opacity: 0}), num: new St.Label({reactive: false, visible: false}), u: 0, shift: 0};
         i.a.set_pivot_point(.5, 1);
         i.face.set_content_scaling_filters(Clutter.ScalingFilter.TRILINEAR, Clutter.ScalingFilter.LINEAR);
         i.a.add_child(i.face);
-        for (const x of [i.a, i.dot, i.num])
+        for (const x of [i.a, i.dot, i.two, i.num])
             this._front.add_child(x);
         this._feel(i.a, i);
         return i;
@@ -213,18 +220,18 @@ export class Leiste {
             return;
         this._room();
         this._status(true);
-        const s = this._scale, wide = this._row.reduce((n, r) => n + (r.hr ? 1 : B), 0) + GAP * (this._row.length - 1) + 2 * PAD, mw = m.width / s, st = this._sw ?? 0;
-        const k = this._k = s * Math.min(1, (mw - 24) / wide), W = wide * k / s;
-        const dl = Math.max(0, Math.min(mw / 2 + W / 2 + 34 + st - mw, (mw - W) / 2 - 10));
+        const s = this._scale, mw = m.width / s, room = mw - 10 - (this._sw ? this._sw + 34 : 10), wide = this._fold(room);
+        // Neben dem Statusfeld ist Schluss: Erst werden die Symbole kleiner, dann wandern überzählige ins Menü „Weitere“
+        const z = Math.min(1, room / wide), k = this._k = s * z, W = wide * z, side = Math.min(1.26 * UP * z, Math.max(0, room - W) / 2);
+        this._up = Math.max(9, Math.min(UP, side / 1.26 / z));
         this._w = wide;
-        const x = Math.round(m.x + (mw / 2 - W / 2 - dl) * s - SIDE * k), h = Math.round((OVER + HIGH + LOW) * k), y = m.y + m.height - h;
+        const x = Math.round(m.x + Math.max(10 + side, Math.min((mw - W) / 2, 10 + room - W - side)) * s - SIDE * k), h = Math.round((OVER + HIGH + LOW) * k), y = m.y + m.height - h;
         this._root.set({x, y, width: Math.round((wide + 2 * SIDE) * k), height: h});
         this._x = x;
         const gy = Math.round(OVER * k), gw = Math.round((wide + 2 * SIDE) * k), gh = Math.round(HIGH * k);
         this._glass.set_position(0, gy);
         this._glass.lay(x, y + gy, gw, gh, L, k);
         this._front.set_size(gw, h);
-        this._shade.style = `border-radius: ${this._round * k}px; box-shadow: 0 ${18 * k}px ${50 * k}px rgba(0,0,0,.35);`;
         let c = SIDE + PAD;
         for (const r of this._row) {
             const w = r.hr ? 1 : B;
@@ -234,6 +241,44 @@ export class Leiste {
         }
         this._draw();
         this.mark();
+    }
+
+    // Was in die Leiste passt. Offene Programme bleiben so lange wie möglich, zurück kommt die Breite
+    _fold(room) {
+        const size = l => l.reduce((n, r) => n + (r.hr ? 1 : B), 0) + GAP * (l.length - 1) + 2 * PAD, more = this._items.get(MORE);
+        if (this._hand)
+            return size(this._row);
+        const l = [...this._full], out = [], open = new Set(this._shell.windows().map(w => w.app));
+        const free = r => !r.hr && !r.e.fix && !r.e.act && !r.e.open && !(r.e.app && open.has(r.e.app)) && !["programs", "settings"].includes(r.key);
+        while (size(l) + (out.length ? B + GAP : 0) > room / SMALL) {
+            const i = l.findLastIndex(free), n = i >= 0 ? i : l.findLastIndex(r => !r.hr && !r.e.fix);
+            if (n < 0)
+                break;
+            out.unshift(...l.splice(n, 1));
+        }
+        while (l.at(-1)?.hr)
+            l.pop();
+        this._out = out;
+        if (out.length) {
+            const i = more ?? this._item(MORE);
+            i.e = {k: MORE, t: "Weitere", p: this._data.dots, fix: 1};
+            this._items.set(MORE, i);
+            l.push(i);
+        } else if (more) {
+            this._items.delete(MORE);
+            for (const a of [more.a, more.dot, more.two, more.num])
+                a.destroy();
+        }
+        this._row = l;
+        for (const r of this._full) {
+            const on = l.includes(r);
+            r.a.visible = on;
+            if (!r.hr) {
+                r.dot.visible = r.two.visible = on;
+                r.num.visible &&= on;
+            }
+        }
+        return size(l);
     }
 
     _line(r) {
@@ -284,21 +329,24 @@ export class Leiste {
             if (r.hr)
                 continue;
             const l = r.e.app ? wins.filter(w => w.app === r.e.app) : null, act = l ? l.some(w => w.active && !w.min) : r.e.act, open = l ? l.length > 0 : r.e.open;
-            const w = (act ? 16 : 14) * k, h = 3 * k;
-            r.dot.style = `background-color: ${css(this._data.look.ink)}; border-radius: ${2 * k}px;`;
-            r.dot.set({width: w, height: h, x: r.c * k - w / 2, y: (OVER + (HIGH + B) / 2 + 6) * k});
-            r.dot.ease({opacity: act ? 255 : open && r.key !== "home" ? 115 : 0, duration: 200});
+            const many = l?.length > 1, w = (act ? 16 : 14) * k * (many ? .62 : 1), h = 3 * k, y = (OVER + (HIGH + B) / 2 + 6) * k, x = r.c * k - w / 2 - (many ? w * .66 : 0), o = act ? 255 : open && r.key !== "home" ? 115 : 0;
+            for (const [a, X, O] of [[r.dot, x, o], [r.two, x + w * 1.32, many ? 115 : 0]]) {   // zwei Striche: mehrere Fenster
+                a.style = `background-color: ${css(this._data.look.ink)}; border-radius: ${2 * k}px;`;
+                a.set({width: w, height: h, x: X, y});
+                a.ease({opacity: O, duration: 200});
+            }
         }
+        this._show?.update();
     }
 
     // ---------- Vergrößern unter der Maus, dieselbe Formel wie auf der Startseite
     _grow(d) {
-        return Math.abs(d) >= REACH ? 0 : UP * (Math.cos(d / REACH * Math.PI) + 1) / 2;
+        return Math.abs(d) >= REACH ? 0 : (this._up ?? UP) * (Math.cos(d / REACH * Math.PI) + 1) / 2;
     }
 
     _push(d) {
         const c = Math.max(-REACH, Math.min(REACH, d));
-        return UP / (B + GAP) * (c / 2 + REACH / (2 * Math.PI) * Math.sin(c / REACH * Math.PI));
+        return (this._up ?? UP) / (B + GAP) * (c / 2 + REACH / (2 * Math.PI) * Math.sin(c / REACH * Math.PI));
     }
 
     _kick() {
@@ -342,7 +390,7 @@ export class Leiste {
                 i.a.translation_x = x * k;
                 return;
             }
-            i.dot.translation_x = x * k;
+            i.dot.translation_x = i.two.translation_x = x * k;
             i.u = u;
             i.shift = x;
             if (i !== this._hand?.i)
@@ -355,14 +403,14 @@ export class Leiste {
         });
         const box = [(SIDE - Math.max(0, l)) * k, 0, (this._w + Math.max(0, l) + Math.max(0, r)) * k, HIGH * k];
         this._glass.form(box, this._round * k);
-        for (const s of [this._shade, this._hot])
-            s.set({x: box[0], y: OVER * k, width: box[2], height: box[3]});
+        this._hot.set({x: box[0], y: OVER * k, width: box[2], height: box[3]});
+        shadow(this._shade, box[0], OVER * k, box[2], box[3], this._round * k, 18 * k, 50 * k, .35);
         this._label();
     }
 
     _label() {
         const i = this._over, t = this._tip, k = this._k;
-        if (!i?.e || i.e.gap || this._hand || this._hush === i) {
+        if (!i?.e || i.e.gap || this._hand || this._hush === i || this._show) {
             if (t.opacity && !t._off) {
                 t._off = true;
                 t.ease({opacity: 0, duration: 120});
@@ -383,9 +431,9 @@ export class Leiste {
     // ---------- Maus und Finger
     _feel(a, i) {
         const at = ev => ev.get_coords();
-        a.connect("enter-event", (_a, ev) => this._safe(() => this._hover(at(ev)[0], i)));
+        a.connect("enter-event", (_a, ev) => this._safe(() => this._hover(at(ev)[0], i, at(ev)[1])));
         a.connect("motion-event", (_a, ev) => {
-            this._safe(() => this._press ? this._pull(...at(ev)) : this._hover(at(ev)[0], i));
+            this._safe(() => this._press ? this._pull(...at(ev)) : this._hover(at(ev)[0], i, at(ev)[1]));
             return Clutter.EVENT_STOP;
         });
         a.connect("leave-event", (_a, ev) => this._safe(() => {
@@ -426,6 +474,14 @@ export class Leiste {
             });
             return Clutter.EVENT_STOP;
         });
+        a.connect("scroll-event", (_a, ev) => {   // Mausrad über dem Symbol: durch die Fenster blättern
+            this._safe(() => {
+                const d = ev.get_scroll_direction(), n = d === Clutter.ScrollDirection.UP ? -1 : d === Clutter.ScrollDirection.DOWN ? 1 : 0, l = this.windowsOf(i ?? this._over);
+                if (n && l.length > 1)
+                    l[(l.findIndex(w => w.active) + n + l.length) % l.length].w.activate(global.get_current_time());
+            });
+            return Clutter.EVENT_STOP;
+        });
         a.connect("touch-event", (_a, ev) => {
             if (ev.type() === Clutter.EventType.TOUCH_END && i)
                 this._safe(() => this._click(i));
@@ -446,7 +502,7 @@ export class Leiste {
         return x >= X && y >= Y - UP * this._k && x < X + this._hot.width && y < Y + this._hot.height;
     }
 
-    _hover(x, i) {
+    _hover(x, i, y) {
         const c = (x - this._x) / this._k;
         if (this._mx === null && this._a < .05) {
             this._m = c;
@@ -456,32 +512,108 @@ export class Leiste {
         this._over = i ?? this._row.find(r => !r.hr && Math.abs(r.c + r.shift - c) < (B + r.u + GAP) / 2) ?? null;
         this._kick();
         this._label();
+        const up = y < this._y - .5;   // unterwegs nach oben zur Vorschau, dann zählen Symbole am Weg nicht
+        this._y = y;
+        this._peek(this._over, up);
     }
 
     _leave() {
         this._mx = this._over = this._hush = null;
         this._kick();
         this._label();
+        this._peek(null);
     }
 
-    // Offene Programme: vorn wird abgelegt, dahinter kommt nach vorn, mehrere Fenster der Reihe nach
+    // ---------- Vorschau der Fenster: kurz verweilen öffnet sie, Klick sofort
+    windowsOf(i) {
+        const l = i?.e?.app ? this._shell.windows().filter(w => w.app === i.e.app) : [];
+        return l.sort((a, b) => a.w.get_stable_sequence() - b.w.get_stable_sequence());
+    }
+
+    /** Mitte des Symbols und Oberkante über dem vergrößerten Symbol. */
+    spotOf(i) {
+        return {x: this._x + i.c * this._k, y: this._root.y + (OVER + (HIGH - B) / 2 - (this._up ?? UP)) * this._k};
+    }
+
+    _later(ms, f) {
+        if (this._wait)
+            GLib.source_remove(this._wait);
+        this._wait = f ? GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            this._wait = 0;
+            this._safe(f);
+            return GLib.SOURCE_REMOVE;
+        }) : 0;
+        this._next = null;
+    }
+
+    _peek(i, up) {
+        if (this._press || this._hand || this._panel || this._hush && this._hush === i)
+            return;
+        const many = this.windowsOf(i).length > 1;
+        if (this._show?.item === i && i)
+            return this._later(0, null);
+        if (many) {
+            if (this._next === i && !(up && this._show))
+                return;
+            this._later(this._show ? 220 : 340, () => this.peek(i));
+            this._next = i;
+        } else if (this._show && (this._next !== false || up)) {
+            this._later(480, () => this.unpeek());
+            this._next = false;
+        } else if (!this._show) {
+            this._later(0, null);
+        }
+    }
+
+    peek(i) {
+        this._later(0, null);
+        if (this._show?.item === i)
+            return;
+        this._show?.close(true);
+        this._show = new Vorschau(this, i);
+        this._label();
+    }
+
+    unpeek(now) {
+        this._later(0, null);
+        this._show?.close(now);
+    }
+
+    unpeeked(v) {
+        if (this._show === v)
+            this._show = null;
+    }
+
+    /** Maus steht auf der Vorschau oder hat sie verlassen. */
+    held(on) {
+        on ? this._later(0, null) : this._later(400, () => this.unpeek());
+    }
+
+    // Offene Programme: vorn wird abgelegt, dahinter kommt nach vorn, bei mehreren Fenstern öffnet sich die Vorschau
     _menu(i) {
+        this.unpeek(true);
         this._hush = i;   // der Name würde das Menü verdecken
+        if (i.key === MORE)
+            return;
         this._label();
         this.page("menu", i.key);
     }
 
     _click(i) {
         const t = global.get_current_time();
+        if (i.key === MORE)
+            return this._open(new Menue(this, i.a, this._out.map(o => ({t: o.e.t, face: o.e.p, f: () => this._click(o)}))));
         if (i.key === "programs")
             return this.toggle(Programme, i.a);
         if (!i.e.app)
             return this.page("click", i.key);
         this.tell({do: "close"});
-        const l = this._shell.windows().filter(w => w.app === i.e.app), top = l.findIndex(w => w.active && !w.min);
+        const l = this.windowsOf(i);
         if (!l.length)
             return this._launch(i);
-        l.length === 1 && top === 0 ? l[0].w.minimize() : l[(top + 1) % l.length].w.activate(t);
+        if (l.length > 1)   // mehrere Fenster: zeigen und wählen lassen
+            return this.peek(i);
+        l[0].active && !l[0].min ? l[0].w.minimize() : l[0].w.activate(t);
     }
 
     _launch(i) {
@@ -519,6 +651,7 @@ export class Leiste {
     }
 
     _open(p) {
+        this.unpeek(true);
         this._panel?.close(true);
         this._panel = p;
         p.show();
@@ -572,6 +705,7 @@ export class Leiste {
         if (!this._hand) {
             if (p.i.e.fix || Math.hypot(x - p.x, y - p.y) < 8 * k)
                 return;
+            this.unpeek(true);
             this._hand = {i: p.i, first: this._row.map(r => r.key)};
             this._mx = this._over = null;
             this._kick();
@@ -601,17 +735,20 @@ export class Leiste {
     _let(ok) {
         const h = this._hand, i = h.i;
         this._hand = null;
+        this._full = [...this._row.filter(r => r.key !== MORE), ...this._out ?? []];
         if (ok && h.out) {
+            this._full = this._full.filter(r => r !== i);
             this._row = this._row.filter(r => r !== i);
             this._items.delete(i.key);
             i.dot.destroy();
+            i.two.destroy();
             i.num.destroy();
             i.a.ease({opacity: 0, scale_x: .5, scale_y: .5, duration: 200, onStopped: () => i.a.destroy()});
             this.tell({do: "out", key: i.key});
         } else {
             i.a.ease({translation_x: 0, translation_y: 0, scale_x: 1, scale_y: 1, opacity: 255, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_BACK});
             if (ok && this._row.map(r => r.key).join() !== h.first.join())
-                this.tell({do: "order", l: this._row.filter(r => !r.hr && !r.e.fix).map(r => r.key)});
+                this.tell({do: "order", l: this._full.filter(r => !r.hr && !r.e.fix).map(r => r.key)});
         }
         this.place();
     }
@@ -665,7 +802,7 @@ export class Leiste {
         this._sw = w / s;
         this._stat.set({x, y, width: w, height: h});
         b.set({x: 0, y: 0, width: w, height: h});
-        this._sShade.set({x: 0, y: 0, width: w, height: h, style: `border-radius: ${r}px; box-shadow: 0 ${18 * s}px ${50 * s}px rgba(0,0,0,.35);`});
+        shadow(this._sShade, 0, 0, w, h, r, 18 * s, 50 * s, .35);
         this._sGlass.lay(x, y, w, h, L, s);
         this._sGlass.form([0, 0, w, h], r);
         if (moved && !all)

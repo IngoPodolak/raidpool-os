@@ -10,7 +10,7 @@ import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import {Glas} from "./glas.js";
+import {Glas, shadow} from "./glas.js";
 
 const MAX = 20, TILER = /tiling|tilingshell|gtile/i;
 const KEYS = {"<Super>Left": "left", "<Super>Right": "right", "<Super>Up": "up", "<Super>Down": "down"};
@@ -514,10 +514,7 @@ export class Fenster {
             const parent = a.get_parent();
             parent.set_child_below_sibling(p.glass, a);
             parent.set_child_below_sibling(p.shade, p.glass);
-            p.shade.set({x: f.x, y: f.y, width: f.width, height: f.height});
-            const css = `border-radius: ${r}px; box-shadow: 0 ${18 * this._px}px ${55 * this._px}px rgba(0,0,0,.42);`;
-            if (p.shade.style !== css)
-                p.shade.style = css;
+            shadow(p.shade, f.x, f.y, f.width, f.height, r, 18 * this._px, 55 * this._px, .42);
             p.glass.visible = L.blur > 0;
             if (!p.glass.visible)
                 continue;
@@ -576,7 +573,8 @@ export class Fenster {
         k.box = new St.Widget({reactive: false});
         k.rim = new St.Widget({reactive: false, style: `border: 1px solid rgba(255,255,255,.13); border-radius: ${r}px;`});
         k.box.add_child(k.rim);
-        k.ends = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => {
+        // Eigene Fenster sind schon rund und durchsichtig, dort gehört der Schatten in die Ecke
+        k.ends = (this._shell.own(w) ? [] : [[0, 0], [1, 0], [0, 1], [1, 1]]).map(([x, y]) => {
             const c = new St.Widget({reactive: false, clip_to_allocation: true, width: r, height: r}), g = new Clutter.Clone({source: s}), e = new Round();
             c.add_child(g);
             c.add_effect(e);

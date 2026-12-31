@@ -34,6 +34,15 @@ const Pane = GObject.registerClass(class RaidpoolPane extends Shell.GLSLEffect {
     }
 });
 
+/** Schatten rund um eine runde Fläche. GNOME spart ihn im ganzen Rechteck aus, in den Ecken blieben helle Dreiecke stehen.
+    Darum ist das Rechteck etwas kleiner und liegt ganz unter der Fläche, der Schatten wächst um dasselbe Stück. */
+export function shadow(a, x, y, w, h, r, down, blur, dark) {
+    const d = Math.max(0, Math.min(Math.ceil(r * .3) + 1, w / 2 - 1, h / 2 - 1)), css = `border-radius: ${Math.max(0, r - d)}px; box-shadow: 0 ${down}px ${blur}px ${d}px rgba(0,0,0,${dark});`;
+    a.set({x: x + d, y: y + d, width: w - 2 * d, height: h - 2 * d});
+    if (a.style !== css)
+        a.style = css;
+}
+
 /** Fläche aus Glas. Die äußere Größe bleibt stehen, box ist die sichtbare Form darin. */
 export const Glas = GObject.registerClass(class RaidpoolGlas extends St.Widget {
     // inside: Das Glas steht selbst zwischen den Fenstern. Dann darf es nie die ganze Gruppe abbilden, das wäre ein Bild von sich selbst ohne Ende
