@@ -191,6 +191,8 @@ def test_windows():
     x = m.answers('Max "M" <Test> & Co')
     xml.dom.minidom.parseString(x)
     assert "Eula" not in x and "ProductKey" not in x and "Max M Test &amp; Co" in x   # das bestätigt nur der Benutzer
+    assert m.account("Benutzer") == "Mein PC" and m.account("") == "Mein PC" and m.account(" Max Muster. ") == "Max Muster" and "<Name>Benutzer<" not in m.answers("Benutzer")
+    assert m.owner({"name": "Max"}) == "Max" and m.owner({"users": {"root": ""}}) == "root"
     assert m.choose({"Skus": [{"Id": 1, "Language": "English"}, {"Id": 2, "Language": "German"}]}) == "2"
     with pytest.raises(LookupError):
         m.choose(None, {"ProductDownloadOptions": [{"Uri": "https://example.com/Win11_x64.iso"}]})

@@ -2,8 +2,10 @@
 """Windows 11 als Maschine in RAIDPool OS (KVM, dieselbe Technik wie bei Proxmox). Befehle: status, install, start, stop.
 „load“ lädt nur das Abbild (schon während des Setups), „auto“ lädt und beginnt die Installation im Hintergrund."""
 import fcntl
+import getpass
 import json
 import os
+import pwd
 import re
 import shutil
 import subprocess
@@ -142,10 +144,33 @@ def fetch(quiet=False):
     return True
 
 
+# So heißen in Windows schon Gruppen und Konten. Ein Konto mit diesem Namen lässt die Einrichtung ganz am Ende scheitern
+TAKEN = {"benutzer", "users", "user", "administrator", "administratoren", "administrators", "admin", "gast", "gäste", "guest", "guests", "system", "netzwerk", "network", "dienst", "service", "lokaler dienst", "defaultaccount",
+         "hauptbenutzer", "gerätebesitzer", "jeder", "everyone", "con", "prn", "aux", "nul", "none", "kein", "windows"}
+
+
+def account(name):
+    n = re.sub(r'["/\\\[\]:;|=,+*?<>@%&\x00-\x1f]', "", name or "").strip(" .")[:20].strip(" .")
+    return n if n and n.lower() not in TAKEN else "Mein PC"
+
+
+def owner(cfg):
+    """Name für das Konto in Windows: der volle Name am Laptop, sonst der Anmeldename."""
+    if cfg.get("name"):
+        return cfg["name"]
+    for u in cfg.get("users") or [getpass.getuser()]:
+        try:
+            p = pwd.getpwnam(u)
+            return p.pw_gecos.split(",")[0].strip() or p.pw_name
+        except KeyError:
+            continue
+    return ""
+
+
 def answers(name):
     """Antworten für die Windows-Einrichtung. Lizenzschlüssel, Ausgabe und Lizenzbedingungen fehlen mit Absicht: Danach fragt Windows
     am Anfang selbst, und nur der Benutzer kann das bestätigen. Der Rest läuft von allein, Datenabfragen werden abgelehnt."""
-    name = escape(re.sub(r'["/\\\[\]:;|=,+*?<>@%]', "", name).strip()[:20] or "Benutzer")
+    name = escape(account(name))
     comp = lambda n, x: f'<component name="Microsoft-Windows-{n}" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">{x}</component>'  # noqa: E731
     lang = "<InputLocale>0407:00000407</InputLocale><SystemLocale>de-DE</SystemLocale><UILanguage>de-DE</UILanguage><UserLocale>de-DE</UserLocale>"
     part = lambda i, t, x: f'<CreatePartition wcm:action="add"><Order>{i}</Order><Type>{t}</Type>{x}</CreatePartition>'  # noqa: E731
@@ -221,7 +246,7 @@ def install(show=True):
         subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", str(disk), f"{int(c['disk'])}G"], check=True)
     virsh("net-autostart", "default", ok=False)
     f = DIR / "domain.xml"
-    f.write_text(domain(int(c["ram"]), max(2, (os.cpu_count() or 4) // 2), ISO, disk, helper(cfg.get("name") or "")))
+    f.write_text(domain(int(c["ram"]), max(2, (os.cpu_count() or 4) // 2), ISO, disk, helper(owner(cfg))))
     virsh("define", str(f))
     STATE.unlink(missing_ok=True)
     if show:
@@ -301,10 +326,21 @@ def main():
         except Exception as e:
             state(state="none", note=str(e)[:160])
             raise
+    elif do == "neu":   # im Terminal: Windows verwerfen und von vorn einrichten, das Abbild bleibt
+        if input("Windows 11 und alles darin wird gelöscht und neu eingerichtet. Zum Fortfahren „ja“ eingeben: ").strip().lower() != "ja":
+            sys.exit("Abgebrochen, es ist nichts passiert")
+        if virsh("domstate", VM, ok=False) not in ("", "shut off"):
+            virsh("destroy", VM)
+        if virsh("domstate", VM, ok=False):
+            virsh("undefine", VM, "--nvram", "--tpm")
+        for f in ("windows.qcow2", "antworten.iso", "domain.xml", "state.json"):
+            (DIR / f).unlink(missing_ok=True)
+        print("Windows wird neu eingerichtet, das Fenster öffnet sich gleich …")
+        install()
     elif do == "stop":
         virsh("shutdown", VM)
     else:
-        sys.exit("status, install, start oder stop")
+        sys.exit("status, install, start, stop oder neu")
 
 
 if __name__ == "__main__":
