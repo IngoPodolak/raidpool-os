@@ -2,7 +2,8 @@
 import time
 
 NAME, PATH = "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig"
-FINE = "scale-monitor-framebuffer"   # erlaubt Zwischenstufen wie 125 %
+# Schalter für Zwischenstufen wie 125 %. Welcher gilt, hängt davon ab, ob die Sitzung über Wayland oder Xorg läuft
+FINE = ("scale-monitor-framebuffer", "x11-randr-fractional-scaling")
 STEPS = (1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3)
 
 
@@ -20,10 +21,8 @@ def state(gio):
     return serial, out, logical, props
 
 
-def steps(m, fine=True):
-    """Glatte Stufen, zu denen der Bildschirm eine passende anbietet. Unter 800 × 500 Punkten bleibt zu wenig Platz.
-    Zwischenstufen nennt GNOME erst, wenn sie eingeschaltet sind. Das passiert beim ersten Ändern."""
-    m = m if fine else {**m, "scales": STEPS}
+def steps(m):
+    """Glatte Stufen, zu denen der Bildschirm eine passende anbietet. Unter 800 × 500 Punkten bleibt zu wenig Platz."""
     l = {}
     for s in STEPS:
         near = min(m["scales"], key=lambda x: abs(x - s), default=None)
@@ -32,12 +31,22 @@ def steps(m, fine=True):
     return l
 
 
-def show(gio):
+def fine(gio):
+    """Zwischenstufen einschalten. Vorher nennt GNOME nur 100 und 200 %."""
     Gio, _, _ = gio()
-    fine = FINE in Gio.Settings.new("org.gnome.mutter").get_strv("experimental-features")
+    g = Gio.Settings.new("org.gnome.mutter")
+    l = g.get_strv("experimental-features")
+    if new := [x for x in FINE if x not in l]:
+        g.set_strv("experimental-features", [*l, *new])
+        Gio.Settings.sync()
+        time.sleep(1.5)
+
+
+def show(gio):
+    fine(gio)
     _, mons, logical, _ = state(gio)
     now = {m[0]: x[2] for x in logical for m in x[5]}
-    return [{"id": k, "n": m["n"], "inside": m["inside"], "now": round(now[k] * 100), "steps": list(steps(m, fine))} for k, m in mons.items() if k in now]
+    return [{"id": k, "n": m["n"], "inside": m["inside"], "now": round(now[k] * 100), "steps": list(steps(m))} for k, m in mons.items() if k in now]
 
 
 def place(logical, size):
@@ -51,16 +60,13 @@ def place(logical, size):
     return out
 
 
-def change(gio, con, pct):
-    Gio, GLib, _ = gio()
-    g = Gio.Settings.new("org.gnome.mutter")
-    if FINE not in (l := g.get_strv("experimental-features")):
-        g.set_strv("experimental-features", [*l, FINE])
-        Gio.Settings.sync()
-        time.sleep(1.5)
+def change(gio, con, pct, again=False):
+    _, GLib, _ = gio()
+    fine(gio)
     serial, mons, logical, props = state(gio)
     if con not in mons or pct not in (st := steps(mons[con])):
         raise ValueError("Diese Größe kann der Bildschirm nicht")
+    old = next((x[2] for x in logical for m in x[5] if m[0] == con), 1)
     new = [(x[0], x[1], st[pct] if any(m[0] == con for m in x[5]) else x[2], *x[3:]) for x in logical]
 
     def size(x):
@@ -69,3 +75,11 @@ def change(gio, con, pct):
         return (w, h) if props.get("layout-mode") == 2 else (round(w / x[2]), round(h / x[2]))
     l = [(x, y, s, t, main, [(m[0], mons[m[0]]["mode"], {}) for m in ms]) for x, y, s, t, main, ms, *_ in place(new, size)]
     call(gio, "ApplyMonitorsConfig", GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})", (serial, 2, l, {})))
+    if again or not pct % 100:
+        return
+    time.sleep(1)
+    have = {m[0]: x[2] for x in state(gio)[2] for m in x[5]}.get(con, 0)
+    if abs(have - st[pct]) > .06:   # der Treiber hat etwas anderes daraus gemacht: zurück zur alten Größe
+        if (was := min(st, key=lambda p: abs(st[p] - old))) != pct:
+            change(gio, con, was, True)
+        raise ValueError("Der Grafiktreiber schafft hier nur 100 und 200 %. Bitte unter Anmelden den Bericht kopieren")

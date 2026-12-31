@@ -183,6 +183,7 @@ primary-color='#0b0f18'
 [org.gnome.mutter:raidpool]
 attach-modal-dialogs=false
 edge-tiling=false
+experimental-features=['scale-monitor-framebuffer', 'x11-randr-fractional-scaling']
 [org.gnome.shell.keybindings:raidpool]
 show-screenshot-ui=['Print', '<Shift><Super>s']
 show-screen-recording-ui=['<Ctrl><Shift><Alt>R', '<Shift><Super>r']

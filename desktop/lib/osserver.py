@@ -124,6 +124,14 @@ async def hello():
     return {"cams": [{"n": c["name"], "ext": c["ext"]} for c in every if c["ir"]], "seen": [{"n": c["name"], "id": c["usb"], "fm": c["fm"], "ir": c["ir"]} for c in every], "readers": geraete.fingers(), "driver": read("/run/raidpool-add-finger.json", {"state": ""})["state"], "face": read(FACES / f"{me}.cams", []), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
 
 
+def report():
+    """Bericht zum Kopieren, wenn etwas nicht erkannt wird. Ohne Zugangsdaten und Seriennummern."""
+    import mcp
+    rows = "\n".join(f"{c['dev']} {c['name']} {c['usb'] or 'ohne USB'} {' '.join(c['fm'])}{' IR' if c['ir'] else ''}{' extern' if c['ext'] else ''}" for c in cams(True))
+    log = mcp.out("journalctl", "-b", "--no-pager", "-o", "short", "-n", "40", "-u", "raidpool-face@*")
+    return mcp.clean(f"{mcp.device()}\n\n## Kameras im Einzelnen\n{rows or 'nichts gefunden'}\n\n## Gesicht\n{json.dumps(read(FACE, {}), ensure_ascii=False)}\n{log}")[-60000:]
+
+
 def browser():
     """Chrome einmalig als Standard setzen. Wer später einen anderen wählt, behält ihn."""
     done = HOME / "browser"
@@ -361,6 +369,8 @@ class OsStart(server.Start):
                 if not f:
                     raise web.HTTPNotFound()
                 return web.FileResponse(f, headers={"Cache-Control": "max-age=86400", "Content-Type": mimetypes.guess_type(f)[0] or "image/png", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+            if path == "report":
+                return web.json_response({"text": await asyncio.to_thread(report)})
             if path == "screen":
                 return web.json_response(await job(screen.show, gio))
             if path == "vm":

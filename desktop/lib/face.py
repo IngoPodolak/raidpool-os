@@ -156,9 +156,14 @@ def frames(l, end):
             while c.isOpened() and time.monotonic() < end:
                 ok, im = c.read()
                 if ok:
-                    got = True
-                    if cam.get("plain") and colour(im):   # doch ein Farbbild: diese Kamera ist zum Anmelden nicht geeignet
-                        break
+                    if not got:
+                        got = True
+                        t0 = time.monotonic()
+                    # Die Dell WB7022 liefert nach dem Öffnen erst einige farbige Bilder. Die zählen nie. Bleibt es dabei, ist es keine Infrarot-Kamera
+                    if cam.get("plain") and colour(im):
+                        if time.monotonic() - t0 > 2.5:
+                            break
+                        continue
                     yield cam, im
                 elif not got and time.monotonic() - t0 > 1.5:
                     break
@@ -201,9 +206,10 @@ def learn(u):
     if not l:
         return tell("bad", "Keine Infrarot-Kamera gefunden")
     tell("run", "Gesichtserkennung wird geladen", 5)
-    eye, v, last, cam, hint = Eye(True), [], 0, None, "Schau in die Kamera und dreh den Kopf langsam ein wenig"
+    eye, v, last, cam, seen, hint = Eye(True), [], 0, None, 0, "Schau in die Kamera und dreh den Kopf langsam ein wenig"
     tell("run", hint, 10)
     for cam, im in frames(l, time.monotonic() + 40):
+        seen += 1
         x = eye.look(im)
         if x and time.monotonic() - last > 0.35:
             last = time.monotonic()
@@ -211,6 +217,8 @@ def learn(u):
             tell("run", hint, 10 + 8 * len(v))
         if len(v) >= 11:
             break
+    if not seen:
+        return tell("bad", "Die Infrarot-Kamera liefert kein Bild. Falls ein anderes Programm sie gerade benutzt, bitte erst schließen")
     if len(v) < 6:
         return tell("bad", "Es war kein Gesicht zu erkennen. Bitte näher herangehen und noch einmal versuchen")
     if min(max(close(a, b) for b in v if b is not a) for a in v) < 0.35:

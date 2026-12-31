@@ -402,11 +402,22 @@ def test_claude(tmp_path, monkeypatch):
         assert claude.APP.read_text() == "kaputt" and not claude.ON.exists()
 
 
-def test_geraete(tmp_path):
+def test_geraete(tmp_path, monkeypatch):
     """Kameras und Fingerleser: Farbformat zählt nur bei geprüften Modellen als Infrarot, Tastfelder sind keine Leser."""
     sys.path.insert(0, str(ROOT / "desktop/lib"))
     import face, geraete  # noqa: E401
     assert face.infrared("Dell Webcam WB7022", {b"NV12"}, "413c:c015") and not face.infrared("Dell Webcam WB7022", {b"MJPG", b"NV12"}, "413c:c015")
+    # Die ersten Bilder der Dell WB7022 sind farbig. Sie dürfen weder zählen noch die Kamera aussortieren
+    np = pytest.importorskip("numpy")
+    grey, red = np.full((48, 64, 3), 90, "uint8"), np.dstack([np.full((48, 64), x, "uint8") for x in (20, 60, 200)])
+    for start, want in ([red] * 4 + [grey] * 3, 3), ([red] * 400, 0):
+        class Cap:
+            left = list(start)
+            def isOpened(self): return bool(self.left)  # noqa: E704
+            def read(self): return True, self.left.pop(0)  # noqa: E704
+            def release(self): pass  # noqa: E704
+        monkeypatch.setitem(sys.modules, "cv2", type("cv2", (), {"VideoCapture": staticmethod(lambda *a: Cap()), "CAP_V4L2": 200}))
+        assert len(list(face.frames([{"dev": "x", "plain": True}], __import__("time").monotonic() + 5))) == want
     assert not face.infrared("Webcam", {b"NV12"}, "1234:5678") and face.infrared("Integrated IR", {b"YUYV"}) and face.infrared("x", {b"GREY"})
     for n, (v, p, name) in enumerate([("0a5c", "5843", "58200"), ("0a5c", "21e8", "Bluetooth"), ("06cb", "00f9", ""), ("04f3", "3000", "Touchpad"), ("27c6", "533c", "")]):
         d = tmp_path / f"1-{n}"
