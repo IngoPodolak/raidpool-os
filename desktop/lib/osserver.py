@@ -235,7 +235,9 @@ class OsStart(server.Start):
             except Exception as e:
                 logging.warning("%s: %s", q.path, e)
                 return web.json_response({"error": "Das hat nicht geklappt"}, status=500)
-        if q.path == "/x/me" and not self.asked and not self.sessions.get(q.cookies.get(self.cookie)):
+        if q.path == "/x/me" and self.sessions.get(q.cookies.get(self.cookie)):
+            self.asked = False   # angemeldet. Nach einem Abmelden bleibt der Laptop wieder ohne Server nutzbar
+        elif q.path == "/x/me" and not self.asked:
             # Ohne Anmeldung am Server bleibt der Laptop voll nutzbar. Der Anmeldebildschirm kommt erst auf Wunsch
             return web.json_response({"in": False, "ha": self.o["ha"], "version": server.VERSION, "ready": False}, headers={"Cache-Control": "no-store"})
         if q.path in ("/", "/index.html") and q.method == "GET":

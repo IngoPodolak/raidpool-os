@@ -7,6 +7,10 @@ const T = { AudioVideo: "Medien", Audio: "Medien", Video: "Medien", Network: "In
 let S = {}, W = [], A = null, V = { state: "none" }, find = "";
 const face = (a, s = 54) => a?.i ? `<i class="oi" style="--c:${esc(a.c || "#5aa2ff")};--s:${s}px">${ic(a.i, s * 0.54)}</i>` : `<img class="oi" style="--s:${s}px" src="/x/os/icon?id=${encodeURIComponent(a?.id || "")}" alt="" loading="lazy">`;
 
+/** Anmeldebildschirm holen. Auf dem Server kommt er von selbst, hier nur auf Wunsch, damit der Laptop auch ohne Server läuft. */
+const linkup = async () => { $("#osm").hidden = true; const url = await ask({ t: "Mit deinem Server verbinden", s: "Adresse von Home Assistant, z. B. https://ha.example.com", input: "https://", ok: "Verbinden" }); if (!url) return; await api("link", { url }); toast("Wird verbunden"); setTimeout(() => location.reload(), 5000); };
+const signon = async () => { if (!ha.me.ha) return linkup(); if (!S.net) return toast("Dafür braucht der Laptop eine Verbindung", true); await api("login", { on: true }); location.reload(); };
+
 // ---------- Programme
 const list = () => { if (!A) return busy(); const q = find.toLowerCase(), l = A.filter((a) => !q || (a.n + " " + a.s).toLowerCase().includes(q)), g = {}; for (const a of l) (g[T[a.k] || "Weitere"] ??= []).push(a);
   const win = { none: ["Installieren", "install"], ready: ["Starten", "start"], running: ["Öffnen", "start"] }[V.state];
@@ -17,8 +21,8 @@ document.addEventListener("input", (e) => { if (e.target.id === "osq") { find = 
 document.addEventListener("error", (e) => { if (e.target.matches?.("img.oi")) e.target.outerHTML = face({ i: "application-outline", c: "#8a90a0" }, parseInt(e.target.style.getPropertyValue("--s"))); }, true);
 act({ osrun: (e) => api("launch", { id: e.dataset.id }), osvm: async (e) => { if (e.dataset.v === "install" && !(await ask({ t: "Windows 11 installieren?", s: "Windows wird bei Microsoft geladen (rund 7 GB). Lizenz und Bedingungen bestätigst du danach in der Windows-Einrichtung.", ok: "Laden" }))) return; await api("vm", { do: e.dataset.v }); toast(e.dataset.v === "install" ? "Windows wird geladen" : "Windows startet"); },
   oswin: (e) => { const w = W.find((x) => String(x.id) === e.dataset.id); return api("window", { id: +e.dataset.id, do: w?.active && !w.min ? "minimize" : "activate" }); }, osprog: (e) => { api("home", {}).catch(() => {}); open("programs", e); },
-  oslink: async () => { $("#osm").hidden = true; const url = await ask({ t: "Mit deinem Server verbinden", s: "Adresse von Home Assistant, z. B. https://ha.example.com", input: "https://", ok: "Verbinden" }); if (!url) return; await api("link", { url }); toast("Wird verbunden"); setTimeout(() => location.reload(), 5000); },
-  osup: () => { $("#osm").hidden = true; open("market", null, { to: "pc" }); }, ossign: async () => { if (!S.net) return toast("Dafür braucht der Laptop eine Verbindung", true); await api("login", { on: true }); location.reload(); },
+  oslink: linkup,
+  osup: () => { $("#osm").hidden = true; open("market", null, { to: "pc" }); }, ossign: signon, login: signon,
   ospair: async () => { $("#osm").hidden = true; if (!(await ask({ t: "Dateimanager verbinden?", s: "Der RAIDPool-Dateimanager auf diesem Laptop bekommt Zugriff auf deine freigegebenen Ordner. RAIDPool schaltet dafür den Zugang für Geräte ein, falls er noch aus ist.", ok: "Verbinden" }))) return; const { code } = await rp("app/pair_code", {}); await api("pair", { code }); S.paired = true; toast("Der Dateimanager ist verbunden"); },
   osmenu: () => { const m = $("#osm"); m.hidden = !m.hidden; status(); }, osset: (e) => { $("#osm").hidden = true; return api("settings", { p: e.dataset.p }); }, ospow: async (e) => { const d = e.dataset.v; $("#osm").hidden = true; if (["restart", "off", "logout"].includes(d) && !(await ask({ t: { restart: "Neu starten?", off: "Ausschalten?", logout: "Abmelden?" }[d], s: W.length ? `${W.length} Fenster ${W.length === 1 ? "ist" : "sind"} noch offen. Nicht Gespeichertes geht verloren.` : "", ok: "Ja" }))) return; return api("power", { do: d }); } });
 slide("osvol", (_e, p) => { S.volume = p; api("volume", { v: p }).catch(() => {}); });
@@ -52,7 +56,19 @@ act({ mto: (e) => { M.to = e.dataset.v; open("market", null, { to: M.to }); }, o
   osupd: async (e, ev) => { ev?.preventDefault(); if (!S.net) return toast("Dafür braucht der Laptop Internet", true); if (!(await ask({ t: "Alle Updates installieren?", s: "Das läuft im Hintergrund. Schalte den Laptop dabei nicht aus. Danach kann ein Neustart nötig sein.", ok: "Installieren" }))) return; await api("updates", { do: "run" }); M.wait = true; setTimeout(() => { M.wait = false; }, 20000); await load(); } });
 
 // ---------- Ohne Server: Was ihn braucht, sagt das gleich. Dateien öffnen dann den Dateimanager dieses Laptops
-document.addEventListener("click", (e) => { const g = e.target.closest?.("[data-go]"), v = g && VIEWS[g.dataset.go]; if (!v || ha.ok || v.free || g.closest(".menu")) return; e.preventDefault(); e.stopImmediatePropagation(); if (g.dataset.go === "files") return void api("launch", { id: "raidpool-files.desktop" }).catch(() => api("launch", { id: "org.gnome.Nautilus.desktop" })).catch((x) => toast(x.message, true)); toast(`${v.n}: Dafür braucht der Laptop deinen Server`, true); }, true);
+// Ohne Server: „Apps“ zeigt die Programme des Laptops, alles Übrige bietet gleich die Anmeldung an und öffnet sich danach.
+// Am Fenster angemeldet, damit es vor der allgemeinen Meldung aus device.js drankommt
+const GO = "osgo", need = async (id, n) => {
+  if (ha.me.in) return toast(`${n}: Dein Server ist gerade nicht erreichbar`, true);
+  if (!ha.me.ha) return linkup();
+  if (!S.net) return toast(`${n}: Dafür braucht der Laptop eine Verbindung zu deinem Server`, true);
+  if (!(await ask({ t: `Für ${n} anmelden?`, s: `${n} kommt von deinem Server. Du bist dort gerade abgemeldet.`, ok: "Anmelden" }))) return;
+  sessionStorage.setItem(GO, id); await signon(); };
+window.addEventListener("click", (e) => { const g = e.target.closest?.("[data-go]"), id = g?.dataset.go, v = g && VIEWS[id]; if (!v || ha.ok || v.free || g.closest(".menu") || document.body.classList.contains("locked")) return; e.preventDefault(); e.stopImmediatePropagation();
+  if (id === "apps") { api("home", {}).catch(() => {}); return void open("programs", g); }
+  if (id === "files") return void api("launch", { id: "raidpool-files.desktop" }).catch(() => api("launch", { id: "org.gnome.Nautilus.desktop" })).catch((x) => toast(x.message, true));
+  need(id, v.n).catch((x) => toast(x.message, true)); }, true);
+bus.addEventListener("ready", () => { const id = sessionStorage.getItem(GO); sessionStorage.removeItem(GO); if (id && VIEWS[id]) open(id, null, {}); });
 const link2 = () => document.body.classList.toggle("alone", !ha.ok); for (const n of ["net", "ready"]) bus.addEventListener(n, link2);
 // Der Anmeldebildschirm lässt sich überspringen
 new MutationObserver(() => { const k = $("#login .lk"); if (k && !$("[data-osskip]", k)) { const b = document.createElement("button"); b.type = "button"; b.dataset.osskip = 1; b.textContent = "Ohne Server weiter"; b.onclick = async () => { await api("login", { on: false }); location.reload(); }; k.append(b); } }).observe($("#login"), { childList: true, subtree: true });
