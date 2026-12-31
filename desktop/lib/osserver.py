@@ -169,10 +169,13 @@ def keyboard():
     done = HOME / "tastatur"
     try:
         want = re.search(r'^XKBLAYOUT="?([a-z]{2,3})', Path("/etc/default/keyboard").read_text(), re.M)[1]
-        if done.exists() or want == "us":
+        if want == "us":
             return
         get = subprocess.run(["gsettings", "get", "org.gnome.desktop.input-sources", "sources"], capture_output=True, text=True, timeout=10, check=True).stdout
         have = re.findall(r"'xkb', '([^']+)'", get)
+        # Die Sitzung der Grundlage stellt beim Anmelden auf US um. Steht die eigene Belegung gar nicht mehr in der Liste, war das keine Wahl des Benutzers
+        if done.exists() and want in [x.split("+")[0] for x in have]:
+            return
         if not have or have[0].split("+")[0] == "us":   # eine zweite Belegung bleibt als Auswahl erhalten
             l = [want, *[x for x in have if x.split("+")[0] not in (want, "us")]]
             subprocess.run(["gsettings", "set", "org.gnome.desktop.input-sources", "sources", "[" + ", ".join(f"('xkb', '{x}')" for x in l) + "]"], timeout=10, check=True)
