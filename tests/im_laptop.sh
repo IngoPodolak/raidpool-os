@@ -69,7 +69,7 @@ try:
 except Exception as e:
     print("@@ Hinweis: kein Link von Microsoft:", repr(e)[:200])
 P
-D=$(sudo -u max xdg-user-dir DOWNLOAD); sudo -u max mkdir -p "$D"; sudo -u max truncate -s 5G "$D/Win11_Test.iso"
+D=$(sudo -u max xdg-user-dir DOWNLOAD); sudo -u max mkdir -p "$D"; sudo -u max truncate -s 5G "$D/Win11_Test.iso"; printf CD001 | sudo -u max dd of="$D/Win11_Test.iso" bs=1 seek=32769 conv=notrunc status=none
 say "über die Oberfläche: $(post vm '{"do":"install"}')"   # derselbe Weg wie ein Klick
 for _ in $(seq 60); do sleep 3; get windows | grep -qi "viewer" && break; done; get windows | grep -qi "viewer"; ok $? "Windows-Fenster öffnet sich"
 virsh -c qemu:///system domstate raidpool-windows | grep -q running; ok $? "Windows-Maschine startet"; sleep 12; get windows | grep -qi "viewer"; ok $? "Windows-Fenster bleibt offen"
