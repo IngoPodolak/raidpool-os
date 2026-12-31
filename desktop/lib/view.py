@@ -40,26 +40,12 @@ class View(Gtk.Application):
         ctx.connect("download-started", self.download)
         jar = ctx.get_cookie_manager()
         jar.set_persistent_storage(str(HOME / "web-cookies.sqlite"), WebKit2.CookiePersistentStorage.SQLITE)
-        ucm = WebKit2.UserContentManager()
+        self.ctx, self.kids, self.spare = ctx, {}, None
         self.token = secrets.token_hex(16)   # eingebettete Seiten dürfen keine Fenster schieben, nur die Startseite selbst kennt das Kennwort
-        ucm.add_script(WebKit2.UserScript.new(f"window.__rp='{self.token}'", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
-        ucm.connect("script-message-received::fenster", self.order)
-        ucm.register_script_message_handler("fenster")
-        self.view = v = WebKit2.WebView(web_context=ctx, user_content_manager=ucm)
         Gio.bus_get(Gio.BusType.SESSION, None, self.bus)
-        s = v.get_settings()
-        s.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
-        s.set_enable_developer_extras("--debug" in sys.argv)
-        s.set_media_playback_requires_user_gesture(False)
-        s.set_enable_back_forward_navigation_gestures(False)
+        self.view = v = self.page("", self.order)
         v.set_background_color(Gdk.RGBA(0.043, 0.059, 0.094, 1))
-        v.connect("button-press-event", self.side)
-        v.connect("decide-policy", self.policy)
-        v.connect("create", self.popup)
-        v.connect("load-failed", self.again)
-        v.connect("load-changed", self.leave)
-        v.connect("web-process-terminated", lambda *_: v.load_uri(URL))
-        v.connect("context-menu", lambda *_: "--debug" not in sys.argv)
+        v.connect("load-changed", self.fresh_kids)
         w = Gtk.ApplicationWindow(application=self, title="RAIDPool", decorated=False)
         w.set_wmclass("raidpool-start", "raidpool-start")
         css = Gtk.CssProvider()   # sonst blitzt das leere Fenster weiß auf
@@ -102,6 +88,141 @@ class View(Gtk.Application):
             v.load_uri(URL)
         cookie()
 
+    def page(self, script, order):
+        """Eine Ansicht mit allem, was die Startseite braucht. script läuft vor der Seite."""
+        ucm = WebKit2.UserContentManager()
+        ucm.add_script(WebKit2.UserScript.new(f"window.__rp='{self.token}';{script}", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
+        ucm.connect("script-message-received::fenster", order)
+        ucm.register_script_message_handler("fenster")
+        v = WebKit2.WebView(web_context=self.ctx, user_content_manager=ucm)
+        s = v.get_settings()
+        s.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
+        s.set_enable_developer_extras("--debug" in sys.argv)
+        s.set_media_playback_requires_user_gesture(False)
+        s.set_enable_back_forward_navigation_gestures(False)
+        v.connect("button-press-event", self.side)
+        v.connect("decide-policy", self.policy)
+        v.connect("create", self.popup)
+        v.connect("load-failed", self.again)
+        v.connect("load-changed", self.leave)
+        v.connect("web-process-terminated", lambda *_: v.load_uri(URL))
+        v.connect("context-menu", lambda *_: "--debug" not in sys.argv)
+        return v
+
+    # ---------- Eigene Programme als echte Fenster. Eines steht fertig geladen bereit, damit das nächste sofort da ist
+    def kid(self):
+        k = type("Kid", (), {})()
+        k.key, k.ready, k.todo, k.now, k.press = "", False, [], None, None
+        k.view = v = self.page("window.rpFenster='';", lambda _m, r: self.from_kid(k, r))
+        v.set_background_color(Gdk.RGBA(0, 0, 0, 0))
+        k.win = w = Gtk.ApplicationWindow(application=self, title="RAIDPool", decorated=False)
+        w.set_wmclass("raidpool-start", "raidpool-start")
+        if vis := w.get_screen().get_rgba_visual():
+            w.set_visual(vis)
+        w.set_app_paintable(True)
+        css = Gtk.CssProvider()
+        css.load_from_data(b"window,decoration{background:transparent;box-shadow:none;border:none;margin:0}")
+        w.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        w.set_default_size(1200, 760)
+        w.add(v)
+        v.connect("notify::title", lambda *_: w.set_title(v.get_title() or "RAIDPool"))
+        w.connect("destroy", lambda *_: self.gone(k))
+        v.load_uri(URL)
+        v.show()
+        return k
+
+    def reserve(self):
+        if not self.spare:
+            self.spare = self.kid()
+        return False
+
+    def tell(self, view, d):
+        text = json.dumps(d).replace("\u2028", " ").replace("\u2029", " ").replace("<", "\\u003c")
+        view.evaluate_javascript(f"window.rpWin?.({text})", -1, None, None, None, None)
+
+    def to_kid(self, k, d):
+        self.tell(k.view, d) if k.ready else k.todo.append(d)
+
+    def open_kid(self, d):
+        key = str(d["key"])
+        if k := self.kids.get(key):
+            self.to_kid(k, {"k": "arg", "id": d["id"], "arg": d.get("arg")})
+            k.win.present()
+            return
+        k, self.spare = self.spare or self.kid(), None
+        k.key, k.now = key, {"k": "be", "id": d["id"], "arg": d.get("arg")}
+        self.kids[key] = k
+        k.win.set_title(str(d.get("name") or "RAIDPool"))
+        self.shell({"own": {"path": f"{self.get_dbus_object_path()}/window/{k.win.get_id()}", "key": key, "id": d["id"]}})
+        self.to_kid(k, k.now)
+        k.win.show_all()
+        k.win.present()
+        GLib.timeout_add(1800, self.reserve)
+
+    def gone(self, k):
+        if self.kids.get(k.key) is k:
+            del self.kids[k.key]
+        if self.spare is k:
+            self.spare = None
+
+    def fresh_kids(self, _v, event):
+        """Lädt die Startseite neu, etwa nach einem Update, dann auch ihre Fenster."""
+        if event != WebKit2.LoadEvent.FINISHED:
+            return
+        if not getattr(self, "began", False):
+            self.began = True
+            GLib.timeout_add(6000, self.reserve)
+            return
+        for k in [*self.kids.values(), *([self.spare] if self.spare else [])]:
+            k.ready, k.todo = False, [k.now] if k.now else []
+            k.view.load_uri(URL)
+
+    def from_kid(self, k, r):
+        d = self.read(r, k.view)
+        if not d:
+            return
+        if "main" in d:
+            d["main"]["key"] = k.key
+            self.tell(self.view, d["main"])
+        elif "all" in d:
+            self.spread(d["all"], k.view)
+        elif d.get("me") == "ready":
+            k.ready = True
+            for x in k.todo:
+                self.tell(k.view, x)
+            k.todo = []
+        elif d.get("me") == "close":
+            k.win.destroy()
+        elif d.get("me") == "min":
+            k.win.iconify()
+        elif d.get("me") in ("move", "size"):
+            seat = Gdk.Display.get_default().get_default_seat().get_pointer()
+            _s, x, y = seat.get_position()
+            if d["me"] == "move":
+                k.win.begin_move_drag(1, x, y, Gtk.get_current_event_time() or self.stamp)
+            else:
+                e = {"n": "NORTH", "s": "SOUTH", "e": "EAST", "w": "WEST", "ne": "NORTH_EAST", "nw": "NORTH_WEST", "se": "SOUTH_EAST", "sw": "SOUTH_WEST"}.get(d.get("edge"))
+                if e:
+                    k.win.begin_resize_drag(getattr(Gdk.WindowEdge, e), 1, x, y, self.stamp)
+
+    stamp = 0
+
+    def spread(self, d, but):
+        for v in [self.view, *[k.view for k in self.kids.values()], *([self.spare.view] if self.spare else [])]:
+            if v is not but:
+                self.tell(v, d)
+
+    def shell(self, d):
+        if self.con:
+            self.con.call("org.raidpool.Shell", "/org/raidpool/Shell", "org.raidpool.Shell", "Do", GLib.Variant("(s)", (json.dumps(d),)), None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, None)
+
+    def read(self, r, view):
+        try:
+            d = json.loads(r.get_js_value().to_string())
+        except ValueError:
+            return None
+        return d if isinstance(d, dict) and d.pop("token", "") == self.token and (view.get_uri() or "").startswith(URL) else None
+
     def bus(self, _o, r):
         self.con = Gio.bus_get_finish(r)
         self.con.signal_subscribe("org.raidpool.Shell", "org.raidpool.Shell", "Say", "/org/raidpool/Shell", None, Gio.DBusSignalFlags.NONE, self.said)
@@ -113,17 +234,23 @@ class View(Gtk.Application):
 
     def order(self, _m, r):
         """Auftrag der Startseite, etwa: Dieses Programmfenster gehört in die linke Hälfte."""
-        try:
-            d = json.loads(r.get_js_value().to_string())
-        except ValueError:
+        d = self.read(r, self.view)
+        if not d:
             return
-        if not isinstance(d, dict) or d.pop("token", "") != self.token or not self.con or not (self.view.get_uri() or "").startswith(URL):
-            return
-        self.con.call("org.raidpool.Shell", "/org/raidpool/Shell", "org.raidpool.Shell", "Do", GLib.Variant("(s)", (json.dumps(d),)), None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, None)
+        if "open" in d:
+            self.open_kid(d["open"])
+        elif "tell" in d:
+            if k := self.kids.get(d["tell"].get("key")):
+                self.to_kid(k, d["tell"]["d"])
+        elif "all" in d:
+            self.spread(d["all"], self.view)
+        else:
+            self.shell(d)
 
     con = None
 
     def side(self, v, e):
+        self.stamp = e.time
         if e.button not in (8, 9):
             return False
         if e.type == Gdk.EventType.BUTTON_PRESS:

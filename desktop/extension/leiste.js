@@ -132,6 +132,7 @@ export class Leiste {
             this._build();
             this.place();
             this.show();
+            this._shell.repane();
         });
     }
 

@@ -36,12 +36,14 @@ const Pane = GObject.registerClass(class RaidpoolPane extends Shell.GLSLEffect {
 
 /** Fläche aus Glas. Die äußere Größe bleibt stehen, box ist die sichtbare Form darin. */
 export const Glas = GObject.registerClass(class RaidpoolGlas extends St.Widget {
-    _init() {
+    // inside: Das Glas steht selbst zwischen den Fenstern. Dann darf es nie die ganze Gruppe abbilden, das wäre ein Bild von sich selbst ohne Ende
+    _init(inside = false) {
         super._init({reactive: false, clip_to_allocation: true});
         this._in = new St.Widget({reactive: false, clip_to_allocation: true});
-        this._all = new Clutter.Clone({source: global.window_group});
+        this._all = new Clutter.Clone(inside ? {visible: false} : {source: global.window_group});
         this._soft = new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR, radius: 40, brightness: 1});
         this._in.add_child(this._all);
+        this._more = [];
         this._in.add_effect(this._soft);
         this.add_child(this._in);
         this._pane = new Pane();
@@ -55,13 +57,32 @@ export const Glas = GObject.registerClass(class RaidpoolGlas extends St.Widget {
         y -= E;
         w += 2 * E;
         h += 2 * E;
-        this.set({translation_x: -E, translation_y: -E, width: w, height: h});
+        if (!this.get_transition("translation-x"))
+            this.set({translation_x: -E, translation_y: -E});
+        this.set({width: w, height: h});
         this._in.set({x: -m, y: -m, width: w + 2 * m, height: h + 2 * m, visible: look.blur > 0});
         this._all.set({x: m - x, y: m - y});
         this._soft.radius = Math.max(1, Math.round(look.blur * 2 * k));
         this._size = [w, h];
         this._look = look;
         this._k = k;
+    }
+
+    /** Für Fenster: Statt aller Fenster nur die darunter abbilden, sonst sähe das Glas sich selbst. */
+    scene(list, x, y) {
+        const m = this._in.x * -1 - E;
+        while (this._more.length > list.length)
+            this._more.pop().destroy();
+        list.forEach(([a, ax, ay], i) => {
+            const c = this._more[i] ??= (() => {
+                const n = new Clutter.Clone();
+                this._in.add_child(n);
+                return n;
+            })();
+            if (c.source !== a)
+                c.source = a;
+            c.set({x: m + E + E + ax - x, y: m + E + E + ay - y});
+        });
     }
 
     form(box, r) {
