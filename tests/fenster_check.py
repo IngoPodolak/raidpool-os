@@ -1,6 +1,7 @@
 """Ein Fenstersystem für alles: Programme und eigene Fenster in einer echten GNOME-Sitzung ohne Bildschirm.
 Aufruf: tests/fenster_check.sh. Bewegt eine echte Maus und prüft, wo die Fenster danach stehen."""
 import json
+import os
 import subprocess
 import sys
 import time
@@ -92,4 +93,24 @@ w = wins()["Eins"]
 spots = [(w["x"] + dx, w["y"] + dy) for dx in (30, 450, w["w"] - 30) for dy in (60, 300, w["h"] - 30)]
 got = ["Eins" in picked(int(x), int(y)) for x, y in spots]
 is_(f"daneben bleibt das Programm greifbar {got.count(True)}/9", 0 < got.count(True) < 9)
+if os.environ.get("BILD"):
+    call("/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot.Screenshot", "false", "false", os.environ["BILD"].replace(".", "_1."))
+call("/org/raidpool/Shell", "org.raidpool.Shell.Activate", str(wins()["Eins"]["id"]))
+time.sleep(1)
+twice("Eins")   # groß: reicht jetzt bis kurz über die Leiste
+x0 = 700
+move(x0, 1140)
+time.sleep(.3)
+for i in range(30):   # langsam über die Leiste
+    move(x0 + i * 2, 1140)
+    time.sleep(.02)
+time.sleep(1)
+if os.environ.get("BILD"):
+    call("/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot.Screenshot", "false", "false", os.environ["BILD"])
+low = wins()["Eins"]["y"] + wins()["Eins"]["h"]
+is_("vergrößertes Symbol steht vor dem Programm", any("Eins" not in picked(x, int(low) - 3) for x in range(x0 - 40, x0 + 160, 8)))
+move(900, 500)
+time.sleep(1.5)
+print("    ", low, [picked(x, int(low) - 3) for x in range(500, 1400, 100)])
+is_("danach ist es wieder ganz", all("Eins" in picked(x, int(low) - 3) for x in range(500, 1400, 20)))
 sys.exit(1 if BAD else 0)

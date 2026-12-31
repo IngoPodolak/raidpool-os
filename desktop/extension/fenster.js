@@ -11,7 +11,7 @@ import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
-const MAX = 12, TILER = /tiling|tilingshell|gtile/i;
+const MAX = 20, TILER = /tiling|tilingshell|gtile/i;
 const KEYS = {"<Super>Left": "left", "<Super>Right": "right", "<Super>Up": "up", "<Super>Down": "down"};
 
 // Zeichnet ein Fenster mit abgerundeten Löchern und weichem Schatten an deren Rand
@@ -19,18 +19,22 @@ const Holes = GObject.registerClass(class RaidpoolHoles extends Shell.GLSLEffect
     vfunc_build_pipeline() {
         const holes = [...Array(MAX).keys()];
         this.add_glsl_snippet(Shell.SnippetHook?.FRAGMENT ?? Cogl.SnippetHook.FRAGMENT,
-            `uniform vec2 size; ${holes.map(i => `uniform vec4 h${i}; uniform float r${i};`).join(" ")}
+            `uniform vec2 size; uniform vec4 f; uniform float fr; ${holes.map(i => `uniform vec4 h${i}; uniform float r${i};`).join(" ")}
              float away(vec2 p, vec4 h, float r) { vec2 q = abs(p - h.xy - h.zw * .5) - h.zw * .5 + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }`,
             `vec2 p = cogl_tex_coord_in[0].xy * size; float d = 1e5;
              ${holes.map(i => `if (h${i}.z > 0.) d = min(d, away(p, h${i}, r${i}));`).join("\n")}
+             float e = away(p, f, fr);
+             if (f.z > 0. && e > -1. && e <= 0.) cogl_color_out.rgb = mix(cogl_color_out.rgb, vec3(cogl_color_out.a), .13);
              float shade = 1. - .34 * exp(-max(d, 0.) / 16.);
              cogl_color_out = vec4(cogl_color_out.rgb * shade, cogl_color_out.a) * smoothstep(-.6, .6, d);`, false);
     }
 
-    set(w, h, list) {
+    set(w, h, list, rim) {
         this._at ??= {};
         const loc = n => this._at[n] ??= this.get_uniform_location(n);
         this.set_uniform_float(loc("size"), 2, [w, h]);
+        this.set_uniform_float(loc("f"), 4, rim ? rim.slice(0, 4) : [0, 0, 0, 0]);   // der feine Rand des Fensters bleibt auch mit Löchern stehen
+        this.set_uniform_float(loc("fr"), 1, [rim?.[4] ?? 0]);
         for (let i = 0; i < MAX; i++) {
             const r = list[i];
             this.set_uniform_float(loc(`h${i}`), 4, r ? r.slice(0, 4) : [0, 0, 0, 0]);
@@ -132,6 +136,11 @@ export class Fenster {
             this.drop(w);
         this._lay.destroy();
         this._ghost.destroy();
+    }
+
+    // Bildpunkte je Maß der Startseite
+    get scale() {
+        return this._px;
     }
 
     _on(o, s, f) {
@@ -259,6 +268,8 @@ export class Fenster {
                 this._cuts.set(w, {...this._cuts.get(w), over: l.map(r => [m.x + r[0] * this._px, m.y + r[1] * this._px, r[2] * this._px, r[3] * this._px, r[4] * this._px])});
                 this._cut(w);
             }
+            for (const w of this._skins.keys())
+                this._fit(w);
         }
         if (d.look > 0 && d.look * this._px !== this._r) {
             this._r = d.look * this._px;
@@ -399,6 +410,11 @@ export class Fenster {
             k.box.get_parent().set_child_above_sibling(k.box, this._cuts.get(w)?.box ?? a);
     }
 
+    // Liegt an dieser Stelle etwas von der Startseite über dem Programm?
+    _hid(w, [x, y]) {
+        return !!this._cuts.get(w)?.over?.some(r => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]);
+    }
+
     _fit(w) {
         const k = this._skins.get(w), s = this._shell.actor();
         if (!k?.box || !s)
@@ -409,12 +425,14 @@ export class Fenster {
         k.rim.set({width: f.width, height: f.height, visible: !this._cuts.get(w)?.cut});
         for (const {c, g, x, y} of k.ends) {
             const px = x ? f.width - r : 0, py = y ? f.height - r : 0;
-            c.set({x: px, y: py});
             // Liegt an dieser Ecke ein anderes Programm darunter, scheint dieses durch, sonst der Schreibtisch
             const at = [f.x + (x ? f.width - 2 : 2), f.y + (y ? f.height - 2 : 2)], o = under.find(q => {
+                if (this._hid(q, at))
+                    return false;
                 const b = q.get_frame_rect();
                 return at[0] >= b.x && at[0] < b.x + b.width && at[1] >= b.y && at[1] < b.y + b.height;
             }), from = o?.get_compositor_private()?.get_first_child() ?? s, b = o?.get_buffer_rect();
+            c.set({x: px, y: py, visible: !this._hid(w, at)});   // unter einem Fenster der Startseite gibt es keine Ecke zu zeigen
             if (g.source !== from)
                 g.source = from;
             g.set(b ? {x: b.x - f.x - px, y: b.y - f.y - py} : {x: sx - f.x - px, y: sy - f.y - py});
@@ -465,7 +483,8 @@ export class Fenster {
         const s = a.get_first_child();
         c.box.set({x: f.x, y: f.y, width: f.width, height: f.height, scale_x: a.scale_x, scale_y: a.scale_y, translation_x: a.translation_x, translation_y: a.translation_y});
         c.clone.set({x: b.x - f.x, y: b.y - f.y, width: s.width || b.width, height: s.height || b.height});
-        c.effect.set(s.width || b.width, s.height || b.height, over.map(r => [r[0] - b.x, r[1] - b.y, r[2], r[3], r[4] ?? 0]));
+        c.effect.set(s.width || b.width, s.height || b.height, over.map(r => [r[0] - b.x, r[1] - b.y, r[2], r[3], r[4] ?? 0]),
+            this._skins.get(w)?.box ? [f.x - b.x, f.y - b.y, f.width, f.height, Math.round(this._r)] : null);
         const more = rest.slice(1);
         while (c.strips.length > more.length)
             c.strips.pop().destroy();
