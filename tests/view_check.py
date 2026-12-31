@@ -57,6 +57,12 @@ def click(p, *b):
 def work():
     yield 1500
     say("Startseite steht", (yield from until("return !!document.querySelector('#dock .ow')")))
+    print("     Filter im Browser:", (yield from js("return 'filter' in CanvasRenderingContext2D.prototype")), flush=True)
+    yield from js("""window.__t=null;(async()=>{const u=getComputedStyle(document.documentElement).getPropertyValue('--ice').match(/url\\("?(.*?)"?\\)/)[1],i=new Image();i.src=u;await i.decode();
+const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext('2d');x.drawImage(i,0,0);const w=c.width,d=x.getImageData(0,0,w,c.height).data;let m=0;
+for(let k=0;k<d.length-8;k+=4)if((k/4)%w<w-1)m=Math.max(m,Math.abs(d[k+1]-d[k+5]));window.__t=[w,m]})();return 1""")
+    fein = yield from until("return window.__t")
+    say(f"Unschärfe fein und ohne Kanten {fein}", fein and fein[0] >= 1280 and fein[1] < 16)
     yield 1200
     yield from js("document.querySelector('#dock [data-go=files]').click()")
     row = "[...f.querySelectorAll('.fm-dn')].find(e=>e.textContent.includes('%s')&&e.getBoundingClientRect().height)"
