@@ -239,23 +239,23 @@ def empty():
         return False
 
 
-def loaded():
+def loaded(vm=VM, cd="sdb"):
     """So viele Bytes hat die Maschine seit dem Einschalten vom Abbild gelesen."""
-    m = re.search(r"rd_bytes (\d+)", virsh("domblkstat", VM, "sdb", ok=False))
+    m = re.search(r"rd_bytes (\d+)", virsh("domblkstat", vm, cd, ok=False))
     return int(m[1]) if m else 0
 
 
-def press(rounds=3, wait=60):
+def press(rounds=3, wait=60, vm=VM, cd="sdb"):
     """Windows fragt am Anfang nur wenige Sekunden lang nach einer Taste („Press any key to boot from CD“). Deshalb so lange drücken,
     bis es wirklich vom Abbild lädt, und sonst noch einmal von vorn beginnen."""
     for i in range(rounds):
         if i:
-            virsh("reset", VM, ok=False)
-        base, end = loaded(), time.monotonic() + wait
+            virsh("reset", vm, ok=False)
+        base, end = loaded(vm, cd), time.monotonic() + wait
         while time.monotonic() < end:
-            if loaded() - base > BOOT:
+            if loaded(vm, cd) - base > BOOT:
                 return True
-            virsh("send-key", VM, "KEY_SPACE", ok=False)
+            virsh("send-key", vm, "KEY_SPACE", ok=False)
             time.sleep(0.4)
     return False
 

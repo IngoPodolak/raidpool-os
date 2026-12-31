@@ -247,6 +247,10 @@ POWER = {"lock": ["loginctl", "lock-session"], "sleep": ["systemctl", "suspend"]
          "restart": ["systemctl", "reboot"], "off": ["systemctl", "poweroff"]}
 
 
+NOCACHE = """self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== "show" && x !== "bild").map((x) => caches.delete(x)))).then(() => self.clients.claim())));"""
+
+
 class OsStart(server.Start):
     apart = True   # die Google-Anmeldung läuft in Chrome, siehe tube.py
 
@@ -308,6 +312,8 @@ class OsStart(server.Start):
             except Exception as e:
                 logging.warning("%s: %s", q.path, e)
                 return web.json_response({"error": "Das hat nicht geklappt"}, status=500)
+        if q.path == "/sw.js":   # die Startseite liegt hier auf demselben Gerät. Ein Zwischenspeicher würde nach Updates nur die alte Fassung zeigen
+            return web.Response(text=NOCACHE, content_type="text/javascript", headers={"Cache-Control": "no-store"})
         if q.path == "/x/me" and self.sessions.get(q.cookies.get(self.cookie)):
             self.asked = False   # angemeldet. Nach einem Abmelden bleibt der Laptop wieder ohne Server nutzbar
         elif q.path == "/x/me" and not self.asked:
