@@ -2,6 +2,7 @@
 """Startseite auf dem Gerät selbst. Es ist dieselbe wie auf dem Server, dazu kommen Programme, Fenster, Akku, WLAN und Windows.
 Sie läuft als Dienst des angemeldeten Benutzers und ist nur von diesem Gerät aus erreichbar."""
 import asyncio
+import functools
 import getpass
 import hmac
 import json
@@ -13,6 +14,7 @@ import secrets
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "raidpool-os"
@@ -20,6 +22,7 @@ os.environ.setdefault("RPS_DATA", str(HOME / "start"))
 os.environ.setdefault("RPS_PORT", "8790")
 os.environ.setdefault("RPS_INFO_PORT", "8791")
 sys.path.insert(0, os.environ.get("RPOS_START", "/usr/lib/raidpool-os/start"))
+import aiohttp  # noqa: E402
 from aiohttp import web  # noqa: E402
 
 import server  # noqa: E402  (die Startseite)
@@ -35,6 +38,24 @@ CONFIG = Path(os.environ.get("RPOS_CONFIG", "/etc/raidpool-os/config.json"))
 BASE = f"http://localhost:{server.PORT}"
 site = web.TCPSite
 web.TCPSite = lambda runner, _host, port, **k: site(runner, "127.0.0.1", port, **k)
+
+
+async def _named(_session, _ctx, p):
+    """Die Startseite reicht Seiten aus Home Assistant unter ihrer eigenen Adresse durch. Auf dem Server geht das, vom Laptop aus
+    steht ein Vermittler davor (nginx, Cloudflare), und der nimmt nur Anfragen an, die Home Assistant beim richtigen Namen nennen."""
+    if p.url.host in ("localhost", "127.0.0.1"):
+        return
+    if p.headers.get("Host") == urlsplit(BASE).netloc:
+        del p.headers["Host"]   # dann gilt der Name aus der Adresse
+    if p.headers.get("Origin") == BASE:
+        p.headers["Origin"] = str(p.url.origin())
+    if p.headers.get("Referer", "").startswith(BASE):
+        p.headers["Referer"] = str(p.url.origin()) + p.headers["Referer"][len(BASE):]
+
+
+_trace = aiohttp.TraceConfig()
+_trace.on_request_start.append(_named)
+aiohttp.ClientSession = functools.partial(aiohttp.ClientSession, trace_configs=[_trace])
 
 
 def secret(path, value):
