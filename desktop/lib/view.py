@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -39,7 +40,13 @@ class View(Gtk.Application):
         ctx.connect("download-started", self.download)
         jar = ctx.get_cookie_manager()
         jar.set_persistent_storage(str(HOME / "web-cookies.sqlite"), WebKit2.CookiePersistentStorage.SQLITE)
-        self.view = v = WebKit2.WebView.new_with_context(ctx)
+        ucm = WebKit2.UserContentManager()
+        self.token = secrets.token_hex(16)   # eingebettete Seiten dürfen keine Fenster schieben, nur die Startseite selbst kennt das Kennwort
+        ucm.add_script(WebKit2.UserScript.new(f"window.__rp='{self.token}'", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
+        ucm.connect("script-message-received::fenster", self.order)
+        ucm.register_script_message_handler("fenster")
+        self.view = v = WebKit2.WebView(web_context=ctx, user_content_manager=ucm)
+        Gio.bus_get(Gio.BusType.SESSION, None, self.bus)
         s = v.get_settings()
         s.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
         s.set_enable_developer_extras("--debug" in sys.argv)
@@ -94,6 +101,27 @@ class View(Gtk.Application):
                 return jar.add_cookie(c, None, cookie)
             v.load_uri(URL)
         cookie()
+
+    def bus(self, _o, r):
+        self.con = Gio.bus_get_finish(r)
+        self.con.signal_subscribe("org.raidpool.Shell", "org.raidpool.Shell", "Say", "/org/raidpool/Shell", None, Gio.DBusSignalFlags.NONE, self.said)
+
+    def said(self, _c, _s, _p, _i, _n, args):
+        """Nachricht vom Schreibtisch, etwa: Ein Programmfenster wird gezogen."""
+        text = args.unpack()[0].replace("\u2028", " ").replace("\u2029", " ")
+        self.view.evaluate_javascript(f"window.rpWin?.({text})", -1, None, None, None, None)
+
+    def order(self, _m, r):
+        """Auftrag der Startseite, etwa: Dieses Programmfenster gehört in die linke Hälfte."""
+        try:
+            d = json.loads(r.get_js_value().to_string())
+        except ValueError:
+            return
+        if not isinstance(d, dict) or d.pop("token", "") != self.token or not self.con or not (self.view.get_uri() or "").startswith(URL):
+            return
+        self.con.call("org.raidpool.Shell", "/org/raidpool/Shell", "org.raidpool.Shell", "Do", GLib.Variant("(s)", (json.dumps(d),)), None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, None)
+
+    con = None
 
     def side(self, v, e):
         if e.button not in (8, 9):

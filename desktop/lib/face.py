@@ -22,6 +22,8 @@ FIND = ("c97242ce7f2a554e288b50eabd9f5df957e78801/models/face_detection_yunet/fa
 KNOW = ("ba91a3b91d00d76e86540d4013f944bd6b514e39/models/face_recognition_sface/face_recognition_sface_2021dec.onnx", "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79")
 SAME, HITS = 0.50, 2        # strenger als die übliche Grenze von 0,36, dazu zwei verschiedene Bilder
 LIMIT, WINDOW = 5, 600      # nach fünf Fehlversuchen in zehn Minuten nur noch mit Passwort
+NV = b"NV12"   # Manche Kameras liefern ihr Infrarotbild im Farbformat ohne Farbe. Das gilt nur für geprüfte Modelle, sonst käme eine gewöhnliche Kamera durch
+KNOWN = {"413c:c015"}   # Dell UltraSharp WB7022
 GREY = {b"GREY", b"Y8  ", b"Y10 ", b"Y12 ", b"Y16 ", b"Y8I ", b"L8  "}
 
 
@@ -32,8 +34,19 @@ def tell(state, text="", n=0):
     tmp.replace(STATE)
 
 
-def infrared(name, formats):
-    return bool(formats) and (formats <= GREY or bool(re.search(r"\b(IR|infrared)\b", name, re.I)))
+def infrared(name, formats, usb=""):
+    return bool(formats) and ((usb in KNOWN and formats == {NV}) or formats <= GREY or bool(re.search(r"\b(IR|infrared)\b", name, re.I)))
+
+
+def usb(dev):
+    """Kennung am USB-Anschluss, etwa 413c:c015."""
+    d = os.path.realpath(f"/sys/class/video4linux/{os.path.basename(dev)}/device")
+    while d.startswith("/sys/devices/"):
+        try:
+            return f"{Path(d, 'idVendor').read_text().strip()}:{Path(d, 'idProduct').read_text().strip()}".lower()
+        except OSError:
+            d = os.path.dirname(d)
+    return ""
 
 
 def external(dev, name):
@@ -49,7 +62,7 @@ def external(dev, name):
     return False
 
 
-def cams():
+def cams(every=False):
     """Infrarot-Kameras für Windows Hello, erkennbar daran, dass sie nur Graustufen liefern. Eine angesteckte steht vorn.
     Es schaut immer nur eine: die angesteckte, und unterwegs die eingebaute."""
     l = []
@@ -73,8 +86,10 @@ def cams():
                     break
                 fm.add(bytes(f[44:48]))
             name = cap[16:48].split(b"\0")[0].decode(errors="replace")
-            if infrared(name, fm):
-                l.append({"dev": dev, "name": name, "ext": external(dev, name)})
+            i = usb(dev)
+            ir = infrared(name, fm, i)
+            if ir or (every and fm):
+                l.append({"dev": dev, "name": name, "ext": external(dev, name), "plain": ir and fm == {NV}, **({"ir": ir, "usb": i, "fm": sorted(x.decode(errors="replace").strip() for x in fm)} if every else {})})
         except OSError:
             continue
         finally:
@@ -142,6 +157,8 @@ def frames(l, end):
                 ok, im = c.read()
                 if ok:
                     got = True
+                    if cam.get("plain") and colour(im):   # doch ein Farbbild: diese Kamera ist zum Anmelden nicht geeignet
+                        break
                     yield cam, im
                 elif not got and time.monotonic() - t0 > 1.5:
                     break
@@ -151,6 +168,14 @@ def frames(l, end):
             c.release()
         if got:
             return
+
+
+def colour(im):
+    """Hat das Bild Farbe? Ein Infrarotbild hat keine."""
+    if im is None or im.ndim < 3 or im.shape[2] < 3:
+        return False
+    a = im[::8, ::8].astype("int16")
+    return bool(abs(a[:, :, 0] - a[:, :, 1]).mean() > 2 or abs(a[:, :, 1] - a[:, :, 2]).mean() > 2)
 
 
 def known(f):

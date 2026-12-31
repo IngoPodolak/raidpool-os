@@ -1,0 +1,374 @@
+// Programmfenster und die Fenster der Startseite sind ein System. Die Startseite entscheidet, wohin ein Fenster kommt (wm.js).
+// Hier steht nur, was der Schreibtisch dafür tun muss: Ziehen melden, Plätze setzen, Vorschau zeichnen und
+// Programmfenster dort ausschneiden, wo ein Fenster der Startseite, die Leiste oder ein Menü darüberliegt.
+import Clutter from "gi://Clutter";
+import Cogl from "gi://Cogl";
+import Gio from "gi://Gio";
+import GLib from "gi://GLib";
+import GObject from "gi://GObject";
+import Meta from "gi://Meta";
+import Shell from "gi://Shell";
+import St from "gi://St";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
+
+const MAX = 12, TILER = /tiling|tilingshell|gtile/i;
+const KEYS = {"<Super>Left": "left", "<Super>Right": "right", "<Super>Up": "up", "<Super>Down": "down"};
+
+// Zeichnet ein Fenster mit abgerundeten Löchern und weichem Schatten an deren Rand
+const Holes = GObject.registerClass(class RaidpoolHoles extends Shell.GLSLEffect {
+    vfunc_build_pipeline() {
+        const holes = [...Array(MAX).keys()];
+        this.add_glsl_snippet(Shell.SnippetHook?.FRAGMENT ?? Cogl.SnippetHook.FRAGMENT,
+            `uniform vec2 size; ${holes.map(i => `uniform vec4 h${i}; uniform float r${i};`).join(" ")}
+             float away(vec2 p, vec4 h, float r) { vec2 q = abs(p - h.xy - h.zw * .5) - h.zw * .5 + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }`,
+            `vec2 p = cogl_tex_coord_in[0].xy * size; float d = 1e5;
+             ${holes.map(i => `if (h${i}.z > 0.) d = min(d, away(p, h${i}, r${i}));`).join("\n")}
+             float shade = 1. - .34 * exp(-max(d, 0.) / 16.);
+             cogl_color_out = vec4(cogl_color_out.rgb * shade, cogl_color_out.a) * smoothstep(-.6, .6, d);`, false);
+    }
+
+    set(w, h, list) {
+        this._at ??= {};
+        const loc = n => this._at[n] ??= this.get_uniform_location(n);
+        this.set_uniform_float(loc("size"), 2, [w, h]);
+        for (let i = 0; i < MAX; i++) {
+            const r = list[i];
+            this.set_uniform_float(loc(`h${i}`), 4, r ? r.slice(0, 4) : [0, 0, 0, 0]);
+            this.set_uniform_float(loc(`r${i}`), 1, [r ? Math.min(r[4], r[2] / 2, r[3] / 2) : 0]);
+        }
+        this.queue_repaint();
+    }
+});
+
+// Tut nichts. Aber was unter einem Fenster mit Effekt liegt, zeichnet der Schreibtisch immer mit, auch dort, wo er es für verdeckt hält
+const Open = GObject.registerClass(class RaidpoolOpen extends Clutter.Effect {});
+
+// Was von einem Rechteck übrig bleibt, wenn man ein anderes herausnimmt
+const minus = (a, b) => {
+    const x = Math.max(a[0], b[0]), y = Math.max(a[1], b[1]), X = Math.min(a[0] + a[2], b[0] + b[2]), Y = Math.min(a[1] + a[3], b[1] + b[3]);
+    if (X - x < 1 || Y - y < 1)
+        return null;
+    return [[a[0], a[1], a[2], y - a[1]], [a[0], Y, a[2], a[1] + a[3] - Y], [a[0], y, x - a[0], Y - y], [X, y, a[0] + a[2] - X, Y - y]].filter(r => r[2] > 1 && r[3] > 1);
+};
+
+export class Fenster {
+    constructor(shell) {
+        this._shell = shell;
+        this._ids = [];
+        this._cuts = new Map();   // Fenster -> {over, box, effect, strips}
+        this._watch = new Map();
+        this._keys = new Map();
+        this._px = 1;
+        this._grab = null;
+        this._on(global.display, "grab-op-begin", (...a) => this._begin(...a));
+        this._on(global.display, "grab-op-end", (...a) => this._end(...a));
+        this._on(Main.extensionManager, "extension-state-changed", (_m, e) => this._noTiler(e));
+        this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._idle = 0;
+            for (const e of Main.extensionManager._extensions?.values?.() ?? [])
+                this._noTiler(e);
+            return GLib.SOURCE_REMOVE;
+        });
+        // Andocken von GNOME aus, sonst mischen sich zwei Systeme ein
+        const set = (schema, f) => {
+            try {
+                if (Gio.SettingsSchemaSource.get_default().lookup(schema, true))
+                    f(new Gio.Settings({schema_id: schema}));
+            } catch (e) {
+                logError(e, schema);
+            }
+        };
+        set("org.gnome.mutter", s => s.get_boolean("edge-tiling") && s.set_boolean("edge-tiling", false));
+        set("org.gnome.mutter.keybindings", s => ["toggle-tiled-left", "toggle-tiled-right"].forEach(k => s.set_strv(k, [])));
+        set("org.gnome.desktop.wm.keybindings", s => {
+            for (const k of ["maximize", "unmaximize"])
+                s.set_strv(k, s.get_strv(k).filter(x => !(x in KEYS)));
+        });
+        for (const [k, v] of Object.entries(KEYS)) {
+            const a = global.display.grab_accelerator(k, Meta.KeyBindingFlags.NONE);
+            if (a !== Meta.KeyBindingAction.NONE) {
+                Main.wm.allowKeybinding(Meta.external_binding_name_for_action(a), Shell.ActionMode.NORMAL);
+                this._keys.set(a, v);
+            }
+        }
+        this._on(global.display, "accelerator-activated", (_d, a) => this._keys.has(a) && this._tell({k: "key", key: this._keys.get(a)}));
+        this._lay = new St.Widget({visible: false, reactive: false});
+        this._ghost = new St.Widget({visible: false, reactive: false});
+        Main.layoutManager.uiGroup.add_child(this._ghost);
+        Main.layoutManager.uiGroup.add_child(this._lay);
+    }
+
+    destroy() {
+        if (this._idle)
+            GLib.source_remove(this._idle);
+        this._stop();
+        for (const a of this._keys.keys())
+            global.display.ungrab_accelerator(a);
+        for (const [o, id] of this._ids)
+            o.disconnect(id);
+        for (const w of [...this._watch.keys()])
+            this.drop(w);
+        this._lay.destroy();
+        this._ghost.destroy();
+    }
+
+    _on(o, s, f) {
+        this._ids.push([o, o.connect(s, f)]);
+    }
+
+    _tell(d) {
+        this._shell.tell(d);
+    }
+
+    _noTiler(e) {
+        if (!e?.uuid || !TILER.test(e.uuid) || e.uuid === this._shell.uuid || e.state !== 1)
+            return;
+        try {
+            Main.extensionManager.disableExtension(e.uuid);
+        } catch (x) {
+            logError(x, e.uuid);
+        }
+    }
+
+    // ---------- Fenster kennenlernen
+    add(w) {
+        if (this._watch.has(w))
+            return;
+        const ids = ["position-changed", "size-changed"].map(s => w.connect(s, () => this._moved(w)));
+        for (const s of ["notify::minimized", "notify::maximized-horizontally", "notify::fullscreen", "notify::title"])
+            ids.push(w.connect(s, () => this._shell.changed()));
+        ids.push(w.connect("unmanaging", () => this.drop(w)));
+        this._watch.set(w, ids);
+    }
+
+    drop(w) {
+        this._uncut(w);
+        for (const id of this._watch.get(w) ?? [])
+            w.disconnect(id);
+        this._watch.delete(w);
+        this._cuts.delete(w);
+    }
+
+    info(w) {
+        const r = w.get_frame_rect(), k = this._px, m = Main.layoutManager.primaryMonitor ?? {x: 0, y: 0};
+        return {out: w.get_monitor() !== global.display.get_primary_monitor(), x: (r.x - m.x) / k, y: (r.y - m.y) / k, w: r.width / k, h: r.height / k, max: w.get_maximized() === Meta.MaximizeFlags.BOTH, full: w.is_fullscreen(), fix: !w.resizeable};
+    }
+
+    _moved(w) {
+        const g = w._raidpoolGlide;
+        if (g) {
+            w._raidpoolGlide = null;
+            this._glide(w, g);
+        }
+        this._cut(w);
+    }
+
+    // Zeiger in den Maßen der Startseite
+    _spot(x, y) {
+        const m = Main.layoutManager.primaryMonitor ?? {x: 0, y: 0};
+        return {px: (x - m.x) / this._px, py: (y - m.y) / this._px};
+    }
+
+    // ---------- Ziehen: Der Zeiger geht an die Startseite, sie sagt, was zu zeichnen ist
+    _begin(_d, w, op) {
+        const kind = op & ~1024;   // „frei verschieben“ ist nur ein Zusatz
+        if (!w || !this._watch.has(w))
+            return;
+        const move = kind === Meta.GrabOp.MOVING || kind === Meta.GrabOp.KEYBOARD_MOVING;
+        this._stop();
+        this._grab = {w, move, at: "", timer: 0};
+        if (!move)
+            return;
+        const step = k => {
+            const [x, y] = global.get_pointer(), at = `${x},${y}`;
+            if (k === "move" && at === this._grab.at)
+                return;
+            this._grab.at = at;
+            this._tell({k, id: w.get_id(), ...this._spot(x, y), ...this.info(w)});
+        };
+        step("grab");
+        this._grab.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+            step("move");
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _stop() {
+        if (this._grab?.timer)
+            GLib.source_remove(this._grab.timer);
+        this._grab = null;
+    }
+
+    _end(_d, w) {
+        const g = this._grab;
+        if (!g || g.w !== w)
+            return;
+        this._stop();
+        const [x, y] = global.get_pointer();
+        this._tell({k: g.move ? "drop" : "sized", id: w.get_id(), ...this._spot(x, y), ...this.info(w)});
+        if (!g.move)
+            return;
+        this._draw(null);
+        this._shadow(null);
+    }
+
+    // ---------- Aufträge der Startseite
+    run(d, find) {
+        const s = this._shell.frame();
+        if (s && d.iw > 0)
+            this._px = s.width / d.iw;
+        for (const p of d.place ?? []) {
+            const w = find(p.id);
+            if (w)
+                this._place(w, p);
+        }
+        if (d.cut) {
+            const m = Main.layoutManager.primaryMonitor;
+            for (const w of this._watch.keys()) {
+                const l = d.cut[w.get_id()] ?? [];
+                this._cuts.set(w, {...this._cuts.get(w), over: l.map(r => [m.x + r[0] * this._px, m.y + r[1] * this._px, r[2] * this._px, r[3] * this._px, r[4] * this._px])});
+                this._cut(w);
+            }
+        }
+        if ("lay" in d)
+            this._draw(d.lay);
+        if ("ghost" in d)
+            this._shadow(d.ghost);
+        find(d.act)?.activate(global.get_current_time());
+        find(d.min)?.minimize();
+        find(d.close)?.delete(global.get_current_time());
+    }
+
+    _place(w, p) {
+        const k = this._px, m = Main.layoutManager.primaryMonitor, [x, y, W, H] = [m.x + p.x * k, m.y + p.y * k, p.w * k, p.h * k].map(Math.round), a = w.get_frame_rect();
+        if (w.is_fullscreen())
+            return;
+        if (w.get_maximized())
+            w.unmaximize(Meta.MaximizeFlags.BOTH);
+        if (a.x === x && a.y === y && a.width === W && a.height === H)
+            return;
+        w._raidpoolGlide = p.glide && !w.minimized && St.Settings.get().enable_animations ? a : null;
+        w.move_resize_frame(true, x, y, W, H);
+    }
+
+    _glide(w, a) {
+        const act = w.get_compositor_private(), b = w.get_frame_rect();
+        if (!act || !b.width || !b.height)
+            return;
+        act.remove_all_transitions();
+        act.set_pivot_point(0, 0);
+        act.set({scale_x: a.width / b.width, scale_y: a.height / b.height, translation_x: a.x - b.x, translation_y: a.y - b.y});
+        act.ease({scale_x: 1, scale_y: 1, translation_x: 0, translation_y: 0, duration: 380, mode: Clutter.AnimationMode.EASE_OUT_QUINT, onStopped: () => {
+            act.set({scale_x: 1, scale_y: 1, translation_x: 0, translation_y: 0});
+            this._cut(w);
+        }});
+    }
+
+    // Auswahl der Aufteilungen, genau dort und so, wie die Startseite sie zeigt, aber über den Programmen
+    _draw(l) {
+        const L = this._lay, m = Main.layoutManager.primaryMonitor, k = this._px;
+        if (!l) {
+            if (L.visible)
+                L.ease({opacity: 0, translation_y: -30 * k, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => L.hide()});
+            this._cells = "";
+            return;
+        }
+        const key = JSON.stringify(l.cells.map(c => c.slice(0, 4)));
+        if (key !== this._cells) {
+            this._cells = key;
+            L.destroy_all_children();
+            for (const c of l.cells)
+                L.add_child(new St.Widget({x: Math.round(c[0] * k), y: Math.round(c[1] * k), width: Math.round(c[2] * k), height: Math.round(c[3] * k)}));
+            L.style = `background-color: ${l.bg}; border-radius: ${l.r * k}px; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 ${12 * k}px ${40 * k}px rgba(0,0,0,.5);`;
+        }
+        L.get_children().forEach((c, i) => c.style = `border-radius: ${8 * k}px; background-color: ${l.cells[i][4] ? l.accent : l.cell};`);
+        L.set_size(Math.round(l.w * k), Math.round(l.h * k));
+        const x = Math.round(m.x + l.x * k), y = Math.round(m.y + l.y * k);
+        if (!L.visible || L.opacity < 20) {
+            L.remove_all_transitions();
+            L.set({visible: true, opacity: 0, x, y, translation_y: -30 * k});
+        }
+        Main.layoutManager.uiGroup.set_child_above_sibling(L, null);
+        L.x = x;
+        L.ease({y, opacity: 255, translation_y: 0, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_QUINT});
+    }
+
+    _shadow(r) {
+        const g = this._ghost, m = Main.layoutManager.primaryMonitor, k = this._px;
+        if (!r) {
+            if (g.visible)
+                g.ease({opacity: 0, duration: 140, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => g.hide()});
+            return;
+        }
+        const b = {x: Math.round(m.x + r.x * k), y: Math.round(m.y + r.y * k), width: Math.round(r.w * k), height: Math.round(r.h * k)};
+        if (!g.visible || g.opacity < 20) {
+            g.remove_all_transitions();
+            g.style = `background-color: ${r.fill}; border: ${Math.max(2, Math.round(3 * k))}px solid ${r.accent}; border-radius: ${r.r * k}px;`;
+            g.set({visible: true, opacity: 0, x: b.x + b.width * .06, y: b.y + b.height * .06, width: b.width * .88, height: b.height * .88});
+        }
+        g.ease({...b, opacity: 255, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_QUINT});
+    }
+
+    // ---------- Ausschneiden
+    _uncut(w) {
+        const c = this._cuts.get(w), a = w.get_compositor_private();
+        if (!c?.cut)
+            return;
+        a?.remove_clip();
+        a?.remove_effect_by_name("raidpool");
+        c.box?.destroy();
+        for (const s of c.strips ?? [])
+            s.destroy();
+        Object.assign(c, {cut: false, box: null, effect: null, strips: []});
+    }
+
+    _cut(w) {
+        const c = this._cuts.get(w), a = w.get_compositor_private();
+        if (!a || !c)
+            return;
+        const b = w.get_buffer_rect(), f = w.get_frame_rect(), full = [f.x, f.y, f.width, f.height];
+        const over = w.is_fullscreen() || w.minimized ? [] : c.over.filter(r => minus(full, r)).slice(0, MAX);
+        if (!over.length)
+            return this._uncut(w);
+        let rest = [full];
+        for (const r of over)
+            rest = rest.flatMap(x => minus(x, r) ?? [x]);
+        rest.sort((x, y) => y[2] * y[3] - x[2] * x[3]);
+        // Das größte freie Stück bleibt das echte Fenster und bekommt die Maus. Der Rest ist ein Abbild; ein Klick darauf holt das Fenster nach vorn
+        const main = rest[0] ?? [f.x, f.y, 0, 0];
+        a.set_clip(main[0] - b.x, main[1] - b.y, main[2], main[3]);
+        if (!c.box) {
+            const from = a.get_first_child();
+            a.add_effect_with_name("raidpool", new Open());
+            c.box = new St.Widget({reactive: false, clip_to_allocation: true});
+            c.clone = new Clutter.Clone({source: from});
+            c.effect = new Holes();
+            c.clone.add_effect(c.effect);
+            c.box.add_child(c.clone);
+            a.get_parent().add_child(c.box);
+            c.strips = [];
+        }
+        a.get_parent().set_child_above_sibling(c.box, a);
+        const s = a.get_first_child();
+        c.box.set({x: f.x, y: f.y, width: f.width, height: f.height, scale_x: a.scale_x, scale_y: a.scale_y, translation_x: a.translation_x, translation_y: a.translation_y});
+        c.clone.set({x: b.x - f.x, y: b.y - f.y, width: s.width || b.width, height: s.height || b.height});
+        c.effect.set(s.width || b.width, s.height || b.height, over.map(r => [r[0] - b.x, r[1] - b.y, r[2], r[3], r[4] ?? 0]));
+        const more = rest.slice(1);
+        while (c.strips.length > more.length)
+            c.strips.pop().destroy();
+        while (c.strips.length < more.length) {
+            const t = new St.Widget({reactive: true});
+            t.connect("button-press-event", () => {
+                w.activate(global.get_current_time());
+                return Clutter.EVENT_STOP;
+            });
+            a.get_parent().add_child(t);
+            c.strips.push(t);
+        }
+        more.forEach((r, i) => {
+            c.strips[i].set({x: r[0], y: r[1], width: r[2], height: r[3]});
+            a.get_parent().set_child_above_sibling(c.strips[i], a);
+        });
+        c.cut = true;
+    }
+}

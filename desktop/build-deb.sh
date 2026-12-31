@@ -182,9 +182,10 @@ picture-options='zoom'
 primary-color='#0b0f18'
 [org.gnome.mutter:raidpool]
 attach-modal-dialogs=false
+edge-tiling=false
 [org.gnome.shell:raidpool]
 welcome-dialog-last-shown-version='9999'
-enabled-extensions=['raidpool-shell@raidpool', 'zorin-tiling-shell@zorinos.com']
+enabled-extensions=['raidpool-shell@raidpool']
 [com.ubuntu.update-notifier:raidpool]
 no-show-notifications=true
 regular-auto-launch-interval=3650

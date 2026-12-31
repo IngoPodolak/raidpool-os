@@ -400,3 +400,18 @@ def test_claude(tmp_path, monkeypatch):
         raise AssertionError
     except ValueError:
         assert claude.APP.read_text() == "kaputt" and not claude.ON.exists()
+
+
+def test_geraete(tmp_path):
+    """Kameras und Fingerleser: Farbformat zählt nur bei geprüften Modellen als Infrarot, Tastfelder sind keine Leser."""
+    sys.path.insert(0, str(ROOT / "desktop/lib"))
+    import face, geraete  # noqa: E401
+    assert face.infrared("Dell Webcam WB7022", {b"NV12"}, "413c:c015") and not face.infrared("Dell Webcam WB7022", {b"MJPG", b"NV12"}, "413c:c015")
+    assert not face.infrared("Webcam", {b"NV12"}, "1234:5678") and face.infrared("Integrated IR", {b"YUYV"}) and face.infrared("x", {b"GREY"})
+    for n, (v, p, name) in enumerate([("0a5c", "5843", "58200"), ("0a5c", "21e8", "Bluetooth"), ("06cb", "00f9", ""), ("04f3", "3000", "Touchpad"), ("27c6", "533c", "")]):
+        d = tmp_path / f"1-{n}"
+        d.mkdir()
+        for k, x in (("idVendor", v), ("idProduct", p), ("product", name)):
+            (d / k).write_text(x + "\n")
+    l = geraete.fingers(tmp_path)
+    assert [x["id"] for x in l] == ["0a5c:5843", "06cb:00f9", "27c6:533c"] and l[0]["pkg"] and not l[2]["pkg"]

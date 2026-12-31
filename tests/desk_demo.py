@@ -42,7 +42,7 @@ CL = {"have": False, "app": "claude-desktop.desktop", "job": "", "look": False}
 o.claude = type("C", (), {"state": staticmethod(lambda: CL), "look": staticmethod(lambda on: CL.update(look=on))})
 
 
-async def hello(): return {"cams": [{"n": "Webcam 4K", "ext": True}, {"n": "Integrated Webcam", "ext": False}], "face": ["Integrated Webcam"], "job": {"state": ""}, "finger": True, "fingers": 2}  # noqa: E704
+async def hello(): return {"cams": [{"n": "Webcam 4K", "ext": True}, {"n": "Integrated Webcam", "ext": False}], "face": ["Integrated Webcam"], "job": {"state": ""}, "finger": True, "fingers": 2, "readers": [{"id": "0a5c:5843", "n": "Leser", "pkg": "x"}], "driver": "", "seen": [{"n": "Webcam 4K", "id": "413c:c015", "fm": ["MJPG", "NV12"], "ir": False}, {"n": "Webcam 4K", "id": "413c:c015", "fm": ["NV12"], "ir": True}]}  # noqa: E704
 o.hello = hello
 
 

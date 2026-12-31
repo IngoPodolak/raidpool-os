@@ -50,6 +50,18 @@ def claude(_):
         run("usermod", "-aG", "kvm", u)
 
 
+def finger(_):
+    """Treiber für den Fingerabdruckleser, passend zu dem, was im Gerät steckt."""
+    import geraete
+    pkg = sorted({x["pkg"] for x in geraete.fingers() if x["pkg"]})
+    if not pkg:
+        raise ValueError("Für diesen Leser ist kein Treiber bekannt")
+    run("add-apt-repository", "-y", geraete.SOURCE)
+    run("apt-get", *WAIT, "update", "-q")
+    run("apt-get", *WAIT, "install", "-yq", "fprintd", "libpam-fprintd", *pkg)
+    subprocess.run(["systemctl", "try-restart", "fprintd.service"], check=False)
+
+
 def asset(rel, pattern):
     a = next(x for x in rel["assets"] if re.search(pattern, x["name"]))
     return a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:")
@@ -124,7 +136,7 @@ def apt(a):
     run("apt-get", *WAIT, "install", "-yq", *a["pkg"])
 
 
-HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "craft": craft, "brave": brave, "claude": claude, "swap": swap, "flatpak": flatpak, "apt": apt}
+HOW = {"chrome": chrome, "artcraft": artcraft, "avatar": avatar, "whatsapp": whatsapp, "craft": craft, "brave": brave, "claude": claude, "finger": finger, "swap": swap, "flatpak": flatpak, "apt": apt}
 
 
 def migrate():
@@ -141,7 +153,7 @@ def migrate():
     LIST.write_text(json.dumps({"apps": l}, ensure_ascii=False))
 
 
-ADD = {"claude": {"id": "claude", "n": "Claude", "how": "claude"}}   # nur das lässt sich vom Marktplatz aus starten
+ADD = {"claude": {"id": "claude", "n": "Claude", "how": "claude"}, "finger": {"id": "finger", "n": "Treiber für den Fingerabdruckleser", "how": "finger"}}   # nur das lässt sich vom Marktplatz aus starten
 
 
 def add(i):

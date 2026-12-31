@@ -7,6 +7,7 @@ import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
+import {Fenster} from "./fenster.js";
 
 const START = "raidpool-start", BAR = 116;
 const IFACE = `<node><interface name="org.raidpool.Shell">
@@ -17,7 +18,9 @@ const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="Home"/>
 <method name="Ready"/>
 <method name="Look"><arg type="b" direction="out"/></method>
+<method name="Do"><arg type="s" direction="in"/></method>
 <signal name="Changed"/>
+<signal name="Say"><arg type="s"/></signal>
 </interface></node>`;
 
 export default class RaidpoolShell extends Extension {
@@ -44,6 +47,7 @@ export default class RaidpoolShell extends Extension {
         this._on(global.display, "notify::focus-window", () => this._changed());
         this._on(global.window_manager, "destroy", () => this._changed());
         this._on(global.window_manager, "minimize", () => this._changed());
+        this._wins = new Fenster(this);
         for (const a of global.get_window_actors())
             this._adopt(a.meta_window);
         this._bus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
@@ -55,6 +59,11 @@ export default class RaidpoolShell extends Extension {
     }
 
     disable() {
+        this._wins.destroy();
+        this._wins = null;
+        if (this._soon)
+            GLib.source_remove(this._soon);
+        this._soon = 0;
         if (this._wait)
             GLib.source_remove(this._wait);
         this._wait = 0;
@@ -85,6 +94,33 @@ export default class RaidpoolShell extends Extension {
 
     _changed() {
         this._bus?.emit_signal("Changed", null);
+        if (this._soon)
+            return;
+        this._soon = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 30, () => {
+            this._soon = 0;
+            this.tell({k: "list", list: this._list()});
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    changed() {
+        this._changed();
+    }
+
+    // Nachricht an die Startseite, ihr Fenster hört auf dem Bus mit
+    tell(d) {
+        this._bus?.emit_signal("Say", new GLib.Variant("(s)", [JSON.stringify(d)]));
+    }
+
+    frame() {
+        return this._start?.get_frame_rect();
+    }
+
+    Do(s) {
+        const d = JSON.parse(s);
+        this._wins?.run(d, id => id ? this._find(id) : null);
+        if (d.hello)
+            this._changed();
     }
 
     _isStart(w) {
@@ -96,6 +132,7 @@ export default class RaidpoolShell extends Extension {
             if (this._start === w || !this._isStart(w))
                 return;
             this._start = w;
+            this._wins?.drop(w);
             this._veil();
             w.stick();
             this._on(w, "raised", () => w.lower());
@@ -212,8 +249,15 @@ export default class RaidpoolShell extends Extension {
     }
 
     List() {
+        return JSON.stringify(this._list());
+    }
+
+    _list() {
         const f = global.display.focus_window;
-        return JSON.stringify(this._windows().map(({w, app}) => ({id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized})));
+        return this._windows().map(({w, app}) => {
+            this._wins?.add(w);
+            return {...this._wins?.info(w), id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized};
+        });
     }
 
     Activate(id) {

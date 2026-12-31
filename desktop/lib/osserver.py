@@ -32,6 +32,7 @@ sys.path.insert(0, str(HERE))
 from face import DIR as FACES, STATE as FACE, cams  # noqa: E402
 import screen  # noqa: E402
 import claude  # noqa: E402
+import geraete  # noqa: E402
 from pc import Pc  # noqa: E402
 from stand import ID, stands  # noqa: E402
 from start import start  # noqa: E402
@@ -116,7 +117,8 @@ async def hello():
         job = {"state": ""}
     _, fp = await sh("gdbus", "call", "--system", "-d", "net.reactivated.Fprint", "-o", "/net/reactivated/Fprint/Manager", "-m", "net.reactivated.Fprint.Manager.GetDevices")
     fingers = (await sh("fprintd-list", me))[1] if "Device/" in fp else ""
-    return {"cams": [{"n": c["name"], "ext": c["ext"]} for c in await asyncio.to_thread(cams)], "face": read(FACES / f"{me}.cams", []), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
+    every = await asyncio.to_thread(cams, True)
+    return {"cams": [{"n": c["name"], "ext": c["ext"]} for c in every if c["ir"]], "seen": [{"n": c["name"], "id": c["usb"], "fm": c["fm"], "ir": c["ir"]} for c in every], "readers": geraete.fingers(), "driver": read("/run/raidpool-add-finger.json", {"state": ""})["state"], "face": read(FACES / f"{me}.cams", []), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
 
 
 def browser():
@@ -395,7 +397,10 @@ class OsStart(server.Start):
                 elif d["do"] != "install" or (await sh("systemctl", "start", "--no-block", "raidpool-add@claude.service"))[0]:
                     raise ValueError("Programme darf nur ein Benutzer mit Verwaltungsrechten installieren")
             elif path == "hello":
-                if d["do"] == "finger":
+                if d["do"] == "driver":
+                    if (await sh("systemctl", "start", "--no-block", "raidpool-add@finger.service"))[0]:
+                        raise ValueError("Treiber darf nur ein Benutzer mit Verwaltungsrechten installieren")
+                elif d["do"] == "finger":
                     await asyncio.to_thread(start, "gnome-control-center", "system", "users")
                 else:   # fragt vorher nach dem Passwort, damit niemand am offenen Laptop sein eigenes Gesicht anlernt
                     unit = {"learn": "raidpool-face", "forget": "raidpool-faceoff"}[d["do"]]
