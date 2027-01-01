@@ -44,7 +44,7 @@ if k := os.environ.get("SKAL"):   # Größe der Anzeige in Prozent, wie auf dem 
     time.sleep(4)
 is_("Ohne Avatar kein Symbol", js("String(L._face.get_parent())") == "null")
 run = Path(T, "avatar.sh")
-run.write_text(f"#!/bin/sh\ncd {AV}\nexport XDG_SESSION_TYPE=wayland AVATAR_TEST_STAY=1 XDG_CURRENT_DESKTOP=raidpool:GNOME\nexec node test/fake.js {T}/av node_modules/electron/dist/electron . --no-sandbox --hidden --lang=de \"$@\" >{T}/av.log 2>&1\n")
+run.write_text(f"#!/bin/sh\ncd {AV}\nexport XDG_SESSION_TYPE=wayland AVATAR_TEST_STAY=1 XDG_CURRENT_DESKTOP=raidpool:GNOME\nexec node test/fake.js {T}/av node_modules/electron/dist/electron . --no-sandbox --hidden --lang=de {os.environ.get('EXTRA', '')} \"$@\" >{T}/av.log 2>&1\n")
 run.chmod(0o755)
 d = Path(os.environ["XDG_DATA_HOME"], "applications")
 d.mkdir(parents=True, exist_ok=True)
