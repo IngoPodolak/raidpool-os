@@ -15,6 +15,8 @@ import {behind, forget, scenery} from "./glas.js";
 import {Leiste} from "./leiste.js";
 
 const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.get_user_cache_dir(), "raidpool-os", "leiste.json"]);
+// Programme, die ganz ohne Startseite laufen. Ihr Fenster ist ebenso rund und durchsichtig
+const NATIV = {"org.raidpool.Dateien": {key: "files", nativ: true}};
 const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="List"><arg type="s" direction="out"/></method>
 <method name="Activate"><arg type="t" direction="in"/></method>
@@ -305,7 +307,7 @@ export default class RaidpoolShell extends Extension {
 
     /** Eigenes Programm der Startseite in einem echten Fenster? Der Weg im Bus gehört fest zu einem Fenster. */
     own(w) {
-        return this._own.get(w.get_gtk_window_object_path());
+        return this._own.get(w.get_gtk_window_object_path()) ?? NATIV[w.get_wm_class()];
     }
 
     windows() {
@@ -566,7 +568,7 @@ export default class RaidpoolShell extends Extension {
         const f = global.display.focus_window;
         return this._windows().map(({w, app}) => {
             this._wins?.add(w);
-            return {...this._wins?.info(w), own: this.own(w) && {key: this.own(w).key, id: this.own(w).id}, pin: !!w._raidpoolPin, id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized};
+            return {...this._wins?.info(w), own: this.own(w) && !this.own(w).nativ && {key: this.own(w).key, id: this.own(w).id}, pin: !!w._raidpoolPin, id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized};
         });
     }
 

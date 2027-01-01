@@ -1,0 +1,37 @@
+// Programme von RAIDPool OS: eigenständig, ohne Browser und ohne Server
+#include "bilder.h"
+#include "film.h"
+#include "ordner.h"
+#include <QElapsedTimer>
+#include <QFontDatabase>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickWindow>
+
+int main(int argc, char **argv) {
+    QElapsedTimer uhr;
+    uhr.start();
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);   // das Videobild braucht dieselbe Technik
+    QQuickWindow::setDefaultAlphaBuffer(true);
+    QGuiApplication app(argc, argv);
+    const QStringList a = app.arguments();
+    const bool player = a.value(1) == "player";
+    app.setApplicationDisplayName(player ? "Player" : "Dateien");
+    app.setDesktopFileName(player ? "org.raidpool.Player" : "org.raidpool.Dateien");
+    app.setFont(QFont("Roboto"));
+    qmlRegisterType<Film>("RAIDPool", 1, 0, "Film");
+    qmlRegisterType<Ordner>("RAIDPool", 1, 0, "Ordner");
+    QQmlApplicationEngine e;
+    e.addImageProvider("mdi", new Zeichen);
+    e.rootContext()->setContextProperty("start", a.value(2));
+    e.load(player ? QUrl("qrc:/qml/Player.qml") : QUrl("qrc:/qml/Dateien.qml"));
+    if (e.rootObjects().isEmpty()) return 1;
+    if (qEnvironmentVariableIsSet("RAIDPOOL_MESSEN")) {
+        auto *w = qobject_cast<QQuickWindow *>(e.rootObjects().first());
+        QObject::connect(w, &QQuickWindow::frameSwapped, &app, [&uhr] { static bool da = false; if (!da) { da = true; fprintf(stderr, "erstes Bild nach %lld ms\n", uhr.elapsed()); } });
+        if (auto *f = w->findChild<Film *>()) QObject::connect(f, &Film::bereitChanged, &app, [&uhr, f] { static bool da = false; if (!da) { da = true; fprintf(stderr, "Video laeuft nach %lld ms  %s\n", uhr.elapsed(), qPrintable(f->property("technik").toString())); } });
+    }
+    return app.exec();
+}
