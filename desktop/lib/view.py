@@ -38,6 +38,11 @@ def codecs():
         "const p=HTMLMediaElement.prototype,q=p.canPlayType;p.canPlayType=function(t){return no.test(t)?'':q.call(this,t)}})()" % "|".join(no)
 
 
+# Die Startseite hat eine eigene Bedienung. Der Player blendet trotzdem bei jedem Sprung für Sekunden sein großes Pausezeichen ins Bild.
+# Nur dieses Zeichen entfällt, und nur im Player ohne eigene Bedienung. Werbung, Hinweise und Rückfragen bleiben unberührt
+RUHIG = """if(top!==self&&/^\\/embed\\//.test(location.pathname)&&/[?&]controls=0(&|$)/.test(location.search)){const s=document.createElement('style');s.textContent='.player-control-play-pause-icon{opacity:0!important}';(document.head||document.documentElement).append(s)}"""
+TUBE = ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"]
+ANMELDEN = "https://accounts.google.com/ServiceLogin?service=youtube&hl=de&continue=https%3A%2F%2Fwww.youtube.com%2F"
 os.environ.setdefault("GST_PLUGIN_FEATURE_RANK", ",".join(f"{x}:300" for x in ("vah264dec", "vah265dec", "vavp9dec", "vaav1dec")))   # Grafik vor Prozessor
 # WebKit zeichnet sonst im Takt des Bildschirms. Schaltet der sich ab, bleibt die Seite auch nach dem Aufwecken stehen
 os.environ.setdefault("WEBKIT_FORCE_VBLANK_TIMER", "1")
@@ -69,6 +74,8 @@ class View(Gtk.Application):
         ctx.connect("download-started", self.download)
         jar = ctx.get_cookie_manager()
         jar.set_persistent_storage(str(HOME / "web-cookies.sqlite"), WebKit2.CookiePersistentStorage.SQLITE)
+        # Der Player von YouTube steckt als fremder Rahmen in der Startseite. Sein Konto, und damit Premium, gilt dort nur mit Cookies für eingebettete Seiten
+        jar.set_accept_policy(WebKit2.CookieAcceptPolicy.ALWAYS)
         self.ctx, self.kids, self.spare = ctx, {}, None
         self.token = secrets.token_hex(16)   # eingebettete Seiten dürfen keine Fenster schieben, nur die Startseite selbst kennt das Kennwort
         Gio.bus_get(Gio.BusType.SESSION, None, self.bus)
@@ -128,7 +135,8 @@ class View(Gtk.Application):
         ucm = WebKit2.UserContentManager()
         ucm.add_script(WebKit2.UserScript.new(f"window.__rp='{self.token}';window.rpKann=1;{script}", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
         if CODECS:
-            ucm.add_script(WebKit2.UserScript.new(CODECS, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.START, ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"], None))
+            ucm.add_script(WebKit2.UserScript.new(CODECS, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.START, TUBE, None))
+        ucm.add_script(WebKit2.UserScript.new(RUHIG, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.END, TUBE, None))
         ucm.connect("script-message-received::fenster", order)
         ucm.register_script_message_handler("fenster")
         # Ohne diese Regel lässt WebKit nur stumme Videos von selbst laufen: YouTube startet dann nicht und steht nach jedem Sprung auf Pause
@@ -276,6 +284,8 @@ class View(Gtk.Application):
             self.tell(self.view, d["main"])
         elif "all" in d:
             self.spread(d["all"], k.view)
+        elif "yt" in d:
+            self.tube(str(d["yt"]))
         elif d.get("me") == "ready":
             k.ready = True
             for x in k.todo:
@@ -334,8 +344,72 @@ class View(Gtk.Application):
                 self.to_kid(k, d["tell"]["d"])
         elif "all" in d:
             self.spread(d["all"], self.view)
+        elif "yt" in d:
+            self.tube(str(d["yt"]))
         else:
             self.shell(d)
+
+    # ---------- YouTube: Das Konto für den Player. Die Startseite selbst sieht weder Passwort noch Cookies
+    anm = None
+
+    def konto(self, f):
+        """f bekommt True, wenn der Player in diesem Fenster angemeldet ist."""
+        def da(jar, r):
+            try:
+                n = {c.get_name() for c in jar.get_cookies_finish(r)}
+            except GLib.Error:
+                n = set()
+            f("LOGIN_INFO" in n and bool(n & {"SAPISID", "__Secure-3PAPISID"}))
+        self.ctx.get_cookie_manager().get_cookies("https://www.youtube.com", None, da)
+
+    def tube(self, was):
+        if was == "stand":
+            self.konto(lambda an: self.spread({"k": "yt", "an": an}, None))
+        elif was == "anmelden":
+            self.anmelden()
+        elif was == "abmelden":
+            jar = self.ctx.get_cookie_manager()
+            for u in ("https://www.youtube.com", "https://accounts.google.com", "https://www.google.com", "https://www.google.de"):
+                jar.get_cookies(u, None, lambda j, r: [j.delete_cookie(c, None, None) for c in j.get_cookies_finish(r)])
+            GLib.timeout_add(900, lambda: self.tube("stand") and False)
+
+    def anmelden(self):
+        """Anmeldung bei Google in einem schlichten Fenster mit sichtbarer Adresse. Es läuft nichts Eigenes darin mit."""
+        if self.anm:
+            return self.anm.present()
+        v = WebKit2.WebView(web_context=self.ctx)
+        self.anm = w = Gtk.ApplicationWindow(application=self, title="Bei YouTube anmelden")
+        k = Gtk.HeaderBar(title="Bei YouTube anmelden", show_close_button=True)
+        w.set_titlebar(k)
+        w.set_wmclass("raidpool-anmelden", "raidpool-anmelden")
+        w.set_default_size(560, 760)
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        hin = Gtk.Label(label="", wrap=True, margin=16, no_show_all=True)
+        b.pack_start(hin, False, False, 0)
+        b.pack_start(v, True, True, 0)
+        w.add(b)
+
+        def fertig(an):
+            if an and self.anm is w:
+                self.spread({"k": "yt", "an": True, "neu": True}, None)
+                w.destroy()
+
+        def lief(_v, e):
+            u = v.get_uri() or ""
+            k.set_subtitle("/".join(u.split("/")[:3]))
+            if "/signin/rejected" in u:
+                hin.set_text("Google lässt die Anmeldung in diesem Fenster gerade nicht zu. Es liegt nicht an deinem Passwort. Videos laufen trotzdem, nur mit Wartezeit am Anfang.")
+                hin.show()
+            if e == WebKit2.LoadEvent.FINISHED and u.startswith("https://www.youtube.com/"):
+                self.konto(fertig)
+
+        def weg(*_):
+            self.anm = None
+        v.connect("load-changed", lief)
+        w.connect("destroy", weg)
+        v.load_uri(ANMELDEN)
+        w.show_all()
+        w.present()
 
     con = None
 

@@ -530,7 +530,7 @@ export default class RaidpoolShell extends Extension {
     }
 
     _isStart(w) {
-        return w.get_wm_class() === START || w.get_gtk_application_id() === "org.raidpool.Start";
+        return (w.get_wm_class() === START || w.get_gtk_application_id() === "org.raidpool.Start") && w.get_title() !== "Bei YouTube anmelden";
     }
 
     _adopt(w) {
