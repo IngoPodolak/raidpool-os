@@ -347,6 +347,8 @@ class OsStart(server.Start):
     async def guard(self, q, handler):
         if (q.host or "") != f"localhost:{server.PORT}":   # auch andere Namen für dieses Gerät sind fremd
             raise web.HTTPForbidden(text="Unbekannte Adresse")
+        if q.path == "/x/os/avatar":
+            return await self.avatar(q)
         if q.path.startswith(("/x/os/", "/pc/")):
             if not hmac.compare_digest(q.cookies.get("rpos", ""), self.key):
                 raise web.HTTPForbidden(text="Nur in RAIDPool OS verfügbar")
@@ -374,6 +376,23 @@ class OsStart(server.Start):
         if q.path in ("/js/os.js", "/js/vms.js", "/js/nativ.js", "/os.css"):
             return web.FileResponse(HERE.parent / "web" / q.path.rsplit("/", 1)[-1], headers={"Cache-Control": "no-cache"})
         return await server.Start.guard(self, q, handler)
+
+    async def avatar(self, q):
+        """Das Avatar-Programm desselben Benutzers nutzt die Anmeldung der Startseite mit. Es liest den Schlüssel selbst aus dessen
+        Ordner. Ein Cookie reicht hier nicht, sonst käme auch eine in der Startseite eingebettete Seite an den Zugang."""
+        if not hmac.compare_digest(q.headers.get("X-RAIDPool-Key", "").encode(), self.key.strip().encode()):
+            raise web.HTTPForbidden(text="Nur für den Avatar")
+        for i, s in reversed(list(self.sessions.live.items())):
+            if i not in self.sessions.all:
+                continue
+            try:
+                t = await self.token(s)
+            except server.Gone:
+                continue
+            except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
+                raise web.HTTPServiceUnavailable(text="Home Assistant ist nicht erreichbar") from None
+            return web.json_response({"ha": self.o["ha"], "access_token": t, "until": s["until"]}, headers={"Cache-Control": "no-store"})
+        raise web.HTTPUnauthorized(text="Nicht angemeldet")
 
     async def os(self, q, path):
         job = asyncio.to_thread
