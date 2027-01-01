@@ -50,7 +50,7 @@ void Dienst::verbinde() {
 }
 
 QUrl Dienst::adresse(const QString &was, const QVariantMap &q) const {
-    QUrl u(m_basis + (was.startsWith("x/") || was.startsWith("setup") ? was : was.startsWith("api/") ? "web/" + was : "web/api/fm/" + was));
+    QUrl u(m_basis + (was.startsWith("x/") || was.startsWith("os/") || was.startsWith("setup") ? was : was.startsWith("api/") ? "web/" + was : "web/api/fm/" + was));
     QUrlQuery p;
     for (auto i = q.begin(); i != q.end(); ++i) p.addQueryItem(i.key(), QString::fromLatin1(QUrl::toPercentEncoding(i.value().toString())));
     p.addQueryItem("vk", m_key);
@@ -59,7 +59,8 @@ QUrl Dienst::adresse(const QString &was, const QVariantMap &q) const {
 }
 
 static void fertig(QNetworkReply *r, const Dienst::Antwort &f) {
-    const QJsonObject o = QJsonDocument::fromJson(r->readAll()).object();
+    const auto j = QJsonDocument::fromJson(r->readAll());
+    const QJsonObject o = j.isArray() ? QJsonObject{{"liste", j.array()}} : j.object();
     const int c = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     QString e;
     if (c == 0) e = "Der Dateidienst antwortet nicht";

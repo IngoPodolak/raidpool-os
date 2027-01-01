@@ -2,6 +2,7 @@
 """Dateidienst: Dateien dieses Laptops und des Servers hinter einer Schnittstelle, dazu Papierkorb, Aufträge und der Abgleich der Offline-Ordner.
 Läuft unabhängig von der Startseite und auch ganz ohne Server. Zugang nur für Programme dieses Benutzers: Port und Schlüssel stehen in einer
 Datei, die nur er lesen kann. Die Grundlage kommt aus dem Paket raidpool-linux."""
+import http.client
 import json
 import os
 import shutil
@@ -197,8 +198,29 @@ def melde(d, jid):
 
 
 class Handler(httpd.Handler):
+    def _geraet(self, method, u):
+        """Marktplatz und Maschinen: weiter an den Dienst dieses Geräts (osserver.py). Der Schlüssel bleibt hier."""
+        q = [(k, v) for k, v in urllib.parse.parse_qsl(u.query) if k != "vk"]
+        try:
+            key = (Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "raidpool-os/key").read_text().strip()
+            c = http.client.HTTPConnection("127.0.0.1", 8790, timeout=60)
+            c.request(method, "/x" + urllib.parse.quote(u.path) + "?" + urllib.parse.urlencode(q), self._body() if method == "POST" else None,
+                      {"Host": "localhost:8790", "Cookie": "rpos=" + key, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json"})
+            r = c.getresponse()
+            d, art = r.read(), r.getheader("Content-Type") or "application/octet-stream"
+            c.close()
+        except (OSError, http.client.HTTPException):
+            return self._json(503, {"error": "Der Dienst des Laptops startet gerade neu"})
+        self.send_response(r.status)
+        self.send_header("Content-Type", art)
+        self.send_header("Content-Length", str(len(d)))
+        self.end_headers()
+        self.wfile.write(d)
+
     def _route(self, method):
         u = urllib.parse.urlsplit(self.path)
+        if u.path.startswith("/os/"):
+            return self._ok() and self._geraet(method, u) or None
         if not u.path.startswith("/x/"):
             return super()._route(method)
         if not self._ok():
@@ -228,6 +250,12 @@ class Handler(httpd.Handler):
         M = A.medien
         if method == "GET" and p in ("fotos", "alben", "plex", "mitgenommen"):
             return M.liste(q.get("path") or "alle", q.get("stand", "")) if p == "fotos" else M.alben(q["path"]) if p == "alben" else M.plex(q) if p == "plex" else M.da()
+        if p == "bereich" and method == "POST":   # einen Bereich zeigen, den es nur auf der Startseite gibt, etwa die Apps des Servers
+            r = subprocess.run(["gdbus", "call", "--session", "--timeout", "4", "--dest", "org.raidpool.Shell", "--object-path", "/org/raidpool/Shell", "--method", "org.raidpool.Shell.Open",
+                                json.dumps({"key": str(b["key"]), "arg": b.get("arg") or {}})], capture_output=True, text=True, timeout=8, check=False)
+            if r.returncode:
+                raise ValueError("Die Startseite antwortet nicht")
+            return {"ok": True}
         if method == "POST" and p in ("herz", "plextu", "mitnehmen", "fotosweg"):
             return {"fotosweg": M.loeschen, "herz": M.herz, "plextu": M.tu, "mitnehmen": M.mitnehmen}[p](b)
         if p == "orte":

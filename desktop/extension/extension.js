@@ -20,7 +20,8 @@ import {Leiste} from "./leiste.js";
 const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.get_user_cache_dir(), "raidpool-os", "leiste.json"]);
 // Programme, die ganz ohne Startseite laufen. Ihr Fenster ist ebenso rund und durchsichtig
 const NATIV = {"raidpool-dateien": {key: "files", nativ: true}, "raidpool-dokumente": {key: "dokumente", nativ: true}, "raidpool-wahl": {key: "wahl", nativ: true},
-    "raidpool-fotos": {key: "photos", nativ: true}, "raidpool-medien": {key: "media", nativ: true}};
+    "raidpool-fotos": {key: "photos", nativ: true}, "raidpool-medien": {key: "media", nativ: true},
+    "raidpool-markt": {key: "market", nativ: true}, "raidpool-maschinen": {key: "machines", nativ: true}};
 const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="List"><arg type="s" direction="out"/></method>
 <method name="Activate"><arg type="t" direction="in"/></method>
@@ -32,6 +33,7 @@ const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="Film"/>
 <method name="Look"><arg type="b" direction="out"/></method>
 <method name="Do"><arg type="s" direction="in"/></method>
+<method name="Open"><arg type="s" direction="in"/></method>
 <signal name="Changed"/>
 <signal name="Say"><arg type="s"/></signal>
 </interface></node>`;
@@ -508,6 +510,12 @@ export default class RaidpoolShell extends Extension {
 
     frame() {
         return this._start?.get_frame_rect();
+    }
+
+    // Ein eigenes Programm will einen Bereich der Startseite zeigen
+    Open(s) {
+        const d = JSON.parse(s);
+        this.tell({k: "dock", do: "open", key: String(d.key), arg: d.arg});
     }
 
     Do(s) {
