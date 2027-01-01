@@ -38,6 +38,7 @@ import screen  # noqa: E402
 import claude  # noqa: E402
 import geraete  # noqa: E402
 from kalender import Kalender  # noqa: E402
+from post import Post  # noqa: E402
 import kleid  # noqa: E402
 from nebenan import Nebenan  # noqa: E402
 import schnell  # noqa: E402
@@ -319,6 +320,7 @@ class OsStart(server.Start):
         self.desk, self.store, self.pc = Desk(), Store(), Pc()
         self.asked, self.stand, self.allein = False, {"rev": 0}, {"tube": "nur-hier", "boss": True}
         self.kal = Kalender(self, HOME / "kalender.json", (server.Gone,))
+        self.post = Post(self, HOME / "mail", (server.Gone,))
         self.version = built()
         key = HOME / "key"
         if not key.exists():
@@ -384,6 +386,8 @@ class OsStart(server.Start):
             return web.Response(text=t, content_type="text/html", headers={"Cache-Control": "no-cache"})
         if q.path in ("/yt", "/yt.js"):   # nur das Videobild für das Programm YouTube
             return web.FileResponse(HERE.parent / "web" / ("yt.js" if q.path == "/yt.js" else "yt.html"), headers={"Cache-Control": "no-cache"})
+        if q.path in ("/brief", "/brief.js"):   # eine Unterhaltung für das Programm Mail
+            return web.FileResponse(HERE.parent / "web" / ("brief.js" if q.path == "/brief.js" else "brief.html"), headers={"Cache-Control": "no-cache"})
         if q.path in ("/js/os.js", "/js/vms.js", "/js/nativ.js", "/os.css"):
             return web.FileResponse(HERE.parent / "web" / q.path.rsplit("/", 1)[-1], headers={"Cache-Control": "no-cache"})
         return await server.Start.guard(self, q, handler)
@@ -396,6 +400,8 @@ class OsStart(server.Start):
         """Anfrage eines eigenen Programms an YouTube, Mail und Kalender. Ohne Server gibt es einen Benutzer nur auf diesem Laptop."""
         T = self.tube
         f = {"tube": T.save if q.method == "POST" else T.page, "tube/seen": T.seen, "tube/list": T.list, "tube/form": T.form, "tube/spots": T.spots, "tube/queue": T.queue, "tube/talk": T.talk, "google": T.info, "google/login": T.login, "kal": self.kal.tu if q.method == "POST" else self.kal.zeige}.get(path)
+        if path == "mail" or path.startswith("mail/"):
+            f = lambda q: self.post.gehe(q, path[5:])  # noqa: E731
         if not f:
             raise web.HTTPNotFound()
         s = next((s for i, s in reversed(list(self.sessions.live.items())) if i in self.sessions.all), None)
@@ -634,6 +640,7 @@ if __name__ == "__main__":
                 logging.warning("JDownloader im Fenster: %s", e)
         extra = asyncio.create_task(side())
         kal = asyncio.create_task(o.kal.immer())  # noqa: F841
+        post = asyncio.create_task(o.post.immer())  # noqa: F841
         try:
             await o.run()
         finally:

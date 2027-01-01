@@ -16,7 +16,7 @@ chmod 755 "$L"/lib/*.py
 [ -x ../programme/bau/raidpool-programm ] && install -s -m 755 ../programme/bau/raidpool-programm "$L/raidpool-programm"
 ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
 ln -s ../lib/raidpool-os/lib/player.py "$B/usr/bin/raidpool-player"
-for p in dateien dokument fotos medien markt maschinen einstellungen youtube kalender; do   # startet das eigene Programm nicht, übernimmt der bisherige Dateimanager
+for p in dateien dokument fotos medien markt maschinen einstellungen youtube kalender mail; do   # startet das eigene Programm nicht, übernimmt der bisherige Dateimanager
 cat > "$B/usr/bin/raidpool-$p" <<X
 #!/bin/sh
 export QT_QPA_PLATFORM="\${QT_QPA_PLATFORM:-wayland;xcb}"
@@ -62,6 +62,8 @@ eigen markt Marktplatz "Programme laden und aktuell halten" storefront-outline "
 eigen maschinen Maschinen "Windows und andere Systeme in Fenstern" monitor "#ff7eb0" "System;Emulator"
 eigen youtube YouTube "Videos, Abos und Playlists" youtube "#ff6a5f" "AudioVideo;Video"
 eigen kalender Kalender "Termine aus allen Kalendern und von diesem Laptop" calendar-month "#5aa2ff" "Office;Calendar"
+eigen mail Mail "Mails lesen und schreiben, auch ohne Verbindung" email "#ff6a5f" "Network;Email"
+echo "MimeType=x-scheme-handler/mailto;" >> "$B/usr/share/applications/raidpool-mail.desktop"
 eigen einstellungen Einstellungen "Aussehen, Anmelden, Bildschirme und Konto" cog "#9aa8c4" "Settings;System"
 M="application/pdf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;application/rtf;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel;application/vnd.oasis.opendocument.spreadsheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.ms-powerpoint;image/jpeg;image/png;image/webp;image/gif;image/bmp;image/heif;text/plain;text/markdown;"
 cat > "$B/usr/share/applications/raidpool-dokumente.desktop" <<X

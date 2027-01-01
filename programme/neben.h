@@ -21,6 +21,7 @@ private:
 
 class Nebenbild : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString helfer MEMBER m_helfer)   // welches Programm aus lib/ das Bild liefert
 public:
     explicit Nebenbild(QObject *p = nullptr);
     ~Nebenbild() override;
@@ -31,6 +32,8 @@ signals:
     void kam(const QVariantMap &d);
 private:
     void starte();
+    QString m_helfer = "bildfenster";
+    QByteArray m_vor;
     QProcess m_p;
     QByteArray m_rest;
     int m_falls = 0;

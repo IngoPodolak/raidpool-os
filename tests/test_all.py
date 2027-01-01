@@ -491,6 +491,104 @@ def test_kalender(tmp_path, monkeypatch):
     assert [e["n"] for e in zeige(q="unterw")["l"]] == ["Unterwegs"]
 
 
+def test_post(tmp_path, monkeypatch):
+    """Mail: ohne Verbindung lesbar, Änderungen und Gesendetes warten, Entwürfe gehen nicht verloren."""
+    start = Path(os.environ.get("RPOS_START") or ROOT.parent / "raidpool/raidpool_start/app")
+    if not (start / "mail.py").is_file():
+        pytest.skip("Startseite fehlt")
+    import threading
+    from types import SimpleNamespace as N
+    import aiohttp
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "desktop/lib"), str(start)]
+    import importlib
+    import fake_gmail, mail, post  # noqa: E401
+    fake_gmail = importlib.reload(fake_gmail)
+    srv = fake_gmail.los(0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(mail, "API", f"http://127.0.0.1:{srv.server_port}/")
+    monkeypatch.setattr(post, "SPAET", 0)
+    U = {"k": "ich", "refresh": "x", "mail": True}
+
+    async def user(s):
+        s.update(tube="ich", boss=True)
+        return U
+
+    async def token(u):
+        return "x"
+
+    async def go():
+        async with aiohttp.ClientSession() as http:
+            app = N(tube=N(user=user, token=token, setup=lambda: {"id": "a"}), http=http, session=lambda q: q["mit"], sessions=N(live={}, all={}), allein={})
+            app.mail = mail.Mail(app)
+            p = post.Post(app, tmp_path / "mail")
+            S = {"id": "s"}
+
+            async def hol(was, **q):
+                f = post.Frage(S, **q)
+                f.method = "GET"
+                return json.loads((await p.gehe(f, was)).body)
+
+            async def tu(**d):
+                f = post.Frage(S, d)
+                f.method = "POST"
+                return json.loads((await p.gehe(f, "")).body)
+
+            async def schub(): await p.schiebe(S, U, p.hier(U))  # noqa: E704
+            assert (await hol("", alt=1))["leer"]
+            l = (await hol(""))["list"]
+            assert l[0]["subject"] == "Urlaub 2026" and l[0]["new"] and l[0]["file"] and len(l) == 40
+            assert (await hol("stand", full=1))["n"] == 2
+            t = await hol("t", id=l[0]["id"])
+            r = next(x for x in l if x["subject"].startswith("Deine Rechnung"))
+            m = (await hol("t", id=r["id"]))["list"][0]
+            b = await p.brief(U, m["id"])
+            assert m["far"] and "42,00" in b and "böse" not in b and "<script" not in b
+            # ohne Verbindung
+            fake_gmail.AUS.touch()
+            assert (await hol("t", id=l[0]["id"]))["off"] and await p.brief(U, m["id"]) == b
+            assert [x["subject"] for x in (await hol("", q="rechnung"))["list"]] == ["Deine Rechnung ist da"]
+            await tu(do="archive", ids=[r["id"]])
+            await tu(send={"to": "Anna <anna@example.com>", "subject": "Hallo", "text": "Gruß", "files": [{"pfad": str(ROOT / "README.md"), "n": "Lies mich.md"}], "reply": ""})
+            await schub()
+            x = await hol("")
+            assert x["off"] and r["id"] not in [z["id"] for z in x["list"]]
+            x = await hol("stand")
+            assert x["off"] and x["warten"] == 1 and len(x["aus"]) == 1 and x["n"] == 1
+            with pytest.raises(ValueError):
+                await tu(send={"to": "keine adresse", "text": "x"})
+            # wieder da: beides geht raus, in der richtigen Reihenfolge
+            fake_gmail.AUS.unlink()
+            p2 = post.Post(app, tmp_path / "mail")   # auch nach einem Neustart
+            p.p = {}
+            p = p2
+            await schub()
+            assert [z[1].split("/")[-1] for z in fake_gmail.LOG] == ["modify", "send"] and "Lies mich.md" in fake_gmail.LOG[-1][3] and not p.hier(U)["warte"]
+            assert not list((tmp_path / "mail/ich/aus").iterdir())
+            # Antwort bleibt in der Unterhaltung, Anhang aus einer anderen Mail
+            n = t["list"][-1]
+            await tu(send={"to": "anna@example.com", "subject": "Re: Urlaub 2026", "text": "Gut", "reply": n["id"], "files": [{"von": n["id"], "p": n["files"][0]["p"], "n": "Plan.pdf"}]})
+            await schub()
+            assert fake_gmail.LOG[-1][2]["threadId"] == t["id"] and "In-Reply-To" in fake_gmail.LOG[-1][3] and "Plan.pdf" in fake_gmail.LOG[-1][3]
+            # Entwurf von Gmail weiterschreiben, senden räumt ihn dort weg
+            e = (await hol("", box="DRAFT"))["list"]
+            d = await hol("entwurf", id=e[0]["id"])
+            assert d["gid"] == "r1" and d["to"] == "Ben <ben@example.com>" and d["text"].strip() == "Das muss noch"
+            assert len((await hol("", box="DRAFT"))["list"]) == 1
+            await tu(send={**d, "text": "Fertig"})
+            await schub()
+            await schub()
+            assert not fake_gmail.DRAFTS and not (await hol("", box="DRAFT"))["list"]
+            # Datei mit böswilligem Namen landet im gewählten Ordner
+            z = await tu(anhang={"id": n["id"], "p": n["files"][0]["p"], "n": "../../x/Plan.pdf", "ziel": str(tmp_path / "ziel")})
+            assert Path(z["pfad"]).parent == tmp_path / "ziel"
+            with pytest.raises(ValueError):
+                await p.anhang(S, U, "../..", "x")
+            assert (await hol("leute", q="ann"))["l"][0]["a"] == "anna@example.com"
+    asyncio.run(go())
+    srv.shutdown()
+
+
 def test_claude(tmp_path, monkeypatch):
     """Zugang für Claude: aus heißt aus, fremde Einträge bleiben, Zugangsdaten erscheinen nicht, nichts lässt sich ausführen."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))

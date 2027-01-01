@@ -76,7 +76,7 @@ Nebenbild::Nebenbild(QObject *p) : QObject(p) {
         emit kam({{"weg", 1}});
         if (++m_falls < 4) QTimer::singleShot(600, this, &Nebenbild::starte);
     });
-    starte();
+    QTimer::singleShot(0, this, &Nebenbild::starte);   // erst steht fest, welcher Helfer
 }
 
 Nebenbild::~Nebenbild() {
@@ -86,11 +86,16 @@ Nebenbild::~Nebenbild() {
 }
 
 void Nebenbild::starte() {
-    const QString eigen = qEnvironmentVariable("RAIDPOOL_BILD"), da = eigen.isEmpty() ? QFileInfo(QCoreApplication::applicationFilePath()).path() + "/lib/bildfenster.py" : eigen;
+    const QString eigen = qEnvironmentVariable("RAIDPOOL_BILD"), da = (eigen.isEmpty() ? QFileInfo(QCoreApplication::applicationFilePath()).path() + "/lib" : QFileInfo(eigen).path()) + "/" + m_helfer + ".py";
     m_p.start(qEnvironmentVariable("RAIDPOOL_PYTHON", "/usr/bin/python3"), {da, QString::number(QCoreApplication::applicationPid())});
+    m_p.write(m_vor);
+    m_vor.clear();
 }
 
-void Nebenbild::sende(const QVariantMap &d) { m_p.write(QJsonDocument(QJsonObject::fromVariantMap(d)).toJson(QJsonDocument::Compact) + '\n'); }
+void Nebenbild::sende(const QVariantMap &d) {
+    const QByteArray z = QJsonDocument(QJsonObject::fromVariantMap(d)).toJson(QJsonDocument::Compact) + '\n';
+    if (m_p.state() == QProcess::NotRunning) m_vor += z; else m_p.write(z);
+}
 
 static void schick(const QJsonObject &d) {
     auto m = QDBusMessage::createMethodCall("org.raidpool.Shell", "/org/raidpool/Shell", "org.raidpool.Shell", "Do");

@@ -11,6 +11,7 @@ Fenster {
     property alias mitte: platz.data
     property alias menue: menue
     property alias frage: frage
+    readonly property bool zettelDa: zettel.visible && !!zettel.knopf   // unten steht etwas zum Anklicken
     property bool zu: false                         // Betrachter oder Player füllt das Fenster
     readonly property bool allein: false
     readonly property bool klein: width < 900
@@ -55,7 +56,8 @@ Fenster {
                         Behavior on color { ColorAnimation { duration: Stil.kurz } }
                         Rundbild { visible: !!modelData.bild; x: w.klein ? (parent.width - 26) / 2 : 12; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; radius: 13; quelle: modelData.bild || "" }
                         Bild { visible: !modelData.bild; x: w.klein ? (parent.width - 22) / 2 : 14; anchors.verticalCenter: parent.verticalCenter; n: modelData.n || ""; gr: 22; farbe: modelData.farbe ? modelData.farbe : parent.an ? Stil.akzent : Stil.ink }
-                        Wort { visible: !w.klein; x: 48; width: parent.width - 60; height: 42; text: modelData.t || ""; font.weight: parent.an ? 700 : 400 }
+                        Wort { id: pz; visible: !w.klein && !!modelData.zahl; anchors { right: parent.right; rightMargin: 14 } height: 42; text: modelData.zahl || ""; font.pixelSize: 13; font.weight: 700; color: Stil.akzent }
+                        Wort { visible: !w.klein; x: 48; width: parent.width - 60 - (pz.visible ? pz.implicitWidth + 8 : 0); height: 42; text: modelData.t || ""; font.weight: parent.an ? 700 : 400 }
                         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: e => { if (e.button === Qt.LeftButton) return w.gehe(modelData.id); const q = pm.mapToItem(null, e.x, e.y); w.rechts_(modelData.id, q.x, q.y); } }
                     }
                 }

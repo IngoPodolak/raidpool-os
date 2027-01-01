@@ -24,6 +24,14 @@ if os.environ.get("KAL"):
     sys.path.insert(0, str(Path(__file__).parent))
     import fake_kal
     fake_kal.faelsche(o.Kalender)
+if os.environ.get("MAIL"):   # angemeldet bei einem nachgestellten Gmail, siehe fake_gmail.py
+    _user = o.server.Tube.user
+
+    async def user(self, s):
+        u = await _user(self, s)
+        u.update(refresh="x", mail=True, access="x", until=9e12)
+        return u
+    o.server.Tube.user = user
 A = [("Google Chrome", "Network", "google-chrome", "#5aa2ff"), ("VLC", "AudioVideo", "vlc", "#ff8a3c"), ("ArtCraft", "Graphics", "palette", "#ff7eb0"), ("WordCraft", "Office", "file-document-outline", "#5aa2ff"), ("LibreOffice Calc", "Office", "table-large", "#5fd08a"), ("Netflix", "AudioVideo", "netflix", "#f0605e"), ("YouTube", "AudioVideo", "youtube", "#f0605e"), ("RAIDPool Dateien", "Utility", "folder", "#ffb060"), ("Rechner", "Utility", "calculator", "#a98bff"), ("Steam", "Game", "steam", "#8d919b"), ("Spotify", "AudioVideo", "spotify", "#5fd08a"), ("Terminal", "System", "console", "#5a6274")]
 CALLS = []
 exec((Path(__file__).parent / "fake_flathub.py").read_text(), {})
@@ -130,4 +138,9 @@ async def talk(q):
 s.tube.talk = talk
 s.tube.page, s.tube.spots, s.tube.form = tube, spots, form
 print(s.key, flush=True)
-asyncio.run(s.run())
+
+
+async def los():
+    post = asyncio.create_task(s.post.immer())  # noqa: F841
+    await s.run()
+asyncio.run(los())
