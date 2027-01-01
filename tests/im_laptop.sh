@@ -26,7 +26,7 @@ if [ "$(cat $STUFE 2>/dev/null)" = offline ]; then
   get apps | grep -q vlc.desktop; ok $? "Programme offline da"
   [ "$(get store | python3 -c 'import json,sys;print(json.load(sys.stdin)["n"])')" -gt 500 ]; ok $? "Marktplatz offline durchsuchbar"
   say "bild 6-offline"; sleep 8
-  opens raidpool-files.desktop raidpool "Dateimanager"; opens vlc.desktop vlc "VLC"; sleep 6; say "bild 7-dateien-offline"; sleep 8
+  opens raidpool-dateien.desktop raidpool-programm "Dateimanager"; opens vlc.desktop vlc "VLC"; sleep 6; say "bild 7-dateien-offline"; sleep 8
   sudo -u max XDG_RUNTIME_DIR=/run/user/1000 journalctl --user -b --no-pager | grep -iE "raidpool|Traceback|Error" | tail -15
   say ende; echo; exit
 fi
@@ -37,7 +37,7 @@ findmnt -no SOURCE /; [ "$(findmnt -no FSTYPE /)" = btrfs ]; ok $? "Aufteilung m
 sudo -u max xdg-user-dir DOWNLOAD
 sudo -u max env XDG_CURRENT_DESKTOP=raidpool:GNOME xdg-mime query default video/x-matroska | grep -q raidpool-player; ok $? "RAIDPool Player ist der Player"; command -v mpv >/dev/null; ok $? "mpv ist da"
 say "bild 3-schreibtisch"; sleep 8
-opens raidpool-files.desktop raidpool "Dateimanager"; opens google-chrome.desktop chrome "Chrome"; sleep 6; say "bild 4-programme"; sleep 8
+opens raidpool-dateien.desktop raidpool-programm "Dateimanager"; opens google-chrome.desktop chrome "Chrome"; sleep 6; say "bild 4-programme"; sleep 8
 N=$(pgrep -fc raidpool_linux); sudo -u max env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user restart raidpool-start; sleep 8; [ "$N" -gt 0 ] && [ "$(pgrep -fc raidpool_linux)" -ge "$N" ]; ok $? "Programme überleben den Neustart der Startseite"
 # Programm über den Marktplatz laden, mit den Rechten des Benutzers
 for _ in $(seq 60); do systemctl is-active -q raidpool-pending || break; sleep 5; done

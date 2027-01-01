@@ -1,0 +1,118 @@
+"""Prüft den Dateidienst mit einem Testserver. Aufruf: RPOS_CLIENT=<raidpool>/linux python3 tests/dienst_dateien.py"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+R, T = Path(__file__).resolve().parents[1], Path(tempfile.mkdtemp())
+H, S, X = T / "heim", T / "pool", T / "run"
+for d in (H / "Dokumente/Briefe", H / "Bilder", S / "Medien/Filme", S / "Ablage", X, H / ".config/raidpool"):
+    d.mkdir(parents=True)
+(H / ".config/user-dirs.dirs").write_text('XDG_DOCUMENTS_DIR="$HOME/Dokumente"\nXDG_PICTURES_DIR="$HOME/Bilder"\n')
+(H / "Dokumente/a.txt").write_text("hier")
+(H / "Dokumente/Briefe/b.txt").write_text("brief")
+(S / "Ablage/a.txt").write_text("server")
+(S / "Medien/Filme/film.mkv").write_bytes(bytes(200000))
+PORT = "18377"
+(H / ".config/raidpool/settings.json").write_text(json.dumps({"token": "geheim", "local": f"http://127.0.0.1:{PORT}", "server": "Testserver"}))
+env = {**os.environ, "HOME": str(H), "XDG_CONFIG_HOME": str(H / ".config"), "XDG_CACHE_HOME": str(H / ".cache"), "XDG_DATA_HOME": str(H / ".local/share"), "XDG_RUNTIME_DIR": str(X)}
+far = subprocess.Popen([sys.executable, str(R / "tests/fake_server.py"), str(S), PORT], env=env)
+time.sleep(1)
+me = subprocess.Popen([sys.executable, str(R / "desktop/lib/dateien.py")], env=env)
+BAD = []
+
+
+def is_(t, v):
+    print("ok  " if v else "FEHL", t, flush=True)
+    if not v:
+        BAD.append(t)
+
+
+def soon(f, t=12):
+    e = time.monotonic() + t
+    while time.monotonic() < e:
+        if f():
+            return True
+        time.sleep(.15)
+    return False
+
+
+f = X / "raidpool-dateien.json"
+is_("Dienst startet", soon(f.exists))
+is_("Zugang nur für den Benutzer lesbar", f.stat().st_mode & 0o77 == 0)
+C = json.loads(f.read_text())
+
+
+def call(p, body=None, key=True, **q):
+    u = f"http://127.0.0.1:{C['port']}{p}?" + urllib.parse.urlencode({**q, **({"vk": C["key"]} if key else {})})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, json.dumps(body).encode() if body is not None else None), timeout=40) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        t = e.read()
+        return {"code": e.code, **(json.loads(t) if t[:1] == b"{" else {})}
+
+
+def ls(root, path): return sorted(x["name"] for x in call("/web/api/fm/list", root=root, path=path).get("items", []))  # noqa: E704
+
+
+try:
+    is_("Ohne Schlüssel kein Zugriff", call("/x/orte", key=False)["code"] == 403)
+    w = call("/x/warten")
+    is_("Server erkannt", w["online"] and w["gekoppelt"] and w["server"] == "Testserver")
+    o = [x["id"] for x in call("/x/orte")["roots"]]
+    is_("Orte von Laptop und Server zusammen", {"local:documents", "local:home", "pool:p1", "immich"} <= set(o))
+    is_("Serverordner lesen", ls("pool:p1", "") == ["Ablage", "Medien"])
+    t = {"op": "copy", "items": [{"root": "local:documents", "path": "a.txt"}], "dest": {"root": "pool:p1", "path": "Ablage"}}
+    is_("Gleicher Name auf dem Server wird gemeldet", call("/x/uebertragen", t).get("conflicts") == ["a.txt"])
+    call("/x/uebertragen", {**t, "conflict": "rename"})
+    is_("Beide behalten", soon(lambda: len(ls("pool:p1", "Ablage")) == 2) and (S / "Ablage/a.txt").read_text() == "server")
+    call("/x/uebertragen", {**t, "conflict": "overwrite"})
+    is_("Ersetzen", soon(lambda: (S / "Ablage/a.txt").read_text() == "hier"))
+    call("/x/uebertragen", {"op": "copy", "items": [{"root": "pool:p1", "path": "Medien"}], "dest": {"root": "local:pictures", "path": ""}})
+    is_("Ordner vom Server auf den Laptop", soon(lambda: (H / "Bilder/Medien/Filme/film.mkv").exists()))
+    call("/x/uebertragen", {"op": "move", "items": [{"datei": str(H / "Dokumente/a.txt")}], "dest": {"root": "local:documents", "path": "Briefe"}})
+    is_("Verschieben mit echtem Pfad", soon(lambda: (H / "Dokumente/Briefe/a.txt").exists() and not (H / "Dokumente/a.txt").exists()))
+    call("/x/uebertragen", {"op": "copy", "items": [{"root": "local:documents", "path": "Briefe/b.txt"}], "dest": {"root": "local:documents", "path": "Briefe"}})
+    is_("Kopie im selben Ordner", soon(lambda: (H / "Dokumente/Briefe/b (2).txt").exists()))
+    call("/web/api/fm/delete", {"root": "local:documents", "paths": ["Briefe/b.txt"]})
+    call("/web/api/fm/delete", {"root": "pool:p1", "paths": ["Ablage/a.txt"]})
+    p = call("/x/papierkorb")["items"]
+    is_("Gemeinsamer Papierkorb", {(x["name"], x["wo"]) for x in p} == {("b.txt", "laptop"), ("a.txt", "server")})
+    call("/x/zurueckholen", {"items": p})
+    is_("Zurückholen auf beiden Seiten", (H / "Dokumente/Briefe/b.txt").exists() and (S / "Ablage/a.txt").exists())
+    call("/web/api/fm/delete", {"root": "local:documents", "paths": ["Briefe/b.txt"]})
+    call("/x/rueckgaengig", {"root": "local:documents", "paths": ["Briefe/b.txt"]})
+    is_("Löschen rückgängig", (H / "Dokumente/Briefe/b.txt").exists())
+    call("/x/packen", {"root": "local:documents", "path": "", "names": ["Briefe"], "name": "Briefe.zip"})
+    is_("Packen", soon((H / "Dokumente/Briefe.zip").exists))
+    call("/x/entpacken", {"root": "local:documents", "path": "Briefe.zip"})
+    is_("Entpacken in einen neuen Ordner", soon(lambda: (H / "Dokumente/Briefe (2)/Briefe/b.txt").exists()))
+    import zipfile
+    with zipfile.ZipFile(H / "Dokumente/boese.zip", "w") as z:
+        z.writestr("../../raus.txt", "x")
+    call("/x/entpacken", {"root": "local:documents", "path": "boese.zip"})
+    time.sleep(1)
+    is_("Archiv schreibt nie nach außen", not (H / "raus.txt").exists() and not (T / "raus.txt").exists())
+    call("/x/offline", {"root": "pool:p1", "paths": ["Ablage"], "an": True})
+    off = H / "RAIDPool offline/p1/Ablage/a.txt"
+    is_("Serverordner offline verfügbar", soon(off.exists))
+    is_("und so gekennzeichnet", soon(lambda: call("/web/api/fm/list", root="pool:p1", path="").get("items", [{}])[0].get("dev")))
+    rev = call("/x/warten")["rev"]
+    far.terminate()
+    far.wait()
+    is_("Ausfall des Servers wird gemeldet", soon(lambda: not call("/x/warten", seit=rev)["online"], 50))
+    is_("Ohne Server bleibt der Offline-Ordner lesbar", "a.txt" in ls("pool:p1", "Ablage"))
+    off.write_text("unterwegs geändert")
+    far = subprocess.Popen([sys.executable, str(R / "tests/fake_server.py"), str(S), PORT], env=env)
+    is_("Wieder verbunden: Änderung kommt auf dem Server an", soon(lambda: (S / "Ablage/a.txt").read_text() == "unterwegs geändert", 60))
+finally:
+    me.terminate()
+    far.terminate()
+print("FEHLER:" if BAD else "alles ok", *BAD)
+raise SystemExit(bool(BAD))

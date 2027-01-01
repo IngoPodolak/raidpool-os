@@ -41,6 +41,7 @@ public:
     Q_INVOKABLE void platz(double unten);
     Q_INVOKABLE void merken();   // Stelle sichern
     Q_INVOKABLE void lade(const QString &was, double ab = 0);
+    Q_INVOKABLE void halt();
     Q_INVOKABLE void springe(double sekunden);
     Q_INVOKABLE void spur(const QString &art, int id);
     mpv_handle *mpv = nullptr;

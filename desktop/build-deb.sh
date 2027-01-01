@@ -16,6 +16,46 @@ chmod 755 "$L"/lib/*.py
 [ -x ../programme/bau/raidpool-programm ] && install -s -m 755 ../programme/bau/raidpool-programm "$L/raidpool-programm"
 ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
 ln -s ../lib/raidpool-os/lib/player.py "$B/usr/bin/raidpool-player"
+for p in dateien dokument; do   # startet das eigene Programm nicht, übernimmt der bisherige Dateimanager
+cat > "$B/usr/bin/raidpool-$p" <<X
+#!/bin/sh
+export QT_QPA_PLATFORM="\${QT_QPA_PLATFORM:-wayland;xcb}"
+t=\$(date +%s)
+/usr/lib/raidpool-os/raidpool-programm $p "\$@" && exit 0
+[ \$((\$(date +%s) - t)) -gt 10 ] && exit 1
+case "\$1" in rp:*) shift;; esac
+[ $p = dateien ] && exec raidpool "\$@"
+exec google-chrome-stable "\$1"
+X
+chmod 755 "$B/usr/bin/raidpool-$p"; done
+cat > "$B/usr/share/applications/raidpool-dateien.desktop" <<'X'
+[Desktop Entry]
+Type=Application
+Name=Dateien
+Comment=Dateien auf diesem Laptop und auf dem Server
+Exec=raidpool-dateien %U
+Icon=raidpool-web
+Categories=System;FileManager;
+MimeType=inode/directory;
+X-RAIDPool-Icon=folder
+X-RAIDPool-Color=#5aa2ff
+StartupWMClass=raidpool-dateien
+X
+M="application/pdf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;application/rtf;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel;application/vnd.oasis.opendocument.spreadsheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.ms-powerpoint;image/jpeg;image/png;image/webp;image/gif;image/bmp;image/heif;text/plain;text/markdown;"
+cat > "$B/usr/share/applications/raidpool-dokumente.desktop" <<X
+[Desktop Entry]
+Type=Application
+Name=Dokumente ansehen
+Comment=PDF, Word, Excel, PowerPoint, Bilder und Texte
+Exec=raidpool-dokument %f
+Icon=raidpool-web
+Categories=Office;Viewer;
+MimeType=$M
+NoDisplay=true
+X-RAIDPool-Icon=file-document
+X-RAIDPool-Color=#5aa2ff
+StartupWMClass=raidpool-dokumente
+X
 install -D -m 644 data/hintergrund.jpg "$B/usr/share/raidpool-os/hintergrund.jpg"
 cat > "$B/usr/share/applications/raidpool-player.desktop" <<'X'
 [Desktop Entry]
@@ -67,13 +107,22 @@ DesktopNames=raidpool:zorin:ubuntu:GNOME
 X
 G="org.gnome.SettingsDaemon.A11ySettings;org.gnome.SettingsDaemon.Color;org.gnome.SettingsDaemon.Datetime;org.gnome.SettingsDaemon.Housekeeping;org.gnome.SettingsDaemon.Keyboard;org.gnome.SettingsDaemon.MediaKeys;org.gnome.SettingsDaemon.Power;org.gnome.SettingsDaemon.PrintNotifications;org.gnome.SettingsDaemon.Rfkill;org.gnome.SettingsDaemon.ScreensaverProxy;org.gnome.SettingsDaemon.Sharing;org.gnome.SettingsDaemon.Smartcard;org.gnome.SettingsDaemon.Sound;org.gnome.SettingsDaemon.UsbProtection;org.gnome.SettingsDaemon.Wacom;org.gnome.SettingsDaemon.XSettings"
 printf '[GNOME Session]\nName=RAIDPool OS\nRequiredComponents=org.gnome.Shell;%s;\n' "$G" > "$B/usr/share/gnome-session/sessions/raidpool.session"
-{ printf '[Unit]\nWants=org.gnome.Shell.target raidpool-start.service raidpool-view.service\n'; printf 'Wants=%s.target\n' $(echo "$G" | tr ';' ' '); } > "$B/usr/lib/systemd/user/gnome-session@raidpool.target.d/raidpool.session.conf"
+{ printf '[Unit]\nWants=org.gnome.Shell.target raidpool-start.service raidpool-view.service raidpool-dateien.service\n'; printf 'Wants=%s.target\n' $(echo "$G" | tr ';' ' '); } > "$B/usr/lib/systemd/user/gnome-session@raidpool.target.d/raidpool.session.conf"
 cat > "$B/usr/lib/systemd/user/raidpool-start.service" <<'X'
 [Unit]
 Description=RAIDPool Startseite
 PartOf=graphical-session.target
 [Service]
 ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/osserver.py
+Restart=always
+RestartSec=2
+X
+cat > "$B/usr/lib/systemd/user/raidpool-dateien.service" <<'X'
+[Unit]
+Description=RAIDPool Dateidienst
+PartOf=graphical-session.target
+[Service]
+ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/dateien.py
 Restart=always
 RestartSec=2
 X
@@ -154,7 +203,7 @@ cat > "$B/usr/share/applications/raidpool-mimeapps.list" <<'X'
 x-scheme-handler/http=google-chrome.desktop
 x-scheme-handler/https=google-chrome.desktop
 text/html=google-chrome.desktop
-inode/directory=raidpool-files.desktop
+inode/directory=raidpool-dateien.desktop;raidpool-files.desktop
 video/mp4=raidpool-player.desktop;vlc.desktop
 video/x-matroska=raidpool-player.desktop;vlc.desktop
 video/x-msvideo=raidpool-player.desktop;vlc.desktop
@@ -169,6 +218,7 @@ audio/x-wav=vlc.desktop
 audio/mp4=vlc.desktop
 audio/ogg=vlc.desktop
 X
+echo "$M" | tr ';' '\n' | sed -n 's/..*/&=raidpool-dokumente.desktop/p' >> "$B/usr/share/applications/raidpool-mimeapps.list"
 echo 'd /var/lib/raidpool-os/windows 2775 root libvirt -' > "$B/usr/lib/tmpfiles.d/raidpool-windows.conf"
 printf 'd /var/lib/raidpool-os/bild 0775 root sudo -\nC /var/lib/raidpool-os/bild/hintergrund.jpg 0644 root sudo - /usr/share/raidpool-os/hintergrund.jpg\n' > "$B/usr/lib/tmpfiles.d/raidpool-bild.conf"
 cat > "$B/usr/share/glib-2.0/schemas/95_raidpool.gschema.override" <<'X'
@@ -207,7 +257,7 @@ Section: gnome
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg
-Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good, gir1.2-gstreamer-1.0, va-driver-all, libmpv2, libqt6quick6, libqt6svg6, libqt6dbus6t64, qt6-wayland, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml, qml6-module-qtqml-workerscript, qml6-module-qtqml-models
+Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good, gir1.2-gstreamer-1.0, va-driver-all, libmpv2, libqt6quick6, libqt6svg6, libqt6dbus6t64, qt6-wayland, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml, qml6-module-qtqml-workerscript, qml6-module-qtqml-models, libqt6network6t64, libqt6pdf6, qml6-module-qtquick-pdf, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-shapes
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
  Sitzung für GNOME, in der die RAIDPool-Startseite der Schreibtisch ist.

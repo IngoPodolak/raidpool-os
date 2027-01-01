@@ -216,11 +216,26 @@ void Film::platz(double u) { double p = 100 - std::min(40., u * 100); mpv_set_pr
 void Film::merken() { if (m_bereit && !m_ende && mpv) { const char *c[] = {"write-watch-later-config", nullptr}; mpv_command_async(mpv, 0, c); } }
 
 void Film::lade(const QString &was, double ab) {
+    m_bereit = false;
+    m_pos = 0;
+    m_wartet = true;
+    emit bereitChanged();
+    emit wartetChanged();
     if (m_quelle != was) { m_quelle = was; emit quelleChanged(); }
     if (!m_flaeche) { m_offen = was; m_ab = ab; return; }   // ohne Zeichenfläche lehnt mpv jedes Video ab
     const QByteArray start = ab > 0 ? "start=" + QByteArray::number(ab) : "", w = was.toUtf8();
     const char *c[] = {"loadfile", w.constData(), "replace", start.isEmpty() ? nullptr : start.constData(), nullptr};
     mpv_command_async(mpv, 0, c);
+}
+void Film::halt() {
+    const char *c[] = {"stop", nullptr};
+    mpv_command_async(mpv, 0, c);
+    m_offen.clear();
+    m_bereit = false;
+    m_quelle.clear();
+    wach(false);
+    emit bereitChanged();
+    emit quelleChanged();
 }
 void Film::setStumm(bool p) { int f = p; mpv_set_property_async(mpv, 0, "mute", MPV_FORMAT_FLAG, &f); }
 void Film::setTempo(double t) { mpv_set_property_async(mpv, 0, "speed", MPV_FORMAT_DOUBLE, &t); }

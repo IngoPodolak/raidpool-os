@@ -10,6 +10,8 @@ Window {
     property string unter
     default property alias inhalt: platz.data
     property alias rechts: extra.data
+    property alias darueber: oben.data
+    property bool nurInhalt: false   // Video oder Bild füllt das Fenster
     readonly property bool gross: visibility === Window.Maximized || visibility === Window.FullScreen || width > Screen.width * .96
     property size frei: Qt.size(0, 0)
     function grossKlein() { if (gross && visibility === Window.Windowed) w.showMaximized(); else if (gross) { w.showNormal(); if (frei.width) { w.width = frei.width; w.height = frei.height; } } else { frei = Qt.size(w.width, w.height); w.showMaximized(); } }
@@ -23,13 +25,14 @@ Window {
     title: kopf
     Rectangle {
         anchors.fill: parent
-        radius: 24
+        radius: w.visibility === Window.FullScreen ? 0 : 24
         color: Stil.fenster
         border.color: Stil.linie
     }
     MouseArea {   // am Kopf verschieben, Doppelklick macht groß
         width: parent.width
         height: 74
+        visible: !w.nurInhalt
         onPressed: w.startSystemMove()
         onDoubleClicked: w.grossKlein()
     }
@@ -41,6 +44,7 @@ Window {
     Wort { x: 84; y: 16; width: parent.width - 320; text: w.kopf; font.pixelSize: 21; font.weight: 700 }
     Wort { x: 84; y: 42; width: parent.width - 320; text: w.unter; font.pixelSize: 14; color: Stil.matt }
     Row {
+        visible: !w.nurInhalt
         anchors { right: parent.right; rightMargin: 22; top: parent.top; topMargin: 22 }
         spacing: 8
         Row { id: extra; spacing: 8 }
@@ -49,6 +53,7 @@ Window {
         Knopf { n: "close"; hoch: 32; onKlick: w.close() }
     }
     Item { id: platz; anchors { fill: parent; topMargin: 74; margins: 22 } }
+    Item { id: oben; anchors.fill: parent }
     Repeater {   // Ränder zum Ziehen
         model: [Qt.LeftEdge, Qt.RightEdge, Qt.BottomEdge, Qt.BottomEdge | Qt.RightEdge, Qt.BottomEdge | Qt.LeftEdge]
         MouseArea {
@@ -59,6 +64,7 @@ Window {
             width: ecke ? 18 : e & Qt.BottomEdge ? w.width : 7
             height: ecke ? 18 : e & Qt.BottomEdge ? 7 : w.height
             cursorShape: index === 3 ? Qt.SizeFDiagCursor : index === 4 ? Qt.SizeBDiagCursor : index === 2 ? Qt.SizeVerCursor : Qt.SizeHorCursor
+            enabled: w.visibility !== Window.FullScreen
             onPressed: w.startSystemResize(e)
         }
     }

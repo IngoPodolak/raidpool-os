@@ -224,14 +224,14 @@ class Desk:
         f = info and info.get_filename()
         return f if f and os.path.isfile(f) else None
 
-    def launch(self, i):
+    def launch(self, i, arg=""):
         Gio, _, _ = gio()
         a = Gio.DesktopAppInfo.new(i)
         if not a:
             raise ValueError("Das Programm gibt es nicht mehr")
         if "chrome" in i.lower():
             kleid.chrome()
-        start("gio", "launch", a.get_filename())
+        start("gio", "launch", a.get_filename(), *([arg] if arg.startswith("rp:") else []))
 
 
 async def state():
@@ -409,7 +409,7 @@ class OsStart(server.Start):
         else:
             d = await q.json()
             if path == "launch":
-                await job(self.desk.launch, str(d["id"]))
+                await job(self.desk.launch, str(d["id"]), str(d.get("arg") or ""))
             elif path == "web":   # nur für die Google-Anmeldung
                 if not str(d["url"]).startswith("https://accounts.google.com/"):
                     raise ValueError("Diese Adresse öffnet sich hier nicht")

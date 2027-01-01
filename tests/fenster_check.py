@@ -71,7 +71,7 @@ GLib.set_prgname(sys.argv[1]); w=Gtk.Window(title=sys.argv[1]); w.set_default_si
 for n in ("Eins", "Zwei"):
     subprocess.Popen([sys.executable, "-c", APP, n], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(2)
-drag(head("Zwei"), (790, 45))
+drag(head("Zwei"), (740, 45))
 at("Zwei", 965, 10, 945, 1078, "Programm über die Auswahl oben angedockt")
 at("Eins", 10, 10, 945, 1078, "das andere rückt in den freien Platz")
 w = wins()["Eins"]

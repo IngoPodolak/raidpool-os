@@ -16,6 +16,8 @@ Am Gerät mit Maus, Tastatur oder Touchscreen, oder im Browser eines anderen Ger
 Mit Kabel geht es sofort los, auch wenn es erst später eingesteckt wird. Ohne Kabel öffnet das Gerät das WLAN „RAIDPool OS Setup“ (Passwort `raidpool-os`). Dort öffnet sich das Setup von selbst und bringt das Gerät ins Heim-WLAN. Das Passwort ist für alle Sticks gleich: Gib im Hotspot nur das WLAN-Passwort ein und erledige den Rest im Heimnetz.
 
 ## Ohne Server
+Dateimanager, Dokumentenbetrachter und Player sind eigene Programme (`programme/`, C++ und Qt Quick). Sie sprechen mit dem Dateidienst (`desktop/lib/dateien.py`), der Laptop, Server, Papierkorb und Offline-Ordner hinter einer Schnittstelle zusammenfasst und auch ohne Server läuft. Word, Excel und PowerPoint wandeln die Programme der ArtCraft-Suite für die Ansicht in Seiten um (`desktop/lib/betrachter.py`).
+
 Dateien, Fotos, Videos, Musik und die Suche der Startseite arbeiten mit den Ordnern dieses Laptops (`desktop/lib/pc.py`). Der Baustein dafür steckt in der Startseite selbst (`device.js`) und ist derselbe wie in der RAIDPool-App für Windows.
 
 ## Updates auf dem Laptop

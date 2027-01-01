@@ -1,5 +1,6 @@
 // Programme von RAIDPool OS: eigenständig, ohne Browser und ohne Server
 #include "bilder.h"
+#include "dienst.h"
 #include "film.h"
 #include "ordner.h"
 #include <QElapsedTimer>
@@ -19,17 +20,19 @@ int main(int argc, char **argv) {
     QQuickWindow::setDefaultAlphaBuffer(true);
     QGuiApplication app(argc, argv);
     const QStringList a = app.arguments();
-    const bool player = a.value(1) == "player";
-    app.setApplicationDisplayName(player ? "Player" : "Dateien");
-    app.setDesktopFileName(player ? "raidpool-player" : "org.raidpool.Dateien");
+    const bool player = a.value(1) == "player", dokument = a.value(1) == "dokument";
+    app.setApplicationDisplayName(player ? "Player" : dokument ? "Dokumente" : "Dateien");
+    app.setDesktopFileName(player ? "raidpool-player" : dokument ? "raidpool-dokumente" : "raidpool-dateien");
     app.setFont(QFont("Roboto"));
     qmlRegisterType<Film>("RAIDPool", 1, 0, "Film");
     qmlRegisterType<Ordner>("RAIDPool", 1, 0, "Ordner");
     QQmlApplicationEngine e;
     e.addImageProvider("mdi", new Zeichen);
+    e.rootContext()->setContextProperty("dienst", Dienst::ich());
+    QQmlEngine::setObjectOwnership(Dienst::ich(), QQmlEngine::CppOwnership);
     e.rootContext()->setContextProperty("filme", QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
     e.rootContext()->setContextProperty("start", [&] { QStringList l; for (int i = 2; i < a.size(); ++i) if (!a[i].startsWith("--")) l << (a[i].startsWith("file://") ? QUrl(a[i]).toLocalFile() : a[i]); return l.value(0); }());
-    e.load(player ? QUrl("qrc:/qml/Player.qml") : QUrl("qrc:/qml/Dateien.qml"));
+    e.load(player ? QUrl("qrc:/qml/Player.qml") : dokument ? QUrl("qrc:/qml/Dokument.qml") : QUrl("qrc:/qml/Dateien.qml"));
     if (e.rootObjects().isEmpty()) return 1;
     if (qEnvironmentVariableIsSet("RAIDPOOL_MESSEN")) {
         auto *w = qobject_cast<QQuickWindow *>(e.rootObjects().first());
