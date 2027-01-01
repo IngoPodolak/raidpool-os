@@ -28,6 +28,38 @@ Programm {
     property var ys: ({spot: {sponsor: "auto", selfpromo: "mark", interaction: "off", intro: "off", outro: "off", preview: "off"}})
     property var stellen: []
     property var kapitel: []
+    property var info: null                         // {text, n, likes, talks, at, c, by}
+    // ---------- Kommentare: erst laden, wenn jemand bis dorthin rollt
+    property var reden: []
+    property string redenMehr
+    property string redenFehler
+    property string redenArt: "relevance"
+    property bool redenLaedt: false
+    property bool redenDa: false
+    property bool redenFragt: false                 // YouTube verlangt dafür einmal eine weitere Zustimmung
+    property bool redenIch: false
+    function gespraechNeu() { reden = []; redenMehr = redenFehler = ""; redenDa = redenLaedt = redenFragt = false; }
+    function holeReden(mehr) {
+        if (redenLaedt || !tube.quelle) return;
+        const v = tube.quelle, art = redenArt;
+        redenLaedt = true; redenFehler = "";
+        dienst.frage("os/mit/tube/talk", {v, sort: art, page: mehr ? redenMehr : ""}, (r, e) => {
+            if (v !== tube.quelle || art !== redenArt) return;
+            redenLaedt = false; redenDa = true;
+            if (e) return void (redenFehler = e);
+            redenFragt = !!r.ask; redenIch = !!r.me;
+            reden = mehr ? reden.concat(r.items) : r.items || []; redenMehr = r.next || "";
+        });
+    }
+    function redenSort(a) { if (a === redenArt) return; redenArt = a; redenLaedt = false; reden = []; redenDa = false; holeReden(); }
+    function schreibe(text, zu, f) { dienst.tu("os/mit/tube/talk", zu ? {v: tube.quelle, parent: zu, text} : {v: tube.quelle, text}, (r, e) => { if (e) return sag(e); if (r.ask) return zustimmen(); sag("Veröffentlicht"); f(r.item); }); }
+    function zustimmen() {
+        if (!ich) return dienst.tu("x/bereich", {key: "settings", arg: {web: 1, tab: "google"}});
+        dienst.frage("os/mit/google/login", {ask: 1, talk: 1}, (r, e) => { if (e) return sag(e); Qt.openUrlExternally(r.url); sag("Weiter im Browser. Danach geht es hier von selbst weiter"); zusage.n = 0; zusage.restart(); });
+    }
+    Timer { id: zusage; property int n: 0; interval: 3000; repeat: true; onTriggered: { if (++n > 200) return stop(); dienst.frage("os/mit/google", {}, (r, e) => { if (!e && r.talk && running) { stop(); w.gespraechNeu(); w.holeReden(); } }); } }
+    function adressen(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g, u => "<a href=\"" + u.replace(/"/g, "%22") + "\">" + u + "</a>").replace(/(^|[\s(>])((?:\d{1,2}:)?\d{1,2}:\d\d)(?![\d:])/g, (m, a, z) => a + "<a href=\"zeit:" + z.split(":").reduce((x, y) => x * 60 + +y, 0) + "\">" + z + "</a>").replace(/\n/g, "<br>"); }
+    function verweis(u) { const m = /^zeit:(\d+)$/.exec(u); if (m) { tube.pos = +m[1]; rk.geh(0); return; } const v = kennung(u); v ? finde(u) : Qt.openUrlExternally(u); }
     property var nicht: ({})                        // diese Stellen will der Benutzer sehen
     property var weg: null                          // gerade übersprungen: {g, zurueck}
     readonly property var akt: b.stelle >= 0 && b.liste[b.stelle] ? b.liste[b.stelle].x : null
@@ -56,6 +88,9 @@ Programm {
     property bool rueste: true
     function merke(x) { ys = Object.assign({}, ys, x); dienst.stelle("youtube", JSON.stringify(ys)); }
     Connections { target: tube; function onTonChanged() { w.rueste || w.merke({ton: tube.ton}); } function onStummChanged() { w.rueste || w.merke({stumm: tube.stumm}); } function onCcChanged() { w.rueste || w.merke({cc: tube.cc}); } function onTempoChanged() { w.rueste || w.merke({tempo: tube.tempo}); } }
+
+    function probe() { rk.geh(260, true); }         // für Tests
+    function lade_(x, ab) { tube.lade(x.v, ab); }
 
     // ---------- Seiten
     function geh(x) { if (!schau || blick !== x) zurueck_ = zurueck_.concat([{blick, schau, y: rolle.ziel.contentY}]).slice(-60); schau = false; fuellt = false; blick = Object.assign({p: "home", ref: "", n: "", q: ""}, x); if (!blick.q) suche.weg(); d = null; rolle.geh(0, true); lade(); }
@@ -105,10 +140,10 @@ Programm {
     Connections {
         target: tube
         function onQuelleChanged() {
-            w.stellen = []; w.kapitel = []; w.nicht = {}; w.weg = null;
+            w.stellen = []; w.kapitel = []; w.info = null; w.nicht = {}; rk.geh(0, true); w.gespraechNeu(); w.weg = null;
             const v = tube.quelle;
             if (!v) { w.schau = false; w.fuellt = false; return; }
-            dienst.frage("os/mit/tube/spots", {v}, (r, e) => { if (e || tube.quelle !== v) return; w.stellen = r.spots || []; w.kapitel = r.chapters || []; });
+            dienst.frage("os/mit/tube/spots", {v}, (r, e) => { if (e || tube.quelle !== v) return; w.stellen = r.spots || []; w.kapitel = r.chapters || []; w.info = r.info || null; });
         }
         function onPosChanged() {
             const g = w.nahe;
@@ -243,7 +278,7 @@ Programm {
                 readonly property bool spalte: width > 980 && !(w.akt && w.akt.short)
                 readonly property real bw: w.akt && w.akt.short ? Math.min(width - 24, (height - 100) * 9 / 16) : width - 24 - (spalte ? 366 : 0)
                 readonly property real bh: w.akt && w.akt.short ? height - 100 : Math.min(bw * 9 / 16, height - 150)
-                readonly property var andere: (w.d ? w.d.parts ? w.d.parts.reduce((a, p) => a.concat(p[1]), []) : w.d.items || [] : []).filter(x => x.v !== tube.quelle && !x.short).slice(0, 24)
+                readonly property var andere: (w.d ? w.d.parts ? w.d.parts.reduce((a, p) => a.concat(p[1]), []) : w.d.items || [] : []).filter((x, i, l) => x.v !== tube.quelle && !x.short && l.findIndex(y => y.v === x.v) === i).slice(0, 24)
                 Flickable {
                     id: fu
                     anchors { left: parent.left; leftMargin: 12; top: parent.top; topMargin: 12 + schauen.bh + 8; bottom: parent.bottom }
@@ -261,11 +296,14 @@ Programm {
                             Knopf { n: "picture-in-picture-bottom-right"; text: "Klein weiterschauen"; onKlick: w.schau = false }
                             Knopf { n: "open-in-new"; text: "Bei YouTube"; onKlick: { tube.pause = true; Qt.openUrlExternally("https://www.youtube.com/watch?v=" + tube.quelle + "&t=" + Math.floor(tube.pos)); } }
                         }
-                        Flow { visible: w.kapitel.length > 0; width: parent.width; spacing: 6; Repeater { model: w.kapitel; Knopf { hoch: 32; text: b.zeit(modelData.a) + "  " + modelData.t; an: tube.pos >= modelData.a && (index === w.kapitel.length - 1 || tube.pos < w.kapitel[index + 1].a); onKlick: tube.pos = modelData.a } } }
+                        Beschreibung { width: parent.width }
+                        Gespraech { id: gsp; width: parent.width }
                         Repeater { model: schauen.spalte || w.akt && w.akt.short ? [] : schauen.andere; Karte { schmal: true; x_: modelData; width: fs.width } }
                     }
                 }
-                Rolle { anchors.fill: fu; ziel: fu }
+                Rolle { id: rk; anchors.fill: fu; ziel: fu; property bool nah: schauen.visible && fu.contentY + fu.height > fs.y + gsp.y - 200; onNahChanged: if (nah && !w.redenDa) w.holeReden(); property bool ende: w.redenDa && weit > 0 && fu.contentY > weit - 500; onEndeChanged: if (ende && w.redenMehr) w.holeReden(true) }
+                Connections { target: tube; function onQuelleChanged() { if (tube.quelle) spaet.restart(); } }
+                Timer { id: spaet; interval: 2500; onTriggered: if (rk.nah && !w.redenDa) w.holeReden() }
                 Flickable {
                     id: fr
                     visible: schauen.spalte
@@ -284,6 +322,96 @@ Programm {
             }
         }
     ]
+    component Beschreibung: Rectangle {
+        id: be
+        property bool auf: false
+        readonly property string text: w.info && w.info.text || ""
+        visible: !!w.info
+        height: visible ? bs.height + 28 : 0
+        radius: 22; color: bm.containsMouse && !auf ? Qt.rgba(1, 1, 1, .12) : Stil.flaeche
+        Connections { target: tube; function onQuelleChanged() { be.auf = false; } }
+        MouseArea { id: bm; anchors.fill: parent; enabled: !be.auf; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: be.auf = true }
+        Column {
+            id: bs
+            x: 18; y: 14; width: parent.width - 36; spacing: 8
+            Wort { width: parent.width; font.weight: 700; font.pixelSize: 14; text: w.info ? [w.info.n ? Number(w.info.n).toLocaleString(Qt.locale("de_DE"), "f", 0) + " Aufrufe" : "", w.info.at ? w.her(Date.parse(w.info.at)) : "", w.info.likes ? w.zahl(w.info.likes) + " mögen das" : ""].filter(Boolean).join("   ·   ") : "" }
+            Text { visible: !!be.text; width: parent.width; text: be.auf ? w.adressen(be.text) : be.text.replace(/\s*\n\s*/g, "  "); textFormat: be.auf ? Text.StyledText : Text.PlainText; maximumLineCount: be.auf ? 2000 : 2; elide: be.auf ? Text.ElideNone : Text.ElideRight; wrapMode: Text.Wrap; color: Stil.ink; linkColor: Stil.akzent; font.pixelSize: 14; lineHeight: 1.25; onLinkActivated: u => w.verweis(u); HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor } }
+            Knopf { visible: be.auf; hoch: 32; text: "Weniger"; onKlick: be.auf = false }
+        }
+    }
+    function zahl(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",").replace(",0", "") + " Mio." : n >= 1e4 ? Math.round(n / 1000) + " Tsd." : Number(n).toLocaleString(Qt.locale("de_DE"), "f", 0); }
+    component Schreiben: Rectangle {
+        id: sf
+        property string leer
+        property string zu                          // Antwort auf diesen Kommentar
+        signal fertig(var x)
+        signal ab
+        property bool sendet: false
+        height: Math.max(46, se.implicitHeight + 26) + (se.activeFocus || se.text ? 46 : 0); radius: 22; color: Stil.flaeche; border.width: 1; border.color: se.activeFocus ? Stil.akzent : "transparent"
+        function los() { if (sendet || !se.text.trim()) return; sendet = true; w.schreibe(se.text.trim(), zu, x => { se.text = ""; sf.fertig(x); w.tasten(); }); frei.restart(); }
+        Timer { id: frei; interval: 3000; onTriggered: sf.sendet = false }
+        function auf() { se.forceActiveFocus(); }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: se.forceActiveFocus() }
+        Wort { visible: !se.text; x: 18; height: 46; text: sf.leer; color: Stil.matt }
+        TextEdit { id: se; x: 18; y: 13; width: parent.width - 36; color: Stil.ink; font.pixelSize: 15; wrapMode: TextEdit.Wrap; selectByMouse: true; selectionColor: Stil.akzent; Keys.onPressed: k => { if (k.key === Qt.Key_Escape) { text = ""; sf.ab(); w.tasten(); k.accepted = true; } else if ((k.key === Qt.Key_Return || k.key === Qt.Key_Enter) && k.modifiers & Qt.ControlModifier) { sf.los(); k.accepted = true; } } }
+        Row { visible: se.activeFocus || !!se.text; anchors { right: parent.right; bottom: parent.bottom; margins: 8 } spacing: 6; Knopf { hoch: 34; leer: true; text: "Abbrechen"; onKlick: { se.text = ""; sf.ab(); w.tasten(); } } Knopf { hoch: 34; an: true; enabled: !!se.text.trim() && !sf.sendet; text: "Veröffentlichen"; onKlick: sf.los() } }
+    }
+    component Rede: Item {
+        id: re
+        property var d
+        property bool klein: false
+        property bool lang: false
+        signal antworten
+        height: rc.height + 6
+        Rundbild { width: re.klein ? 28 : 40; height: width; radius: width / 2; quelle: re.d.th || ""; ersatz: "account"; MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (re.d.c) w.geh({p: "chan", ref: re.d.c, n: re.d.by}) } }
+        Column {
+            id: rc
+            x: re.klein ? 40 : 54; width: parent.width - x; spacing: 3
+            Wort { width: parent.width; text: re.d.by + "   " + w.her(Date.parse(re.d.at)) + (re.d.neu ? " (bearbeitet)" : ""); font.pixelSize: 13; color: Stil.matt; font.weight: 600 }
+            Text { id: rt; width: parent.width; text: w.adressen(re.d.t); textFormat: Text.StyledText; wrapMode: Text.Wrap; color: Stil.ink; linkColor: Stil.akzent; font.pixelSize: 15; lineHeight: 1.2; maximumLineCount: re.lang ? 2000 : 4; elide: Text.ElideRight; onLinkActivated: u => w.verweis(u); HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor } }
+            Row {
+                spacing: 4
+                Knopf { visible: rt.truncated || re.lang; hoch: 30; leer: true; text: re.lang ? "Weniger" : "Mehr lesen"; onKlick: re.lang = !re.lang }
+                Row { visible: re.d.n > 0; spacing: 5; Bild { anchors.verticalCenter: parent.verticalCenter; n: "thumb-up-outline"; gr: 16; farbe: Stil.matt } Wort { height: 30; text: w.zahl(re.d.n) + "  "; font.pixelSize: 13; color: Stil.matt } }
+                Knopf { hoch: 30; leer: true; text: "Antworten"; onKlick: re.antworten() }
+            }
+        }
+    }
+    component Gespraech: Column {
+        id: gs
+        spacing: 14
+        topPadding: 10
+        Row {
+            spacing: 8
+            Wort { height: 38; rightPadding: 8; text: (w.info && w.info.talks ? w.zahl(w.info.talks) + " " : "") + "Kommentare"; font.pixelSize: 18; font.weight: 700 }
+            Repeater { model: w.reden.length ? [["relevance", "Top"], ["time", "Neueste"]] : []; Knopf { hoch: 34; y: 2; text: modelData[1]; an: w.redenArt === modelData[0]; onKlick: w.redenSort(modelData[0]) } }
+        }
+        Rectangle {
+            visible: w.redenFragt
+            width: parent.width; height: kf.height + 36; radius: 22; color: Stil.flaeche
+            Column { id: kf; x: 18; y: 18; width: parent.width - 36; spacing: 12; Wort { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 6; text: w.redenIch ? "Google verlangt für Kommentare einmal eine weitere Zustimmung. Danach kannst du sie hier lesen und selbst schreiben." : "Für Kommentare musst du bei Google angemeldet sein." } Knopf { an: true; hoch: 42; n: "google"; text: w.redenIch ? "Bei Google zustimmen" : "Mit Google anmelden"; onKlick: w.zustimmen() } }
+        }
+        Schreiben { visible: w.redenDa && !w.redenFragt && !w.redenFehler; width: parent.width; leer: "Kommentieren …"; onFertig: x => w.reden = [Object.assign({re: 0, kann: true}, x)].concat(w.reden) }
+        Repeater {
+            model: w.reden
+            Column {
+                id: faden
+                property var antworten: []
+                property string mehr
+                property bool auf: false
+                property bool laedt: false
+                property bool schreibt: false
+                width: gs.width; spacing: 10
+                function hole() { laedt = true; dienst.frage("os/mit/tube/talk", {v: tube.quelle, parent: modelData.id, page: mehr}, (r, e) => { laedt = false; if (e) return w.sag(e); antworten = antworten.concat(r.items || []); mehr = r.next || ""; }); }
+                Rede { width: parent.width; d: modelData; onAntworten: { faden.schreibt = true; af.auf(); } }
+                Schreiben { id: af; visible: faden.schreibt; x: 54; width: parent.width - 54; leer: "Antworten …"; zu: modelData.id; onAb: faden.schreibt = false; onFertig: x => { faden.schreibt = false; faden.auf = true; faden.antworten = faden.antworten.concat([x]); } }
+                Knopf { visible: modelData.re > 0; x: 48; hoch: 34; leer: true; n: faden.auf ? "chevron-up" : "chevron-down"; zeichen: Stil.akzent; text: modelData.re + (modelData.re === 1 ? " Antwort" : " Antworten"); onKlick: { faden.auf = !faden.auf; if (faden.auf && !faden.antworten.length) faden.hole(); } }
+                Repeater { model: faden.auf ? faden.antworten : []; Rede { x: 54; width: faden.width - 54; klein: true; d: modelData; onAntworten: { faden.schreibt = true; af.auf(); } } }
+                Knopf { visible: faden.auf && !!faden.mehr && !faden.laedt; x: 94; hoch: 32; leer: true; text: "Weitere Antworten"; onKlick: faden.hole() }
+            }
+        }
+        Wort { visible: !!text; width: parent.width; wrapMode: Text.Wrap; color: Stil.matt; text: w.redenFehler || (w.redenLaedt ? "Wird geladen …" : w.redenDa && !w.redenFragt && !w.reden.length ? "Noch keine Kommentare" : "") }
+    }
     MouseArea { parent: w.contentItem; anchors.fill: parent; z: 90; acceptedButtons: Qt.BackButton; onClicked: w.rueck() }
     QtObject {
         id: gastgeber

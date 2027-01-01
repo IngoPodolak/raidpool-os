@@ -138,9 +138,10 @@ def report():
     import mcp
     rows = "\n".join(f"{c['dev']} {c['name']} {c['usb'] or 'ohne USB'} {' '.join(c['fm'])}{' IR' if c['ir'] else ''}{' extern' if c['ext'] else ''}" for c in cams(True))
     log = mcp.out("journalctl", "-b", "--no-pager", "-o", "short", "-n", "40", "-u", "raidpool-face@*")
+    tube = mcp.out("journalctl", "--user", "-b", "--no-pager", "-o", "short", "-n", "40", "_COMM=raidpool-progra")   # Linux kürzt Namen auf 15 Zeichen
     film = mcp.out(sys.executable, "-c", "import gi;gi.require_version('Gst','1.0');from gi.repository import Gst;Gst.init(None);print(' '.join(sorted(f.get_name() for f in Gst.ElementFactory.list_get_elements(Gst.ELEMENT_FACTORY_TYPE_DECODER,Gst.Rank.MARGINAL) if 'Hardware' in (f.get_metadata('klass') or ''))) or 'keine')")
     keys = " | ".join(mcp.out("gsettings", "get", "org.gnome.desktop.input-sources", k) for k in ("sources", "mru-sources", "xkb-options")) + " | " + mcp.out("grep", "^XKB", "/etc/default/keyboard")
-    return mcp.clean(f"{mcp.device()}\n\n## Tastatur\n{keys}\n\n## Video in Hardware\n{film}\n\n## Kameras im Einzelnen\n{rows or 'nichts gefunden'}\n\n## Gesicht\n{json.dumps(read(FACE, {}), ensure_ascii=False)}\n{log}")[-60000:]
+    return mcp.clean(f"{mcp.device()}\n\n## Tastatur\n{keys}\n\n## Video in Hardware\n{film}\n\n## Kameras im Einzelnen\n{rows or 'nichts gefunden'}\n\n## Gesicht\n{json.dumps(read(FACE, {}), ensure_ascii=False)}\n{log}\n\n## YouTube\n{tube}")[-60000:]
 
 
 def browser():
@@ -394,7 +395,7 @@ class OsStart(server.Start):
     async def mit(self, q, path):
         """Anfrage eines eigenen Programms an YouTube, Mail und Kalender. Ohne Server gibt es einen Benutzer nur auf diesem Laptop."""
         T = self.tube
-        f = {"tube": T.save if q.method == "POST" else T.page, "tube/seen": T.seen, "tube/list": T.list, "tube/form": T.form, "tube/spots": T.spots, "tube/queue": T.queue, "google": T.info, "kal": self.kal.tu if q.method == "POST" else self.kal.zeige}.get(path)
+        f = {"tube": T.save if q.method == "POST" else T.page, "tube/seen": T.seen, "tube/list": T.list, "tube/form": T.form, "tube/spots": T.spots, "tube/queue": T.queue, "tube/talk": T.talk, "google": T.info, "google/login": T.login, "kal": self.kal.tu if q.method == "POST" else self.kal.zeige}.get(path)
         if not f:
             raise web.HTTPNotFound()
         s = next((s for i, s in reversed(list(self.sessions.live.items())) if i in self.sessions.all), None)

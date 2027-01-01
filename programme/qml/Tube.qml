@@ -44,15 +44,20 @@ Item {
     property real halte: 0
     property real los: 0
     property bool gestellt: false
+    // Weiterschauen: Der Player bleibt hier oft hängen, wenn er gleich mitten im Video anfangen soll. Deshalb beginnt er stumm vorn und springt, sobald er läuft
+    property real ziel: 0
+    property bool gezielt: false
+    property int stufe: 0                           // wie oft schon nachgeholfen wurde
+    property real seit: 0
     function jetzt() { return Date.now(); }
     function tu() { nb.sende({tu: [Array.prototype.slice.call(arguments)]}); }
     function setz(k, v) { if (f[k] === v) return; rein = true; f[k] = v; rein = false; }
-    onPosChanged: if (!rein && quelle) { if (s === 1 || s === 3) los = jetzt() + 1500; halte = jetzt() + 700; mv = jetzt(); tu("seekTo", pos, true); if (ende) { ende = false; tu("playVideo"); } }
+    onPosChanged: if (!rein && quelle) { if (ziel) ziel = pos; if (s === 1 || s === 3) los = jetzt() + 1500; halte = jetzt() + 700; mv = jetzt(); tu("seekTo", pos, true); if (ende) { ende = false; tu("playVideo"); } }
     onPauseChanged: if (!rein && quelle) { los = 0; mv = jetzt(); tu(pause ? "pauseVideo" : "playVideo"); }
     onTonChanged: laut()
     onStummChanged: laut()
     onTempoChanged: if (quelle) tu("setPlaybackRate", tempo)
-    function laut() { if (!quelle) return; tu("setVolume", Math.round(ton)); tu(stumm || !ton ? "mute" : "unMute"); }
+    function laut() { if (!quelle || ziel) return; tu("setVolume", Math.round(ton)); tu(stumm || !ton ? "mute" : "unMute"); }
     function untertitel() { if (cc === "off") nb.sende({tu: [["setOption", "captions", "track", {}], ["unloadModule", "captions"]]}); else nb.sende({tu: [["loadModule", "captions"], ["setOption", "captions", "track", {languageCode: cc}]]}); }
     onCcChanged: if (quelle) { untertitel(); frei(); }
     function spur(art, id) { if (art === "sub") cc = id ? sprachen[id - 1][0] : "off"; }
@@ -62,12 +67,36 @@ Item {
     function nachbarn() { return []; }
     function lade(v, ab) {
         rein = true;
-        s = -2; bereit = ende = gesehen = seltsam = gestellt = live = false; pause = false; wartet = true; dauer = geladen = 0; pos = Math.max(0, ab || 0); guete = ""; titel = von = "";
+        pause = false; dauer = 0; pos = Math.max(0, ab || 0); guete = ""; titel = von = ""; live = false;
         rein = false;
-        t0 = mv = jetzt(); quelle = v;
-        nb.sende({r: 16 / 9, frei: wahl, v: v, ab: Math.floor(pos), cc: cc === "off" ? "" : cc, zahnrad: wahl});
+        quelle = v; stufe = 0;
+        starte(false);
         dienst.frage("os/mit/tube/form", {v: v}, (r, e) => { if (!e && r.r && quelle === v) nb.sende({r: r.r}); });
         melde();
+    }
+    function starte(direkt) {   // direkt: Der Player bekommt die Stelle gleich mit
+        s = -2; bereit = ende = gesehen = seltsam = gestellt = gezielt = false; wartet = true; geladen = 0;
+        t0 = mv = seit = jetzt();
+        ziel = !direkt && pos >= 4 ? pos : 0;
+        nb.sende({r: 16 / 9, frei: wahl, v: quelle, ab: ziel ? 0 : Math.floor(pos), stumm: ziel > 0, cc: cc === "off" ? "" : cc, zahnrad: wahl});
+    }
+    /** Hängt der Start, erst anstoßen, dann neu laden, zuletzt den Player selbst zeigen. Das Gleiche bei einem Stocken mittendrin. */
+    function helfe() {
+        const n = jetzt();
+        if (!quelle || wahl || pause || ende || seltsam || s === 1 && !ziel) return void (seit = n);
+        if (gesehen) {
+            if (s !== 3 || n - mv < 5000 || n - seit < 6000) return;
+            seit = n; console.warn("YouTube stockt bei", Math.round(pos), "geladen bis", Math.round(geladen));
+            tu("seekTo", pos + .3, true); tu("playVideo");
+            return;
+        }
+        if (n - seit < (stufe ? 3600 : s === 5 || s === 2 || geladen > pos + 3 ? 2600 : 4500)) return;
+        console.warn("YouTube-Start hängt: Stufe", stufe, "Zustand", s, "Ziel", Math.round(ziel), "geladen bis", Math.round(geladen), "Konto", konto);
+        seit = n; stufe++;
+        if (stufe === 2) return starte(ziel > 0);
+        if (stufe === 4) { seltsam = true; wartet = false; frei(); durch(); return; }
+        if (gezielt && ziel) tu("seekTo", ziel + stufe * .5, true);
+        tu("playVideo");
     }
     function neu() { if (quelle) { const p = pos; lade(quelle, p); } }
     function halt() { quelle = ""; wahl = false; nb.sende({halt: 1}); melde(); }
@@ -78,12 +107,12 @@ Item {
     function durch() { const an = seltsam || wahl, o = loch.mapToItem(null, 0, 0, loch.width, loch.height); nb.sende({klick: an}); nb.durchlass(Window.window, an && quelle ? Qt.rect(o.x, o.y + 62, o.width, Math.max(0, o.height - (wahl ? 62 : 150))) : Qt.rect(0, 0, 0, 0)); }
     function frei() { nb.sende({frei: seltsam || wahl || cc !== "off" && s === 1}); }
     function schau() {
-        const n = jetzt(), x = !quelle || wahl ? false : s === 0 || s === 2 ? false : s === 1 ? n - mv > 2500 : s === 3 ? n - mv > (gesehen ? 9000 : 26000) : n - t0 > 7000;
+        const n = jetzt(), x = !quelle || wahl ? false : s === 0 || s === 2 ? false : s === 1 ? n - mv > 2500 : s === 3 ? gesehen ? n - mv > 20000 : stufe >= 4 : stufe >= 4;
         if (x !== seltsam) { seltsam = x; if (x) wartet = false; frei(); durch(); }
     }
     onRundChanged: nb.sende({ecke: rund ? 18 : 0})
     onVisibleChanged: melde()
-    Timer { interval: 500; repeat: true; running: !!f.quelle; onTriggered: f.schau() }
+    Timer { interval: 500; repeat: true; running: !!f.quelle; onTriggered: { f.helfe(); f.schau(); } }
     Nebenbild {
         id: nb
         onKam: d => {
@@ -98,10 +127,14 @@ Item {
             if (d.b !== undefined) f.geladen = d.b * f.dauer;
             if (d.q) f.guete = d.q;
             if (d.titel) { f.titel = d.titel; f.von = d.von || ""; f.live = !!d.live; }
-            if (d.t !== undefined) { if (Math.abs(d.t - f.pos) > .05) f.mv = n; if (n > f.halte) f.setz("pos", d.t); if ((d.s === undefined ? f.s : d.s) === 1 && d.t > 0) { f.gesehen = true; f.bereit = true; } }
+            if (f.ziel && f.dauer && f.ziel > f.dauer - 5) f.ziel = 0;
+            if (f.ziel && f.gezielt && (d.s === undefined ? f.s : d.s) === 1 && d.t !== undefined && d.t > f.ziel - 2) { f.ziel = 0; f.seit = n; f.laut(); }
+            if (d.t !== undefined && f.ziel) f.mv = n;
+            if (d.t !== undefined && !f.ziel) { if (Math.abs(d.t - f.pos) > .05) f.mv = n; if (n > f.halte) f.setz("pos", d.t); if ((d.s === undefined ? f.s : d.s) === 1 && d.t > 0) { f.gesehen = true; f.bereit = true; } }
             if (d.s === undefined || d.s === f.s) return f.schau();
             f.s = d.s; f.mv = n;
             f.wartet = d.s === 3 || d.s < 0;
+            if (d.s === 1 && f.ziel && !f.gezielt) { f.gezielt = true; f.seit = n; f.tu("seekTo", f.ziel, true); }
             if (d.s === 1) { f.ende = false; f.setz("pause", false); if (!f.gestellt) { f.gestellt = true; f.laut(); f.untertitel(); if (f.tempo !== 1) f.tu("setPlaybackRate", f.tempo); } }
             if (d.s === 2) { if (f.los > n) { f.los = 0; f.tu("playVideo"); } else f.setz("pause", true); }
             if (d.s === 0) { if (f.wiederholen) { f.tu("seekTo", 0, true); f.tu("playVideo"); } else f.ende = true; }

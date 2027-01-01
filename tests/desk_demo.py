@@ -110,10 +110,20 @@ async def tube(q):
     return o.web.json_response(base | ({"parts": [["Weiterschauen", VID[1:2]], ["Neu in deinen Abos", VID]], "on": True} if p == "home" else {"channels": ch, "items": VID} if p == "subs" else {"lists": [{"id": "later", "t": "Später ansehen", "n": 2, "th": ""}, {"id": "PL1", "t": "Werkstatt", "n": 8, "th": ""}]} if p == "lists" else {"items": [{**x, "short": True, "s": 40} for x in VID]} if p == "shorts" else {"items": VID}))
 
 
-async def spots(_q): return o.web.json_response({"spots": [{"a": 20, "b": 32, "k": "sponsor", "d": 213}, {"a": 60, "b": 70, "k": "selfpromo", "d": 213}], "chapters": [{"a": 0, "t": "Anfang"}, {"a": 50, "t": "Hauptteil"}, {"a": 150, "t": "Schluss"}]})  # noqa: E704
+async def spots(_q): return o.web.json_response({"spots": [{"a": 20, "b": 32, "k": "sponsor", "d": 213}, {"a": 60, "b": 70, "k": "selfpromo", "d": 213}], "chapters": [{"a": 0, "t": "Anfang"}, {"a": 50, "t": "Hauptteil"}, {"a": 150, "t": "Schluss"}], "info": {"text": "Alles über Beete im Winter.\n\n0:00 Anfang\n0:50 Hauptteil\n2:30 Schluss\n\nMehr auf https://example.com/garten", "n": 48210, "likes": 2310, "talks": 128, "at": "2026-12-28T10:00:00Z", "c": "UCtest0", "by": "Gartenkanal"}})  # noqa: E704
 
 
 async def form(_q): return o.web.json_response({"r": 16 / 9})  # noqa: E704
+
+
+async def talk(q):
+    if q.method == "POST":
+        d = await q.json()
+        CALLS.append(["talk", d])
+        return o.web.json_response({"item": {"id": "neu", "by": "@max", "th": "", "c": "", "t": d["text"], "n": 0, "at": "2027-01-01T12:00:00Z", "neu": False}})
+    a = bool(q.query.get("parent"))
+    return o.web.json_response({"items": [{"id": f"k{'a' if a else ''}{i:010}", "by": n, "th": "", "c": "", "t": t, "n": 412 - i * 90, "at": "2026-12-30T10:00:00Z", "neu": i == 1, "re": 0 if a else 2 - i, "kann": True} for i, (n, t) in enumerate([("@anna", "Der Tipp bei 1:12 mit dem Laub ist Gold wert."), ("@gartenfreund", "Sehr ausführlich erklärt. " * 12), ("@max", "Mehr davon bitte")][:2 if a else 3])], "next": "", "schreiben": True})
+s.tube.talk = talk
 s.tube.page, s.tube.spots, s.tube.form = tube, spots, form
 print(s.key, flush=True)
 asyncio.run(s.run())

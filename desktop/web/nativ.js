@@ -74,7 +74,7 @@ const tisch = () => { if (!nah) return; const b = document.body, c = $("#clock")
   fern = !auf; b.classList.toggle("fern", fern); const fresh = {}, o = { an: fern ? 1 : 0 };
   if (fern) { const cs = getComputedStyle(c), flach = b.matches(".open,.knapp"); Object.assign(o, { weg: flach ? 1 : 0, uhr: box(c), ug: parseFloat(cs.fontSize), uw: +cs.fontWeight, datum: box($("#date")), dg: parseFloat(getComputedStyle($("#date")).fontSize), feld: box(q), hint: $("#q").placeholder, hell: ["frosted_light", "light"].includes(set.design) ? 1 : 0 });
     const cb = $$("#chips .chip"); o.chips = cb.map((x, i) => { const s = getComputedStyle(x); return { i, r: box(x), t: x.textContent.trim(), p: malt($("path", x), s.color, fresh), bg: rgba(s.backgroundColor), ink: rgba(s.color), go: x.tagName === "BUTTON" || x.tagName === "A" ? 1 : 0 }; }).filter((x) => x.r);
-    const mein = [o.uhr, o.datum, o.feld, ...o.chips.map((x) => x.r)]; if ($$("#wins .win").some((w) => !w.hidden && getComputedStyle(w).visibility !== "hidden" && mein.some((m) => meets(m, box(w))))) o.weg = 1; }
+    const mein = [o.uhr, o.datum, o.feld, ...o.chips.map((x) => x.r)]; if ($$("#wins .win").some((w) => !w.hidden && getComputedStyle(w).visibility !== "hidden" && mein.some((m) => meets(m, box(w))))) o.weg = 1; if ($("#assist") && mein.some((m) => meets(m, box($("#assist"))))) o.weg = 1; }
   const t = JSON.stringify(o); if (t === wasD) return; wasD = t; for (const h of Object.keys(fresh)) sent.add(h); say({ dock: { desk: o, pics: fresh } }); };
 const bald = () => { clearTimeout(dt); dt = setTimeout(() => { tisch(); setTimeout(tisch, 520); }, 30); };
 // Suche: GNOME hat das Feld, die Seite sucht wie immer und schickt ihre Treffer hinüber

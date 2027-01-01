@@ -109,19 +109,11 @@ export class Schreibtisch {
         if (!d?.uhr || !m || !L)
             return this.zeige();
         this._L = L;
-        // Rückt etwas an eine andere Stelle, etwa weil ein Fenster am Rand fixiert wird, blendet alles kurz aus und am neuen Platz wieder ein.
-        // Glas, Schrift und Schatten einzeln zu schieben sähe aus, als fiele das Feld auseinander
-        const ort = JSON.stringify([d.uhr?.slice(0, 2), d.feld]);
-        if (this._an && this._ort && ort !== this._ort && !L.still && this.da) {
-            this._ort = ort;
-            this.layer.remove_all_transitions();
-            this.layer.ease({opacity: 0, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => this._safe(() => {
-                this._an = false;
-                this.lege();
-            })});
-            return;
-        }
+        // Liegt ein Fenster daneben, weicht alles weich aus und wird schmaler. Ändert sich an den Stellen nichts, passiert auch nichts
+        const ort = JSON.stringify([d.uhr, d.ug, d.datum, d.feld].flat().map(v => Math.round(v))), alt = this._steht && {...this._steht, feld: this._steht.feld && this._liegt || this._steht.feld};
+        const gleiten = this._an && alt && this._ort !== ort && !L.still && this.da && this.layer.opacity > 200;
         this._ort = ort;
+        this._steht = {uhr: d.uhr, ug: d.ug, datum: d.datum, dg: d.dg, feld: d.feld};
         const setze = (a, x, y, w, h) => {
             a.set({x: Math.round(m.x + x * k), y: Math.round(m.y + y * k)});
             if (w)
@@ -136,25 +128,11 @@ export class Schreibtisch {
         this._text = null;
         this._zeit();
         if (d.feld) {
-            const [fx, fy, fw, fh] = d.feld, X = Math.round(m.x + fx * k), Y = Math.round(m.y + fy * k), W = Math.round(fw * k), H = Math.round(fh * k), s = this._shell.startActor()?.get_first_child();
-            this._feld.visible = true;
-            setze(this._feld, fx, fy, fw, fh);
-            this._feld.style = `padding: 0 ${14 * k}px 0 ${22 * k}px; border-radius: ${H / 2}px;`;
-            const r = new St.BoxLayout({style: `spacing: ${14 * k}px;`, x_expand: true}), t = new St.Label({text: d.hint ?? "", y_align: C, x_expand: true, style: `font-family: Roboto, sans-serif; font-size: ${18 * k}px; color: ${css(L.soft)};`});
-            t.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            const lupe = this._shell.glyph?.("magnify", 24);
-            if (lupe)
-                r.add_child(lupe);
-            r.add_child(t);
-            r.add_child(new St.Label({text: "Strg K", y_align: C, style: `font-family: Roboto, sans-serif; font-size: ${13 * k}px; font-weight: 600; color: ${css(L.ink)}; background-color: ${css(L.b)}; padding: ${7 * k}px ${13 * k}px; border-radius: ${17 * k}px;`}));
-            this._feld.set_child(r);
-            r.x_align = Clutter.ActorAlign.FILL;
-            shadow(this._schatten, X, Y, W, H, H / 2, 8 * k, 30 * k, .25);
-            this._glas.set_position(X, Y);
-            this._glas.lay(X, Y, W, H, {...L, tint: L.tint}, k);
-            const [sx, sy] = s?.get_transformed_position() ?? [0, 0];
-            this._glas.scene(s ? [[s, sx, sy]] : [[Main.layoutManager._backgroundGroup, 0, 0]], X, Y);
-            this._glas.form([0, 0, W, H], H / 2);
+            this._inhalt(d, k, L);
+            this._lauf?.stop();
+            this._lauf = null;
+            if (!gleiten || !alt.feld)
+                this._lege(d.feld);
         }
         for (const c of this._chips.splice(0))
             c.destroy();
@@ -188,8 +166,69 @@ export class Schreibtisch {
                 x += w[i] + lu;
             });
         }
+        if (gleiten)
+            this._gleite(alt, d);
         this.ordne();
         this.zeige();
+    }
+
+    /** Was im Suchfeld steht. */
+    _inhalt(d, k, L) {
+        const H = Math.round(d.feld[3] * k);
+        this._feld.visible = true;
+        this._feld.style = `padding: 0 ${14 * k}px 0 ${22 * k}px; border-radius: ${H / 2}px;`;
+        const r = new St.BoxLayout({style: `spacing: ${14 * k}px;`, x_expand: true}), t = new St.Label({text: d.hint ?? "", y_align: C, x_expand: true, style: `font-family: Roboto, sans-serif; font-size: ${18 * k}px; color: ${css(L.soft)};`});
+        t.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        const lupe = this._shell.glyph?.("magnify", 24);
+        if (lupe)
+            r.add_child(lupe);
+        r.add_child(t);
+        r.add_child(new St.Label({text: "Strg K", y_align: C, style: `font-family: Roboto, sans-serif; font-size: ${13 * k}px; font-weight: 600; color: ${css(L.ink)}; background-color: ${css(L.b)}; padding: ${7 * k}px ${13 * k}px; border-radius: ${17 * k}px;`}));
+        this._feld.set_child(r);
+        r.x_align = Clutter.ActorAlign.FILL;
+    }
+
+    /** Feld mit Glas und Schatten an eine Stelle legen. */
+    _lege([fx, fy, fw, fh]) {
+        this._liegt = [fx, fy, fw, fh];
+        const m = Main.layoutManager.primaryMonitor, k = this._k, L = this._L, X = Math.round(m.x + fx * k), Y = Math.round(m.y + fy * k), W = Math.round(fw * k), H = Math.round(fh * k), s = this._shell.startActor()?.get_first_child();
+        this._feld.set({x: X, y: Y, width: W, height: H});
+        shadow(this._schatten, X, Y, W, H, H / 2, 8 * k, 30 * k, .25);
+        this._glas.set_position(X, Y);
+        this._glas.lay(X, Y, W, H, {...L, tint: L.tint}, k);
+        const [sx, sy] = s?.get_transformed_position() ?? [0, 0];
+        this._glas.scene(s ? [[s, sx, sy]] : [[Main.layoutManager._backgroundGroup, 0, 0]], X, Y);
+        this._glas.form([0, 0, W, H], H / 2);
+    }
+
+    /** Von der alten Stelle an die neue: Uhr, Datum und Hinweise wandern als Ganzes, das Feld ändert dabei wirklich seine Breite. */
+    _gleite(alt, d) {
+        const k = this._k, mitte = r => [r[0] + r[2] / 2, r[1] + r[3] / 2], dauer = 420, mode = Clutter.AnimationMode.EASE_OUT_CUBIC;
+        const zieh = (a, von, nach, z = 1) => {
+            const [ax, ay] = mitte(von), [bx, by] = mitte(nach);
+            a.remove_all_transitions();
+            a.set_pivot_point(.5, .5);
+            a.set({translation_x: (ax - bx) * k, translation_y: (ay - by) * k, scale_x: z, scale_y: z});
+            a.ease({translation_x: 0, translation_y: 0, scale_x: 1, scale_y: 1, duration: dauer, mode});
+        };
+        zieh(this._uhr, alt.uhr, d.uhr, alt.ug / d.ug);
+        if (alt.datum && d.datum)
+            zieh(this._datum, alt.datum, d.datum);
+        if (!alt.feld || !d.feld)
+            return;
+        for (const c of this._chips)
+            zieh(c, alt.feld, d.feld);
+        const t = this._lauf = new Clutter.Timeline({actor: this.layer, duration: dauer});
+        t.connect("new-frame", () => this._safe(() => {
+            const v = 1 - (1 - t.get_progress()) ** 3;
+            this._lege(d.feld.map((n, i) => alt.feld[i] + (n - alt.feld[i]) * v));
+        }));
+        t.connect("completed", () => this._safe(() => {
+            this._lauf = null;
+            this._lege(d.feld);
+        }));
+        this._lege(alt.feld);
+        t.start();
     }
 
     _zeit() {

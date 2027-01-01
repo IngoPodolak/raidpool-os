@@ -16,6 +16,7 @@ Item {
     readonly property string quelle: f ? f.quelle : ""
     property var marken: []         // {a, b, farbe} in Sekunden, auf dem Balken
     property var kapitel: []        // {a, t}
+    readonly property int kapitelNr: { if (!kapitel.length || !f.dauer) return -1; let n = -1; for (let i = 0; i < kapitel.length; i++) if (kapitel[i].a <= f.pos + .3) n = i; return n; }
     property alias drauf: drauf.data
     property bool an: true
     property var liste: []          // {name, pfad, merk}, merk ist ein fester Name für die Stelle im Video
@@ -187,13 +188,35 @@ Item {
                 readonly property real jetzt: ziehen.pressed ? wo : f.dauer ? Math.min(1, f.pos / f.dauer) : 0
                 readonly property bool heiss: ziehen.containsMouse || ziehen.pressed
                 readonly property real dick: heiss ? 7 : 4
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: bahn.dick; radius: 4; color: Qt.rgba(1, 1, 1, .26) }
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: f.dauer ? parent.width * Math.min(1, f.geladen / f.dauer) : 0; height: bahn.dick; radius: 4; color: Qt.rgba(1, 1, 1, .26) }
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * bahn.jetzt; height: bahn.dick; radius: 4; color: Stil.akzent }
+                // Mit Kapiteln besteht der Balken aus Abschnitten mit kleinen Lücken, der unter der Maus wird dicker
+                readonly property var teile: { const d = f.dauer, k = w.kapitel.filter(x => x.a < d); return d > 0 && k.length > 1 ? k.map((x, i) => ({a: i ? x.a / d : 0, b: i + 1 < k.length ? k[i + 1].a / d : 1})) : [{a: 0, b: 1}]; }
+                Repeater {
+                    model: bahn.teile
+                    Item {
+                        id: teil
+                        readonly property real luecke: index < bahn.teile.length - 1 ? 3 : 0
+                        readonly property bool dran: bahn.heiss && bahn.teile.length > 1 && bahn.wo >= modelData.a && bahn.wo < modelData.b
+                        function bis(v) { return Math.max(0, Math.min(1, (v - modelData.a) / Math.max(1e-6, modelData.b - modelData.a))) * width; }
+                        x: bahn.width * modelData.a; width: Math.max(2, bahn.width * (modelData.b - modelData.a) - luecke)
+                        height: dran ? bahn.dick + 4 : bahn.dick
+                        Behavior on height { NumberAnimation { duration: 90 } }
+                        anchors.verticalCenter: parent.verticalCenter
+                        readonly property real ecke: bahn.teile.length > 1 ? 1.5 : height / 2
+                        Rectangle { anchors.fill: parent; radius: teil.ecke; color: Qt.rgba(1, 1, 1, .28) }
+                        Rectangle { height: parent.height; width: f.dauer ? teil.bis(f.geladen / f.dauer) : 0; radius: teil.ecke; color: Qt.rgba(1, 1, 1, .26) }
+                        Rectangle { height: parent.height; width: teil.bis(bahn.jetzt); radius: teil.ecke; color: Stil.akzent }
+                    }
+                }
                 Repeater { model: f.dauer > 0 ? w.marken : []; Rectangle { anchors.verticalCenter: parent.verticalCenter; x: bahn.width * modelData.a / f.dauer; width: Math.max(3, bahn.width * (Math.min(modelData.b, f.dauer) - modelData.a) / f.dauer); height: bahn.dick; color: modelData.farbe } }
-                Repeater { model: f.dauer > 0 ? w.kapitel.slice(1) : []; Rectangle { anchors.verticalCenter: parent.verticalCenter; x: bahn.width * modelData.a / f.dauer - 1; width: 2; height: bahn.dick + 4; color: Qt.rgba(0, 0, 0, .75) } }
                 Rectangle { x: parent.width * bahn.jetzt - 8; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; radius: 8; color: "white"; scale: bahn.heiss ? 1 : .7; Behavior on scale { NumberAnimation { duration: Stil.kurz } } }
-                Rectangle { visible: bahn.heiss && f.dauer > 0; x: Math.max(0, Math.min(parent.width - width, parent.width * bahn.wo - width / 2)); y: -32; width: Math.max(74, zk.implicitWidth + 24); height: 28; radius: 14; color: Qt.rgba(.07, .08, .11, .9); Wort { id: zk; readonly property var k: w.kapitel.filter(x => x.a <= bahn.wo * f.dauer).pop(); anchors.centerIn: parent; text: w.zeit(bahn.wo * f.dauer) + (k ? "  " + k.t : ""); font.pixelSize: 14; font.weight: 600 } }
+                Rectangle {   // über der Maus: Kapitel, darunter die Zeit
+                    readonly property var k: w.kapitel.filter(x => x.a <= bahn.wo * f.dauer).pop() || null
+                    visible: bahn.heiss && f.dauer > 0
+                    x: Math.max(-bahn.x + 10, Math.min(leiste.width - bahn.x - width - 10, parent.width * bahn.wo - width / 2)); y: -height - 6
+                    width: Math.max(74, Math.min(zk.implicitWidth, 340) + 28, zz.implicitWidth + 28); height: k ? 50 : 30; radius: k ? 18 : 15; color: Qt.rgba(.07, .08, .11, .92)
+                    Wort { id: zk; visible: !!parent.k; y: 6; width: parent.width - 28; x: 14; height: 20; horizontalAlignment: Text.AlignHCenter; text: parent.k ? parent.k.t : ""; font.pixelSize: 14; font.weight: 600 }
+                    Wort { id: zz; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 5 } height: 20; text: w.zeit(bahn.wo * f.dauer); font.pixelSize: 13; font.weight: 600; color: parent.k ? Stil.matt : Stil.ink }
+                }
                 MouseArea { id: ziehen; anchors { fill: parent; topMargin: -4; bottomMargin: -4 } hoverEnabled: true; onPositionChanged: w.zeig(); onReleased: { f.pos = bahn.wo * f.dauer; w.zeig(); } }
             }
             Row {
@@ -211,6 +234,7 @@ Item {
                     Rectangle { x: (f.stumm ? 0 : parent.width * f.ton / 100) - 6; anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: 6; color: "white" }
                     MouseArea { anchors.fill: parent; function setz(m) { f.stumm = false; f.ton = Math.max(0, Math.min(100, m.x / width * 100)); } onPressed: m => setz(m); onPositionChanged: m => setz(m) }
                 }
+                Knopf { visible: !leiste.eng && w.kapitelNr >= 0; leer: w.tafel !== "kapitel"; hoch: 36; y: 4; width: Math.min(implicitWidth, Math.max(120, leiste.width - 690)); clip: true; text: w.kapitelNr >= 0 ? w.kapitel[w.kapitelNr].t + "  ›" : ""; onKlick: w.tafel = w.tafel === "kapitel" ? "" : "kapitel" }
             }
             Row {
                 anchors { right: parent.right; rightMargin: 16 }
@@ -301,6 +325,41 @@ Item {
                 Titel { text: f.technik }
             }
         }
+    }
+    // ---------- Kapitel
+    Rectangle {
+        id: kap
+        visible: !w.mini && anchors.rightMargin > -width
+        anchors { top: parent.top; bottom: parent.bottom; right: parent.right; topMargin: 66; bottomMargin: 96; rightMargin: w.tafel === "kapitel" && w.kapitel.length ? 20 : -width - 10 }
+        Behavior on anchors.rightMargin { NumberAnimation { duration: Stil.lang; easing.type: Easing.OutCubic } }
+        width: Math.min(370, parent.width - 40)
+        radius: 26
+        color: Qt.rgba(.07, .08, .11, .93)
+        MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: {} }
+        Wort { x: 22; y: 10; height: 38; text: "Kapitel"; font.weight: 700 }
+        Knopf { anchors { right: parent.right; rightMargin: 10 } y: 10; leer: true; hoch: 38; n: "close"; onKlick: w.tafel = "" }
+        ListView {
+            id: kl
+            anchors { fill: parent; margins: 10; topMargin: 52 }
+            clip: true; model: w.kapitel; boundsBehavior: Flickable.StopAtBounds
+            currentIndex: w.kapitelNr
+            highlightMoveDuration: 250
+            delegate: Kapitelzeile { width: kl.width; k: modelData; an: index === w.kapitelNr; zeit: w.zeit(modelData.a); dauer: w.zeit((index + 1 < w.kapitel.length ? w.kapitel[index + 1].a : f.dauer) - modelData.a); onKlick: { f.pos = modelData.a; w.zeig(); } }
+        }
+    }
+    component Kapitelzeile: Rectangle {
+        id: kz
+        property var k
+        property bool an
+        property string zeit
+        property string dauer
+        signal klick
+        height: Math.max(48, kt.implicitHeight + 24); radius: 18
+        color: an ? Qt.rgba(1, 1, 1, .16) : km.containsMouse ? Qt.rgba(1, 1, 1, .08) : "transparent"
+        Rectangle { x: 12; y: 13; width: Math.max(50, kw.implicitWidth + 16); height: 22; radius: 8; color: kz.an ? Stil.akzent : Qt.rgba(.42, .75, .94, .2); Wort { id: kw; anchors.centerIn: parent; text: kz.zeit; font.pixelSize: 12; font.weight: 700; color: kz.an ? Stil.aufAkzent : Stil.akzent } }
+        Wort { id: kt; x: 76; y: 12; width: parent.width - 138; text: kz.k ? kz.k.t : ""; wrapMode: Text.Wrap; maximumLineCount: 2; font.pixelSize: 14; font.weight: kz.an ? 700 : 400 }
+        Wort { anchors { right: parent.right; rightMargin: 14 } y: 12; height: 24; text: kz.dauer; font.pixelSize: 12; color: Stil.matt }
+        MouseArea { id: km; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: kz.klick() }
     }
     // ---------- Warteschlange, darunter der Rest des Ordners. Sonst eingeklappt
     Rectangle {

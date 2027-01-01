@@ -118,21 +118,14 @@ export class Tafel {
         return {x: x - m.x, y: y - m.y, w, h};
     }
 
+    /** Fährt als Ganzes ein Stück nach oben und blendet ein. Gezoomt sähe die Schrift gestaucht aus. */
     move(back, end) {
-        const p = this._p, a = this.from(), sx = Math.max(.04, a.w / p.width), sy = Math.max(.04, a.h / p.height), dx = a.x + a.w / 2 - p.x - p.width / 2, dy = a.y + a.h / 2 - p.y - p.height / 2;
-        p.set_pivot_point(.5, .5);
-        const f = v => p.set({scale_x: sx + (1 - sx) * v, scale_y: sy + (1 - sy) * v, translation_x: dx * (1 - v), translation_y: dy * (1 - v), opacity: Math.max(0, Math.min(255, Math.round(v * 2 * 255)))});
-        this._move?.stop();
-        if (this.L.still) {
-            f(back ? 0 : 1);
-            return end?.();
-        }
-        if (!back) {
-            f(0);
-            this._move = spring(p, 620, f);
-            return;
-        }
-        p.ease({scale_x: sx, scale_y: sy, translation_x: dx, translation_y: dy, opacity: 0, duration: 210, mode: Clutter.AnimationMode.EASE_IN_CUBIC, onStopped: end});
+        const p = this._p, weit = 26 * this.s, still = this.L.still;
+        p.remove_all_transitions();
+        if (!back)
+            p.set({opacity: 0, translation_y: weit});
+        p.ease({opacity: back ? 0 : 255, duration: still ? 0 : back ? 140 : 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        p.ease({translation_y: back ? weit * .6 : 0, duration: still ? 0 : back ? 150 : 320, mode: back ? Clutter.AnimationMode.EASE_IN_QUAD : Clutter.AnimationMode.EASE_OUT_CUBIC, onStopped: () => end?.()});
     }
 
     close(now) {
