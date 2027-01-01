@@ -42,7 +42,11 @@ export class Ton {
     _add(list, d, id) {
         if (!d)
             return;
-        const port = d.port_name ?? "", card = d.card?.name ?? "", blue = card.startsWith("bluez"), all = `${port} ${d.description} ${d.origin}`;
+        let blue = false;
+        try {   // d.card lässt sich aus JavaScript nicht lesen, sobald es eine echte Karte ist. Der Strom verrät Bluetooth genauso
+            blue = /^bluez/.test(this._mix.lookup_stream_id(d.stream_id)?.name ?? "") || /bluetooth/i.test(d.icon_name ?? "");
+        } catch { /* dann gilt, was Anschluss und Name sagen */ }
+        const port = d.port_name ?? "", all = `${port} ${d.description} ${d.origin}`;
         const ear = blue || /head(phone|set)|handsfree|kopfh/i.test(all);
         const sign = list === this._in ? ear ? "headset" : "microphone" : /headset|handsfree/i.test(all) ? "headset" : ear ? "headphones" : /hdmi|displayport/i.test(all) ? "television" : "speaker";
         const own = d.description || "", from = d.origin || "";
