@@ -8,3 +8,6 @@ for i,(d,n,s,c) in enumerate(A):
     Image.new("RGB",(128,128),(60+i*18,120,230-i*15)).save(f"{r}/icons/128x128/{d}.png")
     x+=f'<component type="desktop-application"><id>{d}</id><name>{n}</name><summary>english</summary><summary xml:lang="de">{s}</summary><categories><category>{c}</category></categories><icon type="cached" width="128">{d}.png</icon><bundle type="flatpak">app/{d}/x86_64/stable</bundle></component>'
 gzip.open(r+"/appstream.xml.gz","wt").write(x+"</components>")
+
+os.makedirs(r+"/yaml",exist_ok=True)   # dieselben Programme als Paket, dazu eines, das es nur so gibt
+gzip.open(r+"/yaml/universe_Components-amd64.yml.gz","wt").write("---\nFile: DEP-11\n"+"".join(f"---\nType: desktop-application\nID: {i}\nPackage: {p}\nName:\n  C: {n}\nSummary:\n  C: english\n  de: {s}\nLaunchable:\n  desktop-id:\n  - {p}.desktop\n" for i,p,n,s in [("org.gimp.GIMP","gimp","GIMP","Bilder bearbeiten"),("org.inkscape.Inkscape","inkscape","Inkscape","Vektorgrafik"),("org.gnome.Gnumeric","gnumeric","Gnumeric","Tabellen rechnen")]))

@@ -35,7 +35,22 @@ async def installed(self): return HAVE  # noqa: E704
 async def change(self, i, on):
     CALLS.append(["store", i, on])
     (HAVE.add if on else HAVE.discard)(i)
-store.Store.installed, store.Store.change = installed, change
+
+
+async def paket(self, i, art, name, on):
+    CALLS.append(["paket", i, art, name, on])
+    (DEB.add if on else DEB.discard)(name)
+DEB = {"inkscape"}
+
+
+async def da(self): return DEB  # noqa: E704
+
+
+async def genau(self, pkg): return {"v": "2.10.36-3build4", "gr": 5_400_000}  # noqa: E704
+store.Store.installed, store.Store.change, store.Store.paket = installed, change, paket
+store.fassung.YAML, store.fassung.Pakete.da, store.fassung.Pakete.genau = [Path("/tmp/fh/yaml")], da, genau
+store.fassung.SNAPD = Path("/tmp/fh/appstream.xml.gz")
+store.fassung.snap = lambda n, ids: {"k": "snap", "id": "gimp", "v": "3.2.0", "gr": 320_000_000, "von": "Snapcrafters", "on": False, "app": "gimp_gimp.desktop"} if n == "GIMP" else None
 UPD["stands"] = [{"id": "20261230-180500", "at": 1798650300, "why": "Vor dem Update", "v": "0.2.4-0.23.3"}, {"id": "20261228-091200", "at": 1798445520, "why": "Vor dem Update", "v": "0.2.2-0.22.0"}]
 o.updates = lambda: UPD
 CL = {"have": False, "app": "claude-desktop.desktop", "job": "", "look": False}

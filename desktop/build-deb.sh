@@ -198,6 +198,16 @@ TimeoutStartSec=3h
 KillMode=mixed
 X
 done
+cat > "$B/usr/lib/systemd/system/raidpool-paket@.service" <<'X'
+[Unit]
+Description=RAIDPool OS: Programm als Paket oder Snap (%i)
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-inhibit --what=sleep:shutdown:handle-lid-switch --who=RAIDPool --why=Programme /usr/bin/python3 /usr/lib/raidpool-os/lib/paket.py %i
+TimeoutStartSec=1h
+KillMode=mixed
+X
 cat > "$B/usr/lib/systemd/system/raidpool-check.timer" <<'X'
 [Unit]
 Description=RAIDPool OS: regelmäßig nach Updates suchen

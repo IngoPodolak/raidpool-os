@@ -408,6 +408,8 @@ class OsStart(server.Start):
                 return web.json_response({"url": await self.jd.open(q.query.get("u", "")[:300], self.o["ha"], s["id"], lambda: self.token(s))})
             if path == "store":
                 return web.json_response(await self.store.page(q.query.get("q", "")[:80], q.query.get("c", "")[:20]))
+            if path == "store/wahl":
+                return web.json_response(await self.store.wahl(q.query.get("id", "")[:120]))
             if path == "store/icon":
                 f = self.store.icon(q.query.get("n", ""))
                 if not f:
@@ -488,7 +490,10 @@ class OsStart(server.Start):
                     raise ValueError("Unbekannter Befehl")
                 await asyncio.create_subprocess_exec("systemd-run", "--user", "--collect", "-p", "KillMode=process", "raidpool-windows", d["do"])
             elif path == "store":
-                await self.store.change(str(d["id"]), bool(d["on"]))
+                if d.get("art") in ("apt", "snap"):
+                    await self.store.paket(str(d["id"]), d["art"], str(d["name"]), bool(d["on"]))
+                else:
+                    await self.store.change(str(d["id"]), bool(d["on"]))
             elif path == "updates":
                 unit = {"run": "raidpool-update.service", "check": "raidpool-check.service"}[d["do"]]
                 if (await sh("systemctl", "start", "--no-block", unit))[0]:

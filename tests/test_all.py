@@ -380,6 +380,7 @@ def test_captive(monkeypatch):
 
 
 def test_store_and_updates(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "desktop/lib"))
     u, s = load("upd", "desktop/lib/update.py"), load("store", "desktop/lib/store.py")
     exec((ROOT / "tests/fake_flathub.py").read_text())
     s.ROOT = Path("/tmp/fh")
@@ -396,7 +397,26 @@ def test_store_and_updates(tmp_path, monkeypatch):
         assert st.icon("org.gimp.GIMP.png") and not st.icon("../../etc/passwd")
         with pytest.raises(ValueError):
             await st.change("boese; rm -rf", True)
+        # Dieselben Programme als Paket: am Eintrag erkennbar, einzeln wählbar, und was es nur so gibt, steht in der Suche
+        s.fassung.YAML = [Path("/tmp/fh/yaml")]
+
+        async def deb():
+            return {"inkscape"}
+        st.pak.da = deb
+        ink = next(x for x in (await st.page("inkscape"))["list"] if x["id"] == "org.inkscape.Inkscape")
+        assert ink["on"] and ink["art"] == "apt" and ink["app"] == "inkscape.desktop" and ink["mehr"]
+        assert [x["id"] for x in (await st.page("gnumeric"))["list"]] == ["apt:gnumeric"]
+        assert [(x["k"], x["on"]) for x in (await st.wahl("org.gimp.GIMP"))["list"]] == [("flatpak", True), ("apt", False)]
+        for n in ("-o=x", "../x", "a b", "apt;id"):
+            with pytest.raises(ValueError):
+                await st.paket("org.gimp.GIMP", "apt", n, True)
     asyncio.run(go())
+    k = load("paket", "desktop/lib/paket.py")
+    k.files = lambda: [Path("/tmp/fh/yaml/universe_Components-amd64.yml.gz")]
+    monkeypatch.setattr(k, "lauf", lambda *c: "Remv gnome-shell [46]\n" if "-s" in c else pytest.fail("darf nicht laufen"))
+    for w in ("apt.raus.gimp", "apt.raus.gnome-shell", "apt.rein.bash", "snap.raus.snapd", "apt.rein.-oX", "deb.rein.gimp"):
+        with pytest.raises(SystemExit):
+            k.los(w)
     d = {"digest": "sha256:ab", "browser_download_url": "u"}
     rel = [{"assets": [{"name": "raidpool-os_0.2.0-0.15.1_all.deb", **d}, {"name": "raidpool-os_0.2.0-0.16.0_all.deb", **d}]}, {"draft": True, "assets": [{"name": "raidpool-os_9.0.0-1_all.deb", **d}]}, {"assets": [{"name": "raidpool-os_0.3.0-0.1.0_all.deb", "digest": None}]}]
     assert u.best(rel, u.OWN[0][3])["to"] == "0.2.0-0.16.0" and u.version("Avatar-0.4.7-linux.deb") == "0.4.7"
