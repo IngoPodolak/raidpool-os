@@ -127,12 +127,35 @@ def plex(was, q):
     if was == "home":
         if not LINK["linked"]:
             return {"link": LINK}
-        return {"sections": [{"k": "1", "t": "Filme", "kind": "movie"}, {"k": "2", "t": "Serien", "kind": "show"}, {"k": "3", "t": "Musik", "kind": "artist"}], "me": LINK,
+        return {"sections": [{"k": "1", "t": "Filme", "kind": "movie"}, {"k": "2", "t": "Serien", "kind": "show"}, {"k": "3", "t": "Musik", "kind": "artist"}], "me": LINK, "edit": True,
                 "rows": [{"t": "Weiterschauen", "deck": True, "items": [f[1], folge(0, 1, 2)]}, {"t": "Neu in Filme", "sec": "1", "items": f[:12]}, {"t": "Neu in Serien", "sec": "2", "items": s}, {"t": "Neu in Musik", "sec": "3", "items": [album(i) for i in range(4)]}]}
+    if was == "edit":
+        x = titel(q["rk"])
+        return {"rk": q["rk"], "kind": x["kind"], "t": x["t"], "sec": "1", "fields": [{"k": "title", "t": "Titel", "v": x["t"], "lock": False}, {"k": "titleSort", "t": "Sortiertitel", "v": x["t"], "lock": False}, {"k": "originallyAvailableAt", "t": "Erschienen", "v": "2025-03-04", "lock": True}, {"k": "summary", "t": "Inhalt", "v": "Ein Boot und ein Sturm.", "lock": False}],
+                "tags": [{"k": "genre", "t": "Genres", "v": GENRES[:2], "lock": False}, {"k": "label", "t": "Etiketten", "v": [], "lock": False}], "art": [["poster", "Plakat"], ["art", "Hintergrund"], ["logo", "Logo"]],
+                "prefs": [{"k": "languageOverride", "t": "Sprache der Angaben", "s": "Gilt nur für diesen Titel", "v": "", "vals": [["", "Wie Mediathek"], ["de-DE", "Deutsch"]]}], "info": [["Hinzugefügt", 1798650300]], "files": [{"f": "/pool/Filme/Der Leuchtturm (2025)/leuchtturm.mkv", "size": 5_200_000_000}]}
+    if was == "art":
+        return {"items": [{"id": f"b{i}", "th": f"/{'p' if q['what'] == 'poster' else 'a'}/{10 + i}", "on": i == 0, "by": ["com.plexapp.agents.themoviedb", "upload", "fanarttv"][i % 3]} for i in range(9)]}
+    if was == "where":
+        return {"sets": [{"rk": "70", "t": "Am Meer", "n": 4, "th": "/p/104", "in": True}, {"rk": "71", "t": "Winterabende", "n": 9, "th": "/p/103", "in": False}], "lists": [{"rk": "80", "t": "Abend", "n": 3, "th": "/c/80", "in": False}]}
+    if was == "visible":
+        return {"recommended": True, "home": False, "shared": False}
+    if was == "matches":
+        return {"items": [{"id": f"plex://movie/{i:024x}", "t": t, "y": 2025 - i, "th": f"/p/10{i}", "text": "Ein Wärter hütet sein Licht und ein Geheimnis."} for i, t in enumerate(["Der Leuchtturm", "Leuchtturm im Nebel"])]}
+    if was == "people":
+        return {"users": [{"id": "u1", "name": "Max", "plex": "Konto des Servers"}, {"id": "u2", "name": "Anna", "plex": ""}], "home": [{"id": "1", "name": "Max", "pin": False, "own": True}, {"id": "2", "name": "Anna", "pin": True, "own": False}], "error": ""}
+    if was == "imdb":
+        return {"on": False, "busy": False, "error": "", "since": 0}
+    if was == "person":
+        return {"t": "Mara Beispiel", "text": "Erfundene Schauspielerin mit einer Vorliebe für Küsten.", "th": "/g/3", "born": "1980-05-04", "died": "", "place": "Beispielstadt", "groups": [{"t": "Schauspiel", "items": [{**f[0], "role": "Lotsin"}, {**f[3], "role": "Ärztin"}, {"kind": "movie", "t": "Verlorene Küste", "y": 2019, "th": "/p/105", "cid": "a" * 24, "role": "Kapitänin"}, {"kind": "show", "t": "Hafenlichter", "y": 2016, "th": "/p/107", "cid": "b" * 24, "role": "Gast"}]}]}
+    if was == "title":
+        return {"kind": "movie", "t": "Verlorene Küste", "y": 2019, "th": "/p/105", "art": "/a/105", "cid": q["cid"], "text": "Eine Kapitänin sucht ihren Heimathafen.", "tag": "", "age": "de/12", "dur": 6300, "studio": "Beispielfilm", "genres": ["Drama"], "directors": ["Ida Muster"], "imdb": {"id": "tt0000001", "note": 7.4, "votes": 12840}, "cast": [{"key": "c" * 24, "t": "Mara Beispiel", "role": "Kapitänin", "th": "/g/3"}]}
     if was == "browse":
         l = {"1": f, "2": s, "3": [{"rk": "40", "kind": "artist", "t": "Die Erfundenen", "sec": "3", "th": "/c/40"}]}[q["sec"]]
         if q["sec"] == "1" and q.get("left"):
             l = [x for x in l if not x["seen"]]
+        if q.get("q"):
+            l = [x for x in l if q["q"].lower() in x["t"].lower()]
         if q.get("sort") == "titleSort":
             l = sorted(l, key=lambda x: x["t"])
         a = int(q.get("start") or 0)
@@ -206,6 +229,8 @@ def antwort(h, method, u, q, b, pool):
         if b["do"] == "link":
             LINK["linked"] = b["link"]["do"] == "own"
             return h._json(200, {"url": "https://plex.example.com/link", "code": "AB12", "qr": "<svg viewBox='0 0 10 10' xmlns='http://www.w3.org/2000/svg'><path d='M0 0h4v4h-4zM6 0h4v4h-4zM0 6h4v4h-4zM5 5h2v2h-2zM8 8h2v2h-2z'/></svg>"} if b["link"]["do"] == "start" else {"name": "max"} if b["link"]["do"] == "own" or len(LOG) > 2 else {"wait": True}) or True
+        if b["do"] not in ("seen", "unseen", "progress"):
+            return h._json(200, {"ok": True}) or True
         rk = str(b["rk"])
         STAND[rk], STAND[rk + "s"] = (int(b.get("at") or 0), False) if b["do"] == "progress" else (0, b["do"] == "seen")
         h._json(200, {"ok": True})

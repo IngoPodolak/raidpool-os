@@ -184,6 +184,20 @@ void Dienst::antworte(const QVariantMap &antwort) const {
     fflush(stdout);
     QCoreApplication::exit(0);
 }
+void Dienst::waehle(const QVariantMap &frage, const QJSValue &f) const {
+    auto *p = new QProcess(QCoreApplication::instance());
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.insert("RAIDPOOL_WAHL", QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(frage)).toJson(QJsonDocument::Compact)));
+    env.remove("RAIDPOOL_PROBE");
+    p->setProcessEnvironment(env);
+    QObject::connect(p, &QProcess::finished, p, [p, f] {
+        const auto l = p->readAllStandardOutput().trimmed().split('\n');
+        const auto o = QJsonDocument::fromJson(l.last()).object()["pfade"].toArray().toVariantList();
+        if (!o.isEmpty()) { auto g = f; g.call({qjsEngine(Dienst::ich())->toScriptValue(o)}); }
+        p->deleteLater();
+    });
+    p->start(QCoreApplication::applicationFilePath(), {"wahl"});
+}
 QVariant Dienst::einstellung(const QString &k, const QVariant &sonst) const {
     const QVariant v = merk().value(k, sonst);
     return v.typeId() == QMetaType::QString && (v == "true" || v == "false") ? QVariant(v == "true") : v;

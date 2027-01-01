@@ -5,6 +5,8 @@ Rectangle {
     id: r
     property string titel
     property string ja: "Gut"
+    property string nein: "Abbrechen"
+    property var halt: null                         // liefert wahr, wenn noch etwas offen ist und das Blatt stehen bleiben soll
     property bool geht: true
     property string fehler
     property real breit: 520
@@ -18,7 +20,7 @@ Rectangle {
     radius: 24
     z: 94
     function auf() { fehler = ""; visible = true; karte.forceActiveFocus(); kommt.restart(); }
-    function weg() { visible = false; zu(); }
+    function weg() { if (halt && halt()) return; visible = false; zu(); }
     function nimm() { if (geht) fertig(); }
     MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: {} }
     Rectangle {
@@ -39,7 +41,7 @@ Rectangle {
             id: kn
             anchors { right: parent.right; bottom: parent.bottom; rightMargin: 22; bottomMargin: 20 }
             spacing: 8
-            Knopf { text: "Abbrechen"; hoch: 42; onKlick: r.weg() }
+            Knopf { text: r.nein; hoch: 42; onKlick: r.weg() }
             Knopf { visible: !!r.ja; text: r.ja; hoch: 42; an: true; enabled: r.geht; onKlick: r.nimm() }
         }
     }

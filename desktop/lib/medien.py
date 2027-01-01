@@ -1,6 +1,8 @@
 """Fotos und Medien: was auf dem Laptop liegt und was Immich und Plex auf dem Server haben, in einer Liste.
 Alles Gelesene bleibt auf dem Laptop liegen. Die Fenster sind damit sofort da und zeigen auch unterwegs noch, was es gibt."""
+import base64
 import hashlib
+import io
 import json
 import os
 import re
@@ -19,6 +21,23 @@ ABLAGE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rai
 MERK = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "raidpool-os/medien.json"
 BILDER, PLATZ = ABLAGE / "bilder", 2_000_000_000
 TOP = ("Alben", "Personen", "Orte")
+
+
+PFLEGE = ("save", "art", "add", "take", "drop", "visible", "match", "refresh", "scan", "imdb", "korb")
+
+
+def verkleinert(pfad):
+    """Eigenes Bild für Plex: höchstens 2160 Punkte, durchsichtige Logos bleiben PNG."""
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(pfad) as b:
+            b = ImageOps.exif_transpose(b)
+            b.thumbnail((2160, 2160))
+            klar, aus = b.mode in ("RGBA", "LA", "P"), io.BytesIO()
+            b.convert("RGBA" if klar else "RGB").save(aus, "PNG" if klar else "JPEG", **({} if klar else {"quality": 92}))
+    except (OSError, ValueError):
+        raise ValueError("Das ist kein Bild, das sich lesen lässt") from None
+    return base64.b64encode(aus.getvalue()).decode()
 
 
 def schreib(f, d):
@@ -317,6 +336,8 @@ class Medien:
 
     def tu(self, b):
         """Gesehen, ungesehen oder die Stelle im Film. Ohne Verbindung wird es nachgetragen."""
+        if b.get("do") in PFLEGE:
+            return self._pflege(dict(b))
         if b.get("do") not in ("seen", "unseen", "progress", "link"):
             raise ValueError("Unbekannte Aktion")
         try:
@@ -336,6 +357,33 @@ class Medien:
                 d["da"][str(b["rk"])].update(off=int(b.get("at") or 0) if b["do"] == "progress" else 0, seen=b["do"] == "seen" or x.get("seen") and b["do"] != "unseen")
                 save_json(str(MERK), d)
         return r
+
+    def _pflege(self, b):
+        """Angaben, Bilder, Sammlungen und Zuordnung. Das prüft und darf nur der Server, ohne Verbindung geht es nicht."""
+        try:
+            if b["do"] == "korb":
+                return self._korb(str(b["rk"]))
+            if datei := b.pop("datei", ""):
+                b["data"] = verkleinert(datei)
+            return self.S.json("POST", "/api/plex/act", b, timeout=120)
+        except ConnectionError:
+            raise ValueError("Dafür braucht es die Verbindung zum Server") from None
+
+    def _korb(self, rk):
+        """Die Dateien eines Films oder einer Folge in den Papierkorb des Pools."""
+        x = self.S.json("GET", "/api/plex/item?" + urllib.parse.urlencode({"rk": rk}))
+        if x.get("kind") not in ("movie", "episode"):
+            raise ValueError("Das geht nur bei Filmen und Folgen")
+        t = [p for m in x.get("media") or [] for p in m["parts"]]
+        if not t or not all(p.get("path") and str(p.get("root")).startswith("pool:") for p in t):
+            raise ValueError("Die Datei liegt nicht im Pool, lösche sie bitte in Plex")
+        for root in {p["root"] for p in t}:
+            self.S.json("POST", "/api/fm/delete", {"root": root, "paths": [p["path"] for p in t if p["root"] == root]}, timeout=120)
+        try:
+            self.S.json("POST", "/api/plex/act", {"do": "scan", "sec": x["sec"]}, timeout=30)
+        except (ValueError, ConnectionError):
+            pass   # Plex bemerkt es später von selbst
+        return {"ok": True}
 
     def _nachtragen(self):
         with self.lock:

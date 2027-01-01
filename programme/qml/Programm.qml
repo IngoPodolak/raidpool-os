@@ -17,6 +17,8 @@ Fenster {
     readonly property real menueBreit: klein ? 60 : 220
     property var ersatz: ""
     signal gehe(string id)
+    signal rechts_(string id, real x, real y)       // Rechtsklick auf einen Eintrag im Menü
+    property alias menueOben: mo.data               // eigener Inhalt über den Einträgen
     nurInhalt: zu
     width: Number(dienst.einstellung(merkname + "Breite", 1320))
     height: Number(dienst.einstellung(merkname + "Hoehe", 860))
@@ -36,6 +38,7 @@ Fenster {
             id: sp
             width: parent.width
             spacing: 2
+            Item { id: mo; width: parent.width; height: childrenRect.height }
             Repeater {
                 model: w.punkte
                 Item {
@@ -51,9 +54,9 @@ Fenster {
                         color: an ? Qt.rgba(1, 1, 1, .17) : pm.containsMouse ? Qt.rgba(1, 1, 1, .08) : "transparent"
                         Behavior on color { ColorAnimation { duration: Stil.kurz } }
                         Rundbild { visible: !!modelData.bild; x: w.klein ? (parent.width - 26) / 2 : 12; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; radius: 13; quelle: modelData.bild || "" }
-                        Bild { visible: !modelData.bild; x: w.klein ? (parent.width - 22) / 2 : 14; anchors.verticalCenter: parent.verticalCenter; n: modelData.n || ""; gr: 22; farbe: parent.an ? Stil.akzent : Stil.ink }
+                        Bild { visible: !modelData.bild; x: w.klein ? (parent.width - 22) / 2 : 14; anchors.verticalCenter: parent.verticalCenter; n: modelData.n || ""; gr: 22; farbe: modelData.farbe ? modelData.farbe : parent.an ? Stil.akzent : Stil.ink }
                         Wort { visible: !w.klein; x: 48; width: parent.width - 60; height: 42; text: modelData.t || ""; font.weight: parent.an ? 700 : 400 }
-                        MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: w.gehe(modelData.id) }
+                        MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: e => { if (e.button === Qt.LeftButton) return w.gehe(modelData.id); const q = pm.mapToItem(null, e.x, e.y); w.rechts_(modelData.id, q.x, q.y); } }
                     }
                 }
             }
@@ -78,7 +81,7 @@ Fenster {
             Row { id: zr; anchors.centerIn: parent; spacing: 14; Wort { id: zt; height: 32; width: Math.min(implicitWidth, w.width - 260) } Knopf { visible: !!zettel.knopf; text: zettel.knopf; hoch: 32; onKlick: { zettel.opacity = 0; zettel.f && zettel.f(); } } }
         }
     }
-    Menue { id: menue; parent: w.contentItem }
+    Menue { id: menue; z: 97; parent: w.contentItem }
     Frage { id: frage; parent: w.contentItem; onZu: w.tasten() }
     function tasten() {}
     Connections { target: dienst; function onMeldung(text) { w.sag(text); } }

@@ -221,7 +221,7 @@ const work = async ({ w, id, on, verb }) => { try {
  } catch (e) { toast(e.message, true); } };
 // ---------- Einstellungen als eigenes Programm (programme/qml/Einstellungen.qml). Gespeichert und angewendet wird weiter hier, das Programm
 // liest den Stand über den Dienst dieses Laptops und schickt Wünsche zurück
-const DARF = new Set(["design", "alpha", "blur", "back", "shape", "accent", "move", "speed", "anim", "home", "house", "board", "google", "skip", "chips", "dock", "sync"]);
+const DARF = new Set(["design", "alpha", "blur", "back", "shape", "accent", "move", "speed", "anim", "home", "house", "board", "google", "skip", "chips", "dock", "sync", "cals", "calc", "plex"]);
 const klein = async (src, w, h) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement("canvas"), g = c.getContext("2d"), k = Math.max(w / i.naturalWidth, h / i.naturalHeight); c.width = w; c.height = h; g.imageSmoothingQuality = "high"; g.drawImage(i, (w - i.naturalWidth * k) / 2, (h - i.naturalHeight * k) / 2, i.naturalWidth * k, i.naturalHeight * k); return c.toDataURL("image/jpeg", 0.82); };
 const FO = { q: "", l: [], f: screenFormat(), src: "wallhaven", p: 0, busy: 0, err: "", end: 0, col: 0 }; let brett = [], alben = null, gemalt = null, jetztVon = "", jetzt = "", stT = 0;
 const stand = async () => { if (window.rpFenster !== undefined) return; if (!gemalt) { gemalt = {}; for (const k of Object.keys(PAPERS)) gemalt[k] = await klein("data:image/svg+xml;charset=utf-8," + encodeURIComponent(land(k, 320, 200)), 320, 200).catch(() => ""); await api("stand", { bilder: gemalt }); }

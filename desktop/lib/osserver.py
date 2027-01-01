@@ -37,6 +37,7 @@ from face import DIR as FACES, STATE as FACE, cams  # noqa: E402
 import screen  # noqa: E402
 import claude  # noqa: E402
 import geraete  # noqa: E402
+from kalender import Kalender  # noqa: E402
 import kleid  # noqa: E402
 from nebenan import Nebenan  # noqa: E402
 import schnell  # noqa: E402
@@ -316,6 +317,7 @@ class OsStart(server.Start):
         super().__init__()
         self.desk, self.store, self.pc = Desk(), Store(), Pc()
         self.asked, self.stand, self.allein = False, {"rev": 0}, {"tube": "nur-hier", "boss": True}
+        self.kal = Kalender(self, HOME / "kalender.json", (server.Gone,))
         self.version = built()
         key = HOME / "key"
         if not key.exists():
@@ -392,7 +394,7 @@ class OsStart(server.Start):
     async def mit(self, q, path):
         """Anfrage eines eigenen Programms an YouTube, Mail und Kalender. Ohne Server gibt es einen Benutzer nur auf diesem Laptop."""
         T = self.tube
-        f = {"tube": T.save if q.method == "POST" else T.page, "tube/seen": T.seen, "tube/list": T.list, "tube/form": T.form, "tube/spots": T.spots, "tube/queue": T.queue, "google": T.info}.get(path)
+        f = {"tube": T.save if q.method == "POST" else T.page, "tube/seen": T.seen, "tube/list": T.list, "tube/form": T.form, "tube/spots": T.spots, "tube/queue": T.queue, "google": T.info, "kal": self.kal.tu if q.method == "POST" else self.kal.zeige}.get(path)
         if not f:
             raise web.HTTPNotFound()
         s = next((s for i, s in reversed(list(self.sessions.live.items())) if i in self.sessions.all), None)
@@ -478,6 +480,8 @@ class OsStart(server.Start):
                     return web.json_response(await job(orte))
                 except (OSError, ValueError, KeyError):
                     return web.json_response({"items": []})
+            if path == "wahl":   # eine einzelne Einstellung der Startseite für ein Programm
+                return web.json_response({"v": (self.stand.get("s") or {}).get(q.query["k"]), "da": bool(self.stand.get("s"))})
             if path == "stand":   # was die Startseite zuletzt über ihre Einstellungen gesagt hat
                 rev = self.stand.get("rev", 0)
                 return web.json_response({"rev": rev} if str(rev) == q.query.get("seit") else self.stand)
@@ -628,6 +632,7 @@ if __name__ == "__main__":
             except Exception as e:
                 logging.warning("JDownloader im Fenster: %s", e)
         extra = asyncio.create_task(side())
+        kal = asyncio.create_task(o.kal.immer())  # noqa: F841
         try:
             await o.run()
         finally:
