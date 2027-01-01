@@ -19,7 +19,7 @@ import {Leiste} from "./leiste.js";
 
 const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.get_user_cache_dir(), "raidpool-os", "leiste.json"]);
 // Programme, die ganz ohne Startseite laufen. Ihr Fenster ist ebenso rund und durchsichtig
-const NATIV = {"raidpool-dateien": {key: "files", nativ: true}, "raidpool-dokumente": {key: "dokumente", nativ: true}};
+const NATIV = {"raidpool-dateien": {key: "files", nativ: true}, "raidpool-dokumente": {key: "dokumente", nativ: true}, "raidpool-wahl": {key: "wahl", nativ: true}};
 const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="List"><arg type="s" direction="out"/></method>
 <method name="Activate"><arg type="t" direction="in"/></method>

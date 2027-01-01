@@ -11,6 +11,7 @@ Window {
     default property alias inhalt: platz.data
     property alias rechts: extra.data
     property alias darueber: oben.data
+    property bool nurZu: false       // Dialog: nur schließen
     property bool nurInhalt: false   // Video oder Bild füllt das Fenster
     readonly property bool gross: visibility === Window.Maximized || visibility === Window.FullScreen || width > Screen.width * .96
     property size frei: Qt.size(0, 0)
@@ -48,8 +49,8 @@ Window {
         anchors { right: parent.right; rightMargin: 22; top: parent.top; topMargin: 22 }
         spacing: 8
         Row { id: extra; spacing: 8 }
-        Knopf { n: "minus"; hoch: 32; onKlick: w.showMinimized() }
-        Knopf { n: w.gross ? "window-restore" : "window-maximize"; hoch: 32; onKlick: w.grossKlein() }
+        Knopf { visible: !w.nurZu; n: "minus"; hoch: 32; onKlick: w.showMinimized() }
+        Knopf { visible: !w.nurZu; n: w.gross ? "window-restore" : "window-maximize"; hoch: 32; onKlick: w.grossKlein() }
         Knopf { n: "close"; hoch: 32; onKlick: w.close() }
     }
     Item { id: platz; anchors { fill: parent; topMargin: 74; margins: 22 } }

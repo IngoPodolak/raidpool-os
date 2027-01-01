@@ -176,6 +176,11 @@ void Dienst::terminal(const QString &pfad) const { QProcess::startDetached("gnom
 void Dienst::starte(const QString &p, const QStringList &a) const { QProcess::startDetached(p, a); }
 
 static QSettings &merk() { static QSettings s("raidpool-os", "dateimanager"); return s; }
+void Dienst::antworte(const QVariantMap &antwort) const {
+    fprintf(stdout, "%s\n", QJsonDocument(QJsonObject::fromVariantMap(antwort)).toJson(QJsonDocument::Compact).constData());
+    fflush(stdout);
+    QCoreApplication::exit(0);
+}
 QVariant Dienst::einstellung(const QString &k, const QVariant &sonst) const {
     const QVariant v = merk().value(k, sonst);
     return v.typeId() == QMetaType::QString && (v == "true" || v == "false") ? QVariant(v == "true") : v;

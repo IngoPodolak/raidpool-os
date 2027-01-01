@@ -91,6 +91,14 @@ void Ordner::setNach(const QString &n) { if (n != m_nach) { m_nach = n; ordne();
 void Ordner::setAb(bool a) { if (a != m_ab) { m_ab = a; ordne(); emit ordnungNeu(); } }
 void Ordner::setVersteckte(bool v) { if (v != m_versteckte) { m_versteckte = v; emit ordnungNeu(); if (!m_root.isEmpty()) lies(true); } }
 
+void Ordner::setMuster(const QStringList &m) {
+    if (m == m_muster) return;
+    m_muster = m;
+    m_regeln.clear();
+    for (const QString &x : m) m_regeln << QRegularExpression(QRegularExpression::wildcardToRegularExpression(x), QRegularExpression::CaseInsensitiveOption);
+    emit ordnungNeu();
+    ordne();
+}
 void Ordner::setGruppe(const QString &g) { if (g != m_gruppe) { m_gruppe = g; emit ordnungNeu(); ordne(); } }
 void Ordner::setEndungen(bool e) { if (e != m_endungen) { m_endungen = e; emit ordnungNeu(); if (!m_da.isEmpty()) emit dataChanged(index(0), index(m_da.size() - 1), {Anzeige}); } }
 void Ordner::setSpalten(const QStringList &s) {
@@ -228,7 +236,7 @@ void Ordner::nimmListe(const QList<Datei> &l) {
 
 void Ordner::ordne() {
     QList<Datei> neu;
-    for (const Datei &d : std::as_const(m_alle)) if ((m_versteckte || !d.versteckt) && (m_suche.size() != 1 || d.name.contains(m_suche, Qt::CaseInsensitive))) neu << d;
+    for (const Datei &d : std::as_const(m_alle)) if ((m_versteckte || !d.versteckt) && (m_suche.size() != 1 || d.name.contains(m_suche, Qt::CaseInsensitive)) && (d.ordner || m_regeln.isEmpty() || std::any_of(m_regeln.cbegin(), m_regeln.cend(), [&d](const auto &r) { return r.match(d.name).hasMatch(); }))) neu << d;
     for (Datei &d : neu) gruppiere(d);
     QCollator c(QLocale::German);
     c.setNumericMode(true);

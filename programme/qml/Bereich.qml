@@ -68,12 +68,13 @@ Item {
         aktiv: b.aktiv && b.visible
         versteckte: haupt.versteckte
         endungen: haupt.endungen
+        muster: haupt.muster
         spalten: b.zeigt
         sammlung: b.art === "fotos" ? "image,video" : b.art === "medien" ? "video,audio" : ""
         nach: b.art === "fotos" ? "aufnahme" : b.art === "medien" ? "name" : haupt.nach
         abwaerts: !["fotos", "medien"].includes(b.art) && haupt.ab
         gruppe: b.art === "fotos" ? haupt.fotoGruppe : b.art === "medien" ? "ordner" : b.art === "spalten" ? "" : haupt.gruppe
-        onWahlNeu: b.stand++
+        onWahlNeu: { b.stand++; if (haupt.dialog && b.aktiv) haupt.gewaehlt(); }
         onOrtNeu: { suche.text = ""; rolle.geh(0, true); haupt.ortNeu(); }
         onSprung: i => Qt.callLater(b.zeige, i)
     }

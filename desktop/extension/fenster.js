@@ -259,6 +259,8 @@ export class Fenster {
         this._watch.set(w, ids);
         this._pane(w);
         this._dress(w, 280);
+        if (this._shell.own(w)?.key === "wahl")   // ein Dateidialog kommt über das Portal, für GNOME ein fremdes Programm. Er läge sonst dahinter
+            w.activate(global.get_current_time());
     }
 
     drop(w) {

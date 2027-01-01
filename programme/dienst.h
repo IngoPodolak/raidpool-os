@@ -40,6 +40,7 @@ public:
     Q_INVOKABLE void oeffneMit(const QString &pfad) const;
     Q_INVOKABLE void terminal(const QString &pfad) const;
     Q_INVOKABLE void starte(const QString &programm, const QStringList &a = {}) const;
+    Q_INVOKABLE void antworte(const QVariantMap &antwort) const;   // Antwort eines Dateidialogs, leer heißt abgebrochen
     Q_INVOKABLE QVariant einstellung(const QString &k, const QVariant &sonst = {}) const;
     Q_INVOKABLE void stelle(const QString &k, const QVariant &v) const;
 signals:

@@ -116,7 +116,7 @@ cat > "$B/usr/share/wayland-sessions/raidpool.desktop" <<'X'
 [Desktop Entry]
 Name=RAIDPool OS
 Comment=Arbeitsplatz mit der RAIDPool-Startseite
-Exec=env GNOME_SHELL_SESSION_MODE=raidpool /usr/bin/gnome-session --session=raidpool
+Exec=env GNOME_SHELL_SESSION_MODE=raidpool GDK_DEBUG=portals GTK_MODULES=raidpool-dialog /usr/bin/gnome-session --session=raidpool
 TryExec=/usr/bin/gnome-shell
 Type=Application
 DesktopNames=raidpool:zorin:ubuntu:GNOME
@@ -141,6 +141,36 @@ PartOf=graphical-session.target
 ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/dateien.py
 Restart=always
 RestartSec=2
+X
+[ -f ../programme/bau/libraidpool-dialog.so ] && install -D -s -m 644 ../programme/bau/libraidpool-dialog.so "$B/usr/lib/x86_64-linux-gnu/gtk-3.0/modules/libraidpool-dialog.so"
+# Öffnen- und Speichern-Dialog für alle Programme (portal.py). Nur in der eigenen Sitzung, andere Sitzungen behalten ihren
+mkdir -p "$B/usr/share/xdg-desktop-portal/portals" "$B/usr/share/dbus-1/services" 
+cat > "$B/usr/share/xdg-desktop-portal/portals/raidpool.portal" <<'X'
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.raidpool
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+UseIn=raidpool
+X
+cat > "$B/usr/share/xdg-desktop-portal/raidpool-portals.conf" <<'X'
+[preferred]
+default=gnome;gtk;
+org.freedesktop.impl.portal.FileChooser=raidpool;gtk;
+org.freedesktop.impl.portal.Secret=gnome-keyring;
+X
+cat > "$B/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.raidpool.service" <<'X'
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.raidpool
+Exec=/bin/false
+SystemdService=raidpool-portal.service
+X
+cat > "$B/usr/lib/systemd/user/raidpool-portal.service" <<'X'
+[Unit]
+Description=RAIDPool Dateidialog für alle Programme
+PartOf=graphical-session.target
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.raidpool
+ExecStart=/usr/bin/python3 /usr/lib/raidpool-os/lib/portal.py
 X
 cat > "$B/usr/lib/systemd/user/raidpool-view.service" <<'X'
 [Unit]
@@ -282,7 +312,7 @@ Version: $V
 Section: gnome
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg, 7zip, python3-pil
+Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg, 7zip, python3-pil, xdg-desktop-portal, xdg-desktop-portal-gtk
 Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good, gir1.2-gstreamer-1.0, va-driver-all, libmpv2, libqt6quick6, libqt6svg6, libqt6dbus6t64, qt6-wayland, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml, qml6-module-qtqml-workerscript, qml6-module-qtqml-models, libqt6network6t64, libqt6pdf6, qml6-module-qtquick-pdf, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-shapes
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch

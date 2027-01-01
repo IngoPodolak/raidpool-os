@@ -2,6 +2,7 @@
 #pragma once
 #include <QAbstractListModel>
 #include <QFileSystemWatcher>
+#include <QRegularExpression>
 #include <QSet>
 #include <QTimer>
 #include <QVariant>
@@ -24,6 +25,7 @@ class Ordner : public QAbstractListModel {
     Q_PROPERTY(QString nach MEMBER m_nach WRITE setNach NOTIFY ordnungNeu)
     Q_PROPERTY(bool abwaerts MEMBER m_ab WRITE setAb NOTIFY ordnungNeu)
     Q_PROPERTY(bool versteckte MEMBER m_versteckte WRITE setVersteckte NOTIFY ordnungNeu)
+    Q_PROPERTY(QStringList muster MEMBER m_muster WRITE setMuster NOTIFY ordnungNeu)   // nur passende Dateien zeigen, etwa *.pdf. „/“ heißt: nur Ordner
     Q_PROPERTY(QString gruppe MEMBER m_gruppe WRITE setGruppe NOTIFY ordnungNeu)
     Q_PROPERTY(QStringList spalten MEMBER m_spalten WRITE setSpalten NOTIFY spaltenNeu)
     Q_PROPERTY(QString sammlung MEMBER m_sammlung WRITE setSammlung NOTIFY sammlungNeu)   // „image,video“: alles aus diesem Ordner und darunter
@@ -46,6 +48,7 @@ public:
     void setNach(const QString &n);
     void setAb(bool a);
     void setVersteckte(bool v);
+    void setMuster(const QStringList &m);
     void setGruppe(const QString &g);
     void setSpalten(const QStringList &s);
     void setSammlung(const QString &s);
@@ -90,6 +93,8 @@ private:
     QList<int> m_koepfe;
     bool m_ab = false, m_versteckte = false, m_laedt = false, m_schreibbar = false, m_aktiv = true, m_endungen = true;
     int m_lauf = 0, m_zeiger = -1, m_anker = -1;
+    QStringList m_muster;
+    QList<QRegularExpression> m_regeln;
     QList<Datei> m_alle, m_da;
     QSet<QString> m_wahl;
     QFileSystemWatcher m_wache;

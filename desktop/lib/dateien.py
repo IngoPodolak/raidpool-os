@@ -94,6 +94,64 @@ def real(server, off, root, path):
     return f if off.state_of(root, path) and os.path.exists(f) else ""
 
 
+def fuer_dialog(server, app, x, art):
+    """Ein Pfad auf diesem Gerät für ein anderes Programm. Dateien vom Server werden geholt, gespeicherte gehen zurück dorthin."""
+    root, path = x["root"], x["path"].strip("/")
+    if localfs.is_local(root):
+        return localfs.resolve(root, path, must_exist=art != "speichern")[1]
+    if f := real(server, app.off, root, path):
+        return f
+    f = app.off.local_of(root, path)
+    if art == "speichern" and app.off.state_of(root, os.path.dirname(path)) and os.path.isdir(os.path.dirname(f)):
+        return f   # der Ordner ist ohnehin auf dem Laptop, den Rest macht der Abgleich
+    if art == "ordner":
+        raise ValueError("Dieser Ordner liegt nur auf dem Server. Mach ihn zuerst offline verfügbar, dann kann ihn jedes Programm benutzen")
+    f = os.path.join(OPEN_DIR, app.off.folder(root), *path.split("/"))
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    if art == "speichern":
+        threading.Thread(target=app.host.neu, args=(root, path, f, os.path.getmtime(f) if os.path.exists(f) else 0), daemon=True).start()
+        return f
+    job, ok = jobs.Job("open", x.get("name") or os.path.basename(path), dest="Öffnen"), threading.Event()
+
+    def run(j):
+        try:
+            j.total, j.total_files = int(x.get("size") or 0), 1
+            app.server.download(root, path, f, j.add)
+            j.file_done()
+            ok.datei = True
+            threading.Thread(target=app.host._watch, args=(root, path, f), daemon=True).start()
+        finally:
+            ok.set()
+    job.run(run)
+    ok.wait()
+    if not getattr(ok, "datei", False):
+        raise ValueError(f"„{os.path.basename(path)}“ ließ sich nicht laden")
+    return f
+
+
+class Wirt(Host):
+    def neu(self, root, path, dest, alt):
+        """Ein Programm speichert auf den Server: warten, bis die Datei geschrieben ist, hochladen und danach weiter beobachten."""
+        end, last = time.time() + 3600, None
+        while time.time() < end:
+            time.sleep(1)
+            try:
+                jetzt = (os.path.getmtime(dest), os.path.getsize(dest))
+            except OSError:
+                continue
+            if jetzt[0] <= alt or jetzt != last:   # noch alt oder noch im Schreiben
+                last = jetzt
+                continue
+            parent, name = path.rsplit("/", 1) if "/" in path else ("", path)
+            try:
+                self.A.server.upload(dest, root, parent, name, overwrite=True)
+                self.ui.toast(f"„{name}“ auf dem Server gespeichert")
+                STATE.bump(files=True)
+            except Exception as err:  # noqa: BLE001
+                self.ui.toast(f"„{name}“ konnte nicht gespeichert werden: {err}")
+            return self._watch(root, path, dest)
+
+
 def taken(server, dest, names):
     """Welche Namen gibt es im Ziel auf dem Server schon?"""
     j = server.json("GET", "/api/fm/list?" + urllib.parse.urlencode({"root": dest.get("root"), "path": dest.get("path") or "", "hidden": 1}))
@@ -190,6 +248,8 @@ class Handler(httpd.Handler):
             A.host.handle({"cmd": "offline", "root": b["root"], "paths": b["paths"], "on": bool(b.get("an")), "pinned": True})
             STATE.bump(files=True)
             return {"ok": True}
+        if p == "fuerdialog" and method == "POST":
+            return {"pfade": [fuer_dialog(S, A, x, b["art"]) for x in b["items"]]}
         if p == "oeffnen" and method == "POST":
             if b.get("app"):
                 root, path = b["root"], b["path"].strip("/")
@@ -431,7 +491,7 @@ class App(httpd.App):
         srv.daemon_threads = True
         self.port = srv.server_address[1]
         self.ui, self.seen, self.far, self.was, self.verlauf = Ui(), {}, [], {}, {}
-        self.host = Host(self, self.ui)
+        self.host = Wirt(self, self.ui)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         return self
 
