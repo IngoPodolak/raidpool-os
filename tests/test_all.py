@@ -399,6 +399,7 @@ def test_store_and_updates(tmp_path, monkeypatch):
             await st.change("boese; rm -rf", True)
         # Dieselben Programme als Paket: am Eintrag erkennbar, einzeln wählbar, und was es nur so gibt, steht in der Suche
         s.fassung.YAML = [Path("/tmp/fh/yaml")]
+        s.fassung.SNAPD = Path("/gibt/es/nicht")
 
         async def deb():
             return {"inkscape"}
