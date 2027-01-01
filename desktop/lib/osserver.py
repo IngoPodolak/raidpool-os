@@ -497,7 +497,7 @@ class OsStart(server.Start):
                 if not re.fullmatch(ID, str(d["id"])) or (await sh("systemctl", "start", "--no-block", f"raidpool-back@{d['id']}.service"))[0]:
                     raise ValueError("Das darf nur ein Benutzer mit Verwaltungsrechten")
             elif path == "wear":
-                await job(kleid.wear, {k: d[k] for k in ("acc", "dark", "round")})
+                await job(kleid.wear, {k: d.get(k) for k in ("acc", "dark", "round", "glas")})
             elif path == "quick":
                 await schnell.change(d)
             elif path == "shot":

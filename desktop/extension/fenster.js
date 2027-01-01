@@ -59,6 +59,67 @@ const Round = GObject.registerClass(class RaidpoolRound extends Shell.GLSLEffect
     }
 });
 
+// Browser zeichnen ihren Kopf selbst und immer deckend. Hier wird genau dessen Grundfarbe durchsichtig: Sie wird bei jedem Bild oben im Fenster
+// abgelesen, stimmt also bei jedem Design des Browsers. Schrift, Zeichen und die Webseite darunter bleiben, wie sie sind
+const KOPF = 87, LESEZEICHEN = 33, KNOEPFE = 100, TABS = 41;   // Maße des Browsers
+const Klar = GObject.registerClass(class RaidpoolKlar extends Shell.GLSLEffect {
+    vfunc_build_pipeline() {
+        this.add_glsl_snippet(Shell.SnippetHook?.FRAGMENT ?? Cogl.SnippetHook.FRAGMENT,
+            `uniform vec2 size; uniform vec4 f; uniform vec4 opt; uniform vec4 tint;
+             vec3 at(vec2 p) { return texture2D(cogl_sampler0, (f.xy + p + 2.) / (size + 3.)).rgb; }`,
+            `vec2 q = cogl_tex_coord_in[0].xy * (size + 3.) - 2. - f.xy;
+             if (q.x >= 0. && q.y >= 0. && q.x < f.z && q.y < opt.x) {
+                 float k = opt.y; vec3 c = cogl_color_out.rgb;
+                 vec3 a = at(vec2(f.z - ${KNOEPFE + 5}. * k, 6. * k)), b = at(vec2(2.5 * k, 54. * k));
+                 float da = distance(c, a), db = distance(c, b), t = clamp(min(da, db) * 4. - .04, 0., 1.);
+                 // Ein heller Browser bekommt helles Glas, sonst wäre seine dunkle Schrift nicht zu lesen
+                 vec4 w = dot(a, vec3(.299, .587, .114)) > .55 ? vec4(1., 1., 1., .72) : vec4(.086, .094, .11, .65);
+                 if (opt.z > 0. && q.x > f.z - ${KNOEPFE}. * k && q.y < ${TABS - 2}. * k) { t = 0.; da = 0.; db = 1.; w = tint; }
+                 vec4 g = vec4(w.rgb * w.a, w.a);
+                 if (db < da) g = mix(g, vec4(1.), .085);
+                 cogl_color_out = mix(g, cogl_color_out, t) * cogl_color_out.a;
+             }`, false);
+    }
+
+    set(size, f, high, k, buttons, hell) {
+        this._at ??= {};
+        const put = (n, v) => this.set_uniform_float(this._at[n] ??= this.get_uniform_location(n), v.length, v);
+        put("size", size);
+        put("f", f);
+        put("opt", [high, k, buttons ? 1 : 0, 0]);
+        put("tint", hell ? [1, 1, 1, .72] : [22 / 255, 24 / 255, 28 / 255, .65]);
+        this.queue_repaint();
+    }
+});
+
+/** Knopf zum Ablegen, Vergrößern oder Schließen, gezeichnet wie in den eigenen Programmen. */
+const knopf = (art, d, ink, f) => {
+    const c = `rgba(${ink.slice(0, 3).map(Math.round).join(",")},`, look = on => `border-radius: ${d}px; padding: 0; background-color: ${c}${on ? .22 : .12});`;
+    const b = new St.Button({width: d, height: d, style: look(false)}), z = new St.DrawingArea({x_expand: true, y_expand: true});
+    z.connect("repaint", () => {
+        const g = z.get_context(), [w, h] = z.get_surface_size(), m = Math.round(Math.min(w, h) * .18), x = w / 2, y = h / 2;
+        g.setSourceRGBA(ink[0] / 255, ink[1] / 255, ink[2] / 255, 1);
+        g.setLineWidth(Math.max(1.4, d * .062));
+        if (art === "minus") {
+            g.moveTo(x - m, y);
+            g.lineTo(x + m, y);
+        } else if (art === "auf") {
+            g.rectangle(x - m, y - m, 2 * m, 2 * m);
+        } else {
+            g.moveTo(x - m, y - m);
+            g.lineTo(x + m, y + m);
+            g.moveTo(x + m, y - m);
+            g.lineTo(x - m, y + m);
+        }
+        g.stroke();
+        g.$dispose();
+    });
+    b.set_child(z);
+    b.connect("notify::hover", () => b.set_style(look(b.hover)));
+    b.connect("clicked", f);
+    return b;
+};
+
 // Tut nichts. Aber was unter einem Fenster mit Effekt liegt, zeichnet der Schreibtisch immer mit, auch dort, wo er es für verdeckt hält
 const Open = GObject.registerClass(class RaidpoolOpen extends Clutter.Effect {});
 
@@ -460,9 +521,9 @@ export class Fenster {
     _pane(w) {
         this._unpane(w);
         const a = w.get_compositor_private();
-        if (!this._shell.own(w) || w.minimized || w.is_fullscreen() || !a?.get_parent())
+        if (w.window_type !== Meta.WindowType.NORMAL && !this._shell.own(w) || !this._glasig(w) || w.minimized || w.is_fullscreen() || !a?.get_parent())
             return;
-        const p = {glass: new Glas(true), shade: new St.Widget({reactive: false})};
+        const p = {glass: new Glas(true), shade: new St.Widget({reactive: false}), kopf: this._glasig(w) === "kopf"};
         this._panes.set(w, p);
         for (const x of [p.shade, p.glass]) {
             a.get_parent().add_child(x);
@@ -519,24 +580,25 @@ export class Fenster {
             return;
         const start = this._shell.actor(), all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), look = {...L, tint: [0, 0, 0, 0], rim: 0, edge: 0, holes: true};
         for (const [w, p] of this._panes) {
-            const a = w.get_compositor_private(), f = w.get_frame_rect(), r = Math.round(this._r);
+            const a = w.get_compositor_private(), f = w.get_frame_rect(), r = Math.round(this._r), h = p.kopf ? Math.min(f.height, this._high() + r) : f.height;
             if (!a?.get_parent() || !start || !f.width)
                 continue;
             const parent = a.get_parent();
             parent.set_child_below_sibling(p.glass, a);
             parent.set_child_below_sibling(p.shade, p.glass);
-            shadow(p.shade, f.x, f.y, f.width, f.height, r, 18 * this._px, 55 * this._px, .42);
+            if (this._shell.own(w))   // andere Programme bringen ihren Schatten selbst mit
+                shadow(p.shade, f.x, f.y, f.width, f.height, r, 18 * this._px, 55 * this._px, .42);
             p.glass.visible = L.blur > 0;
             if (!p.glass.visible)
                 continue;
             p.glass.set_position(f.x, f.y);
-            p.glass.lay(f.x, f.y, f.width, f.height, look, this._px);
+            p.glass.lay(f.x, f.y, f.width, h, look, this._px);
             const [sx, sy] = start.get_transformed_position(), under = all.slice(0, Math.max(0, all.indexOf(w))).filter(q => {
                 const b = q.get_frame_rect();
-                return b.x < f.x + f.width && b.x + b.width > f.x && b.y < f.y + f.height && b.y + b.height > f.y;
+                return b.x < f.x + f.width && b.x + b.width > f.x && b.y < f.y + h && b.y + b.height > f.y;
             }).map(q => [q.get_compositor_private()?.get_first_child(), q.get_buffer_rect()]).filter(([x]) => x).map(([x, b]) => [x, b.x, b.y]);
             p.glass.scene([[start, sx, sy], ...under], f.x, f.y);
-            p.glass.form([0, 0, f.width, f.height], r);
+            p.glass.form([0, 0, f.width, h], r);
             p.shade.visible = !this._cuts.get(w)?.cut;   // sonst läge der Schatten auch über dem, was durch das Loch zu sehen ist
             const over = this._cuts.get(w)?.cut ? this._cuts.get(w).over : null;
             if (over && !p.holes)
@@ -545,7 +607,7 @@ export class Fenster {
                 p.glass.remove_effect(p.holes);
                 p.holes = null;
             }
-            p.holes?.set(f.width + 4, f.height + 4, over.map(o => [o[0] - f.x + 2, o[1] - f.y + 2, o[2], o[3], o[4] ?? 0]), null);
+            p.holes?.set(f.width + 4, h + 4, over.map(o => [o[0] - f.x + 2, o[1] - f.y + 2, o[2], o[3], o[4] ?? 0]), null);
         }
     }
 
@@ -558,6 +620,7 @@ export class Fenster {
             GLib.source_remove(k.wait);
         k.box?.destroy();
         w.get_compositor_private()?.remove_effect_by_name("raidpoolform");
+        w.get_compositor_private()?.remove_effect_by_name("raidpoolklar");
         this._skins.delete(w);
     }
 
@@ -576,13 +639,43 @@ export class Fenster {
         });
     }
 
-    /** Chrome setzt seine Knöpfe bis in die Ecken. Mit der großen Rundung wären sie angeschnitten oder stünden schief darin. */
-    _round(w) {
-        return Math.round(/chrom|brave|edge/i.test(w.wm_class ?? "") ? Math.min(this._r, 13 * this._px) : this._r);
+    /** Fenster eines Browsers mit Tabs. Eingerichtete Web-Apps haben einen anderen Namen und einen anderen Kopf. */
+    _tabs(w) {
+        return /^(google-chrome|chromium(-browser)?|brave-browser|microsoft-edge)(-(stable|beta|unstable))?$/i.test(w.wm_class ?? "") && !w.get_transient_for();
+    }
+
+    /** Welches Fenster bekommt Glas dahinter? „ganz“: das Programm ist selbst durchsichtig. „kopf“: nur der Kopf eines Browsers. */
+    _glasig(w) {
+        if (this._shell.own(w))
+            return "ganz";
+        if (!(this._shell.look?.blur > 0))
+            return "";
+        return this._tabs(w) ? "kopf" : w.get_gtk_application_id() ? "ganz" : "";
+    }
+
+    /** Höhe des Kopfes. Ob die Lesezeichenleiste zu sehen ist, steht in den Einstellungen des Browsers. */
+    _high() {
+        if (!this._marks || Date.now() - this._marks.at > 20000) {
+            this._marks = {at: Date.now(), on: this._marks?.on ?? false};
+            const f = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(), "google-chrome", "Default", "Preferences"]));
+            f.load_contents_async(null, (_f, r) => {
+                let on = false;
+                try {
+                    on = !!JSON.parse(new TextDecoder().decode(f.load_contents_finish(r)[1])).bookmark_bar?.show_on_all_tabs;
+                } catch {}   // noch nie gestartet
+                if (this._ids.length && on !== this._marks.on) {
+                    this._marks.on = on;
+                    for (const w of this._skins.keys())
+                        this._fit(w);
+                    this.panes();
+                }
+            });
+        }
+        return (KOPF + (this._marks.on ? LESEZEICHEN : 0)) * this._px;
     }
 
     _sew(w, k) {
-        const a = w.get_compositor_private(), s = this._shell.actor(), r = this._round(w);
+        const a = w.get_compositor_private(), s = this._shell.actor(), r = Math.round(this._r);
         if (!a?.get_parent() || !s)
             return;
         if (!this._shell.own(w))   // eigene Fenster sind von sich aus rund und durchsichtig
@@ -599,6 +692,14 @@ export class Fenster {
             k.box.add_child(c);
             return {c, g, x, y};
         });
+        if (this._tabs(w) && this._glasig(w)) {
+            const ink = this._shell.look.ink ?? [255, 255, 255, 1], d = Math.round(26 * this._px);
+            a.add_effect_with_name("raidpoolklar", k.klar = new Klar());
+            k.hell = ink[0] < 128;
+            k.knoepfe = [["minus", () => w.minimize()], ["auf", () => w.get_maximized() ? w.unmaximize(Meta.MaximizeFlags.BOTH) : w.maximize(Meta.MaximizeFlags.BOTH)], ["zu", () => w.delete(global.get_current_time())]].map(([art, f]) => knopf(art, d, ink, f));
+            for (const b of k.knoepfe)
+                k.box.add_child(b);
+        }
         a.get_parent().add_child(k.box);
         this._above(w, k);
         this._fit(w);
@@ -620,8 +721,13 @@ export class Fenster {
         if (!k?.box || !s)
             return;
         const all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), under = all.slice(0, Math.max(0, all.indexOf(w))).reverse();
-        const f = w.get_frame_rect(), r = this._round(w), [sx, sy] = s.get_transformed_position();
+        const f = w.get_frame_rect(), r = Math.round(this._r), [sx, sy] = s.get_transformed_position();
         k.box.set({x: f.x, y: f.y, width: f.width, height: f.height});
+        if (k.klar) {
+            const b = w.get_buffer_rect(), p = this._px;
+            k.klar.set([b.width, b.height], [f.x - b.x, f.y - b.y, f.width, f.height], Math.min(f.height, this._high()), p, k.knoepfe.length, k.hell);
+            k.knoepfe.forEach((x, i) => x.set({x: Math.round(f.width - (18 + 32 * (2 - i)) * p - x.width / 2), y: Math.round(20 * p - x.height / 2), visible: !this._hid(w, [f.x + f.width - 20 * p, f.y + 20 * p])}));
+        }
         k.rim.set({width: f.width, height: f.height, visible: !this._cuts.get(w)?.cut});
         for (const {c, g, x, y} of k.ends) {
             const px = x ? f.width - r : 0, py = y ? f.height - r : 0;
@@ -686,7 +792,7 @@ export class Fenster {
         c.box.set({x: f.x, y: f.y, width: f.width, height: f.height, scale_x: a.scale_x, scale_y: a.scale_y, translation_x: a.translation_x, translation_y: a.translation_y});
         c.clone.set({x: b.x - f.x, y: b.y - f.y, width: s.width || b.width, height: s.height || b.height});
         c.effect.set(s.width || b.width, s.height || b.height, over.map(r => [r[0] - b.x, r[1] - b.y, r[2], r[3], r[4] ?? 0]),
-            this._skins.get(w)?.box ? [f.x - b.x, f.y - b.y, f.width, f.height, this._round(w)] : null);
+            this._skins.get(w)?.box ? [f.x - b.x, f.y - b.y, f.width, f.height, Math.round(this._r)] : null);
         const more = rest.slice(1);
         while (c.strips.length > more.length)
             c.strips.pop().destroy();
