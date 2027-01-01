@@ -10,7 +10,7 @@ MouseArea {
     acceptedButtons: Qt.AllButtons
     hoverEnabled: true
     z: 90
-    onPressed: zu()
+    onPressed: e => { zu(); e.accepted = e.button !== Qt.RightButton; }   // ein Rechtsklick daneben öffnet gleich das nächste Menü
     onWheel: {}
     function zu() { visible = false; l = []; }
     function zeig(x, y, e) {

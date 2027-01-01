@@ -1,4 +1,4 @@
-// Tafeln über allem: Schnellmenü, Programme und Rechtsklick-Menüs. Gezeichnet von GNOME, mit echtem Glas.
+// Tafeln über allem: Schnellmenü und Rechtsklick-Menüs, die Apps stehen in apps.js. Gezeichnet von GNOME, mit echtem Glas.
 import Clutter from "gi://Clutter";
 import GLib from "gi://GLib";
 import Shell from "gi://Shell";
@@ -29,7 +29,7 @@ const spring = (actor, ms, f, end) => {
     return t;
 };
 
-class Tafel {
+export class Tafel {
     constructor(dock) {
         this.d = dock;
         this.L = dock.look;
@@ -764,151 +764,6 @@ export class Schnell extends Tafel {
                 this.refresh();
             }, {width: 40 * s, height: 40 * s, accessible_name: t, child: this.d.glyph(i, 21)}));
         this.box.add_child(f);
-    }
-}
-
-// ---------- Programme
-export class Programme extends Tafel {
-    constructor(dock, source) {
-        super(dock);
-        this.source = source;
-        this.round = 40;
-        this._q = this._g = "";
-    }
-
-    at() {
-        const s = this.s, m = this.monitor, w = Math.round(Math.min(1060 * s, m.width - 32 * s)), h = Math.round(Math.min(760 * s, m.height - 140 * s));
-        return {x: Math.round((m.width - w) / 2), y: Math.round(m.height - 114 * s - h), w, h};
-    }
-
-    shown() {
-        this.d.tell({do: "apps"});
-        global.stage.set_key_focus(this._find.clutter_text);
-    }
-
-    refresh() {
-        if (this._gone)
-            return;
-        this._groups();
-        this._list();
-    }
-
-    fill() {
-        const s = this.s, L = this.L, b = this.box, w = this.at().w - 40 * s;
-        b.style = `padding: ${20 * s}px; spacing: ${14 * s}px;`;
-        const e = this._find = new St.Entry({hint_text: "Programme suchen", can_focus: true, height: 56 * s, style: `${this.font(17)} background-color: ${css(L.inn)}; border: none; box-shadow: none; border-radius: ${28 * s}px; padding: 0 ${20 * s}px; selection-background-color: ${css(L.acc)}; caret-color: ${css(L.ink)};`});
-        e.primary_icon = this.d.glyph("magnify", 22);
-        e.clutter_text.connect("text-changed", () => {
-            this._q = e.text.trim().toLowerCase();
-            this._list();
-        });
-        e.clutter_text.connect("activate", () => this._first?.());
-        b.add_child(e);
-        this._seg = new St.BoxLayout({height: 44 * s, style: `background-color: ${css(L.inn)}; border-radius: ${22 * s}px; padding: ${4 * s}px; spacing: ${2 * s}px;`});
-        b.add_child(this._seg);
-        this._view = new St.ScrollView({y_expand: true, hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true, style: "border: none;"});
-        this._all = new St.BoxLayout({vertical: true, width: w, style: `spacing: ${6 * s}px;`});
-        this._view.set_child ? this._view.set_child(this._all) : this._view.add_child(this._all);
-        b.add_child(this._view);
-        this._w = w;
-        const f = new St.BoxLayout({style: `spacing: ${10 * s}px; padding: 0 ${4 * s}px;`}), n = GLib.get_real_name() && GLib.get_real_name() !== "Unknown" ? GLib.get_real_name() : GLib.get_user_name();
-        f.add_child(new St.Bin({width: 42 * s, height: 42 * s, style: `background-color: ${css(L.acc)}; border-radius: ${21 * s}px;`, child: this.text(n[0].toUpperCase(), 16, 700, L.on, {x_align: C})}));
-        const name = this.text(n, 15, 600);
-        name.x_expand = true;
-        f.add_child(name);
-        for (const [i, t, g] of [["cog", "Einstellungen", () => this.d.page("click", "settings")], ["lock", "Sperren", () => this.S.power("lock")], ["power", "Ausschalten", () => {
-            this.d.toggle(Schnell, this.d._stat);
-            const p = this.d._panel;
-            p._sure = "off";
-            p.refresh();
-        }]])
-            f.add_child(this.press(`background-color: ${css(L.b)}; border-radius: ${21 * s}px;`, () => this.done(g), {width: 42 * s, height: 42 * s, accessible_name: t, child: this.d.glyph(i, 22)}));
-        b.add_child(f);
-        this._groups();
-        this._list();
-    }
-
-    _groups() {
-        const s = this.s, L = this.L, A = this.d.apps?.l ?? [], names = ["", ...(this.d.apps?.groups ?? []).filter(g => A.some(a => a.g === g))], key = [names.join(), this._g].join("|");
-        if (key === this._gk)
-            return;
-        this._gk = key;
-        this._seg.destroy_all_children();
-        for (const g of names) {
-            const on = g === this._g;
-            this._seg.add_child(this.press(`background-color: ${on ? css(L.acc) : "transparent"}; border-radius: ${18 * s}px; padding: 0 ${12 * s}px;`, () => {
-                this._g = g;
-                this._groups();
-                this._list();
-            }, {x_expand: true, child: this.text(g || "Alle", 14, 500, on ? L.on : L.soft, {x_align: C})}));
-        }
-    }
-
-    _list() {
-        const s = this.s, A = this.d.apps, q = this._q, box = this._all;
-        if (!A)
-            return;
-        const l = A.l.filter(a => (!q || `${a.n} ${a.s}`.toLowerCase().includes(q)) && (q || !this._g || a.g === this._g)), key = JSON.stringify([l.map(a => [a.id, a.p, a.t]), q || this._g ? 0 : A.pins]);
-        if (key === this._lk)
-            return;
-        this._lk = key;
-        box.destroy_all_children();
-        this._first = l.length ? () => this._run(l[0]) : null;
-        const P = q || this._g ? [] : A.pins.map(id => A.l.find(a => a.id === id)).filter(Boolean);
-        if (P.length)
-            this._part("Angeheftet", P);
-        if (l.length)
-            this._part(q ? "" : this._g || "Alle Programme", l);
-        else
-            box.add_child(this.text("Nichts gefunden", 15, 400, this.L.soft, {x_align: C, style: `${this.font(15, 400, this.L.soft)} padding: ${60 * s}px;`}));
-    }
-
-    _part(t, l) {
-        const s = this.s, n = Math.max(3, Math.floor((this._w + 8 * s) / (120 * s))), w = Math.floor((this._w - (n - 1) * 8 * s) / n);
-        if (t)
-            this._all.add_child(this.text(t, 14, 500, this.L.soft, {style: `${this.font(14, 500, this.L.soft)} padding: ${8 * s}px ${10 * s}px ${2 * s}px;`}));
-        for (let i = 0; i < l.length; i += n) {
-            const r = new St.BoxLayout({style: `spacing: ${8 * s}px;`});
-            for (const a of l.slice(i, i + n))
-                r.add_child(this._app(a, w));
-            this._all.add_child(r);
-        }
-    }
-
-    _app(a, w) {
-        const s = this.s, x = new St.BoxLayout({vertical: true, style: `spacing: ${9 * s}px;`});
-        if (a.p)
-            x.add_child(this.d.face(a.p, 60 * s));
-        else
-            x.add_child(Shell.AppSystem.get_default().lookup_app(a.id)?.create_icon_texture(60 * s) ?? new St.Widget({width: 60 * s, height: 60 * s}));
-        const t = this.text(a.n, 14, 500, this.L.ink, {x_align: C, style: `${this.font(14, 500)} text-align: center;`});
-        t.clutter_text.line_wrap = a.n.includes(" ");
-        t.clutter_text.set({ellipsize: 3, x_align: C});
-        t.style += `max-height: ${36 * s}px;`;
-        x.add_child(t);
-        if (a.t)
-            x.add_child(this.text(a.t, 12, 400, this.L.soft, {x_align: C}));
-        const b = this.press(`border-radius: ${22 * s}px; padding: ${8 * s}px ${4 * s}px;`, () => this._run(a), {child: x, width: w, accessible_name: a.n, button_mask: St.ButtonMask.ONE});
-        b.connect("notify::hover", () => (b.style = `border-radius: ${22 * s}px; padding: ${8 * s}px ${4 * s}px;${b.hover ? ` background-color: ${css(this.L.inn)};` : ""}`));
-        b.connect("button-press-event", (_b, ev) => {
-            if (ev.get_button() !== 3 || a.act)
-                return Clutter.EVENT_PROPAGATE;
-            const pin = this.d.apps.pins.includes(a.id);
-            this._small?.destroy();
-            const m = this._small = this.press(`background-color: ${css(this.L.menu)}; border-radius: ${20 * s}px; padding: 0 ${18 * s}px; box-shadow: 0 8px 24px rgba(0,0,0,.4);`, () => {
-                this.d.tell({do: "pin", key: a.id, on: !pin});
-                m.destroy();
-                this._small = null;
-            }, {height: 44 * s, child: this.text(pin ? "Von der Leiste lösen" : "An die Leiste anheften", 14.5, 500)}), [X, Y] = ev.get_coords(), [px, py] = this._p.get_transformed_position();
-            this._p.add_child(m);
-            m.set_position(Math.min(X - px, this._p.width - 230 * s), Math.min(Y - py, this._p.height - 60 * s));
-            return Clutter.EVENT_STOP;
-        });
-        return b;
-    }
-
-    _run(a) {
-        this.done(() => a.act ? this.d.page("act", a.act) : this.d.launch(a.id) || this.d.page("launch", a.id));
     }
 }
 

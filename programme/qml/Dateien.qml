@@ -210,6 +210,7 @@ Fenster {
             if (!b) return;
             const n = b.spalten;
             e.accepted = true;
+            if (menue.visible) return menue.zu();   // jede Taste schließt zuerst das Menü
             if (alt && k === Qt.Key_Left || k === Qt.Key_Backspace && !strg) b.zurueck();
             else if (alt && k === Qt.Key_Right) b.vor();
             else if (alt && k === Qt.Key_Up) b.hoch();

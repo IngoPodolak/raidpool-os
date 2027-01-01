@@ -12,7 +12,8 @@ import {Avatar} from "./avatar.js";
 import {Quadcast, belongs} from "./quadcast.js";
 import {Glas, shadow} from "./glas.js";
 import {System} from "./system.js";
-import {Menue, Programme, Schnell} from "./tafel.js";
+import {Apps, Merk} from "./apps.js";
+import {Menue, Schnell} from "./tafel.js";
 import {Vorschau} from "./vorschau.js";
 import {FORM} from "./zeichen.js";
 
@@ -23,10 +24,11 @@ export class Leiste {
     constructor(shell) {
         this._shell = shell;
         this._ids = [];
+        this.merk = new Merk();
         this._pics = new Map();
         this._items = new Map();
         this._row = [];
-        this._k = 1;
+        this._k = this._z = 1;
         this._mx = null;
         this._m = this._mv = this._a = this._av = 0;
         this._root = new St.Widget({reactive: false, visible: true, opacity: 0});
@@ -55,6 +57,7 @@ export class Leiste {
         this._run.connect("new-frame", () => this._safe(() => this._step()));
         this._on(global.display, "notify::focus-window", () => {   // Klick in ein Programm schließt offene Menüs der Startseite
             const w = global.display.focus_window;
+            this.merk.used(w && Shell.WindowTracker.get_default().get_window_app(w)?.get_id());
             if (w && this._shell.windows().some(x => x.w === w))
                 this.tell({do: "close"});
         });
@@ -77,7 +80,7 @@ export class Leiste {
         this._dead = true;
         this._panel?.close(true);
         this.unpeek(true);
-        for (const x of [this.sys, this.avatar, this.quad]) {   // ein Fehler hier darf die Leiste nicht halb stehen lassen
+        for (const x of [this.sys, this.avatar, this.quad, this.merk]) {   // ein Fehler hier darf die Leiste nicht halb stehen lassen
             try {
                 x.destroy();
             } catch (e) {
@@ -133,7 +136,7 @@ export class Leiste {
     take(d, k) {
         this._safe(() => {
             if (d.hello)
-                return this.tell({do: "here", neu: 2, avatar: 1, quad: 1});
+                return this.tell({do: "here", neu: 3, avatar: 1, quad: 1});
             for (const [n, b] of Object.entries(d.pics ?? {}))
                 this._pics.set(n, this._picture(b));
             if (Object.keys(d.pics ?? {}).length)
@@ -142,7 +145,11 @@ export class Leiste {
                 this.apps = d.apps;
             if (d.more)
                 this.more = d.more;
-            if (d.apps || d.more)
+            if (d.found)
+                this.found = d.found;
+            if (d.shop)
+                this.shop = d.shop;
+            if (d.apps || d.more || d.found || d.shop)
                 return this._panel?.refresh?.();
             if (d.menu)
                 return this._open(new Menue(this, this._items.get(d.menu.key)?.a ?? this._hot, d.menu.l));
@@ -244,9 +251,14 @@ export class Leiste {
             return;
         this._room();
         this._status(true);
-        const s = this._scale, mw = m.width / s, room = mw - 10 - (this._sw ? this._sw + 34 : 10), wide = this._fold(room);
-        // Neben dem Statusfeld ist Schluss: Erst werden die Symbole kleiner, dann wandern überzählige ins Menü „Weitere“
-        const z = Math.min(1, room / wide), k = this._k = s * z, W = wide * z, side = Math.min(1.26 * UP * z, Math.max(0, room - W) / 2);
+        // Neben dem Statusfeld ist Schluss: Erst werden die Symbole kleiner, dann wandern überzählige ins Menü „Weitere“. Das Statusfeld
+        // schrumpft im selben Maß mit, beide sind immer gleich hoch und stehen auf einer Linie
+        const s = this._scale, mw = m.width / s, free = mw - 44, wide = this._fold(free - SMALL * this._sw), z = Math.min(1, Math.floor(free / (wide + this._sw) * 200) / 200);
+        if (z !== this._z) {
+            this._z = z;
+            this._status(true);
+        }
+        const room = free - this._sw * z, k = this._k = s * z, W = wide * z, side = Math.min(1.26 * UP * z, Math.max(0, room - W) / 2);
         this._up = Math.max(9, Math.min(UP, side / 1.26 / z));
         this._w = wide;
         const x = Math.round(m.x + Math.max(10 + side, Math.min((mw - W) / 2, 10 + room - W - side)) * s - SIDE * k), h = Math.round((OVER + HIGH + LOW) * k), y = m.y + m.height - h;
@@ -628,7 +640,7 @@ export class Leiste {
         if (i.key === MORE)
             return this._open(new Menue(this, i.a, this._out.map(o => ({t: o.e.t, face: o.e.p, f: () => this._click(o)}))));
         if (i.key === "programs")
-            return this.toggle(Programme, i.a);
+            return this.toggle(Apps, i.a);
         if (!i.e.app)
             return this.page("click", i.key);
         this.tell({do: "close"});
@@ -694,7 +706,7 @@ export class Leiste {
         if (!this._inside(x, y))
             return;
         const c = (x - this._x) / this._k, i = this._row.find(r => !r.hr && Math.abs(r.c - c) < B / 2);
-        if (i && !(p instanceof Programme && i.key === "programs"))
+        if (i && !(p instanceof Apps && i.key === "programs"))
             this._click(i);
     }
 
@@ -804,7 +816,7 @@ export class Leiste {
 
     // ---------- Status: Netz, Ton, Akku und Uhr kommen direkt vom System
     _icon(n) {
-        return this.glyph(n, 21);
+        return this.glyph(n, 21 * this._z);
     }
 
     // Der Avatar hat im Statusfeld ein eigenes Symbol: Klick beginnt und beendet das Gespräch, Rechtsklick öffnet sein Menü
@@ -861,12 +873,12 @@ export class Leiste {
     }
 
     _faceBack(a) {
-        const s = this._scale;
+        const s = this._scale * this._z;
         a.style = `border-radius: ${21 * s}px; width: ${42 * s}px; height: ${42 * s}px;${a.hover ? ` background-color: ${css(this._data.look.inn)};` : ""}`;
     }
 
     _micIn(b) {
-        const s = this.quad.state, g = this.glyph(s?.muted ? "microphone-off" : "microphone", 24, this.quad.color ?? false);
+        const s = this.quad.state, g = this.glyph(s?.muted ? "microphone-off" : "microphone", 24 * this._z, this.quad.color ?? false);
         this._mic.destroy_all_children();
         g.x_expand = g.y_expand = true;
         g.opacity = s?.connected ? 255 : 100;
@@ -877,7 +889,7 @@ export class Leiste {
     }
 
     _faceIn(b) {
-        const s = this.avatar.state, on = !!s?.open, g = this.glyph("avatar", 24, on && [90, 162, 255]);
+        const s = this.avatar.state, on = !!s?.open, g = this.glyph("avatar", 24 * this._z, on && [90, 162, 255]);
         this._face.destroy_all_children();
         g.x_expand = g.y_expand = true;
         g.opacity = s?.link === "up" ? s.quiet ? 150 : 255 : this.avatar.starting ? 170 : 100;
@@ -893,11 +905,11 @@ export class Leiste {
             return;
         const now = new Date(), time = now.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}), day = now.toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "short"});
         const step = Math.round((S.bat ?? 0) / 10) * 10, bat = S.plug ? "battery-charging" : S.bat > 95 ? "battery" : S.bat < 8 ? "battery-alert" : `battery-${Math.min(90, Math.max(10, step))}`;
-        const key = JSON.stringify([time, day, S.net, S.vol > 0, S.mute, S.bat, S.plug, this.avatar.there, this.avatar.starting, this.avatar.state, this.quad.there, this.quad.state, X, L, this._scale, m.width, m.height, m.x, m.y, Object.keys(this._data.glyphs ?? {}).length]);
+        const key = JSON.stringify([time, day, S.net, S.vol > 0, S.mute, S.bat, S.plug, this.avatar.there, this.avatar.starting, this.avatar.state, this.quad.there, this.quad.state, X, L, this._scale, this._z, m.width, m.height, m.x, m.y, Object.keys(this._data.glyphs ?? {}).length]);
         if (key === this._skey)
             return;
         this._skey = key;
-        const s = this._scale, b = this._sBox;
+        const s = this._scale * this._z, b = this._sBox;
         for (const f of [this._face, this._mic])
             f.get_parent() && b.remove_child(f);
         b.destroy_all_children();

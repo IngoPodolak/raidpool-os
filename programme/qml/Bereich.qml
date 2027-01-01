@@ -29,6 +29,17 @@ Item {
     }
     function zeige(i) { const a = ansicht; if (i < 0) return; const r = Math.floor(i / spalten) * (kacheln ? gitter.cellHeight : 46), y = a.contentY - a.originY; if (r < y) rolle.geh(r); else if (r + (kacheln ? gitter.cellHeight : 46) > y + a.height) rolle.geh(r + (kacheln ? gitter.cellHeight : 46) - a.height); }
     function bewege(d, um) { const n = Math.max(0, Math.min(o.anzahl - 1, o.zeiger < 0 ? 0 : o.zeiger + d)); o.waehle(n, false, um); zeige(n); }
+    // Das Ziehen hält eine eigene Schleife offen, bis man loslässt. Frischt sich die Liste dabei auf, darf die gezogene Zeile verschwinden, darum hängt es nicht an ihr
+    function ziehe(art, name) {
+        const l = o.auswahl();
+        if (!l.length || geist.Drag.active) return;
+        geist.Drag.mimeData = haupt.gepaeck(l);
+        geist.Drag.imageSource = "image://mdi/" + (l.length > 1 ? "file-multiple" : Stil.zeichen(art, name)) + "/6cc0f0";
+        geist.Drag.active = true;
+        geist.Drag.active = false;
+    }
+    Item { id: griff }
+    Item { id: geist; width: 1; height: 1; Drag.dragType: Drag.Automatic; Drag.supportedActions: Qt.CopyAction | Qt.MoveAction; Drag.proposedAction: Qt.MoveAction }
     function suchen() { suche.forceActiveFocus(); suche.selectAll(); }
 
     Ordner {
@@ -179,8 +190,21 @@ Item {
             }
         }
         Rectangle { visible: zug.active; readonly property real oben: zug.v0 ? zug.v0.y - b.ansicht.contentY : 0; x: zug.v0 ? Math.min(zug.v0.x, zug.centroid.position.x) : 0; y: Math.min(oben, zug.centroid.position.y); width: zug.v0 ? Math.abs(zug.centroid.position.x - zug.v0.x) : 0; height: Math.abs(zug.centroid.position.y - oben); radius: 8; color: Qt.rgba(.42, .75, .94, .18); border.color: Stil.akzent }
-        TapHandler { acceptedButtons: Qt.LeftButton; gesturePolicy: TapHandler.DragThreshold; onTapped: { b.beruehrt(); haupt.tasten(); o.keine(); } }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => { b.beruehrt(); haupt.tasten(); o.keine(); const q = flaeche.mapToItem(null, p.position.x, p.position.y); haupt.menueOrdner(b, q.x, q.y); } }
+        // Liegt unter den Dateien. Ein TapHandler je Taste ging nicht: Der für rechts meldete sich auch beim linken Klick und sogar auf den Dateien
+        MouseArea {
+            id: grund
+            z: -1
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: m => {
+                b.beruehrt();
+                haupt.tasten();
+                o.keine();
+                if (m.button !== Qt.RightButton) return;
+                const q = grund.mapToItem(null, m.x, m.y);
+                haupt.menueOrdner(b, q.x, q.y);
+            }
+        }
         Rolle { id: rolle; anchors.fill: parent; ziel: b.ansicht }
         DropArea { id: fall; z: -1; anchors.fill: parent; enabled: !b.korb; onDropped: d => haupt.fallen(d, o.root, o.pfad) }
         Rectangle { visible: fall.containsDrag; anchors.fill: parent; radius: 18; color: "transparent"; border { width: 2; color: Stil.akzent } }
@@ -223,7 +247,7 @@ Item {
             hoverEnabled: true
             preventStealing: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-            drag.target: pressedButtons & Qt.LeftButton && !b.korb ? geist : null
+            drag.target: pressedButtons & Qt.LeftButton && !b.korb ? griff : null
             drag.threshold: 9
             onPressed: m => {
                 b.beruehrt();
@@ -239,9 +263,8 @@ Item {
                 else if (spaeter) o.waehle(z.index);
             }
             onDoubleClicked: m => { if (m.button === Qt.LeftButton && !(m.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) b.auf(z.index); }
-            drag.onActiveChanged: if (drag.active) { const l = o.auswahl(); geist.Drag.mimeData = haupt.gepaeck(l); geist.Drag.active = true; } else geist.Drag.active = false
+            drag.onActiveChanged: if (drag.active) Qt.callLater(b.ziehe, z.art, z.name)
         }
-        Item { id: geist; width: 1; height: 1; Drag.dragType: Drag.Automatic; Drag.supportedActions: Qt.CopyAction | Qt.MoveAction; Drag.proposedAction: Qt.MoveAction; Drag.imageSource: "image://mdi/" + (o.gewaehlt > 1 ? "file-multiple" : Stil.zeichen(z.art, z.name)) + "/6cc0f0"; Drag.onDragFinished: { geist.x = geist.y = 0; } }
         DropArea { anchors.fill: parent; enabled: z.ordner && !b.korb && !z.an; onEntered: z.ziel = true; onExited: z.ziel = false; onDropped: d => { z.ziel = false; haupt.fallen(d, o.root, z.pfad); } }
     }
 }

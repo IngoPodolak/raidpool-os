@@ -185,6 +185,44 @@ def keyboard():
         logging.warning("Tastatur: %s", e)
 
 
+def origin(f, cmd):
+    """Woher ein Programm stammt: Flatpak, Snap, Web-App aus dem Browser, selbst geladen oder ein normales Paket."""
+    if "/flatpak/" in f:
+        return "Flatpak"
+    if "/snapd/" in f or "/snap/" in f:
+        return "Snap"
+    if "--app-id=" in cmd or re.search(r"--app=https?:", cmd):
+        return "Web-App"
+    return "Selbst geladen" if f.startswith(str(Path.home())) else "Paket"
+
+
+def seek(q, most=6, sec=.6):
+    """Eigene Dateien und Ordner nach Namen suchen. Verstecktes bleibt außen vor, nach kurzer Zeit ist Schluss."""
+    words, end, hits = q.lower().split(), time.monotonic() + sec, []
+    level = [str(Path.home())]
+    for _ in range(7):   # Ebene für Ebene, Naheliegendes zuerst
+        below = []
+        for d in level:
+            if time.monotonic() > end or not words:
+                return hits
+            try:
+                with os.scandir(d) as it:
+                    for x in it:
+                        if x.name.startswith(".") or x.name == "node_modules":
+                            continue
+                        folder = x.is_dir(follow_symlinks=False)
+                        if all(w in x.name.lower() for w in words):
+                            hits.append({"n": x.name, "d": os.path.relpath(d, Path.home()).replace("./", "").strip("."), "u": Path(x.path).as_uri(), "dir": folder})
+                            if len(hits) >= most:
+                                return hits
+                        if folder:
+                            below.append(x.path)
+            except OSError:
+                pass
+        level = below
+    return hits
+
+
 class Desk:
     def __init__(self):
         self.icons, self.theme = {}, None
@@ -204,7 +242,7 @@ class Desk:
                 continue
             self.icons[i] = a.get_icon()
             out.append({"id": i, "n": a.get_display_name(), "s": a.get_description() or "", "k": (a.get_categories() or "").strip(";").split(";")[0],
-                        "i": a.get_string("X-RAIDPool-Icon") or "", "c": a.get_string("X-RAIDPool-Color") or ""})
+                        "i": a.get_string("X-RAIDPool-Icon") or "", "c": a.get_string("X-RAIDPool-Color") or "", "q": origin(a.get_filename() or "", a.get_commandline() or "")})
         return sorted(out, key=lambda x: x["n"].lower())
 
     def icon(self, i):
@@ -387,6 +425,8 @@ class OsStart(server.Start):
                 return web.json_response(json.loads((await job(self.desk.shell, "List"))[0]))
             if path == "apps":
                 return web.json_response(await job(self.desk.apps))
+            if path == "seek":
+                return web.json_response(await job(seek, q.query.get("q", "")[:80]))
             if path == "icon":
                 f = self.desk.icon(q.query.get("id", ""))   # GTK gehört in den Hauptfaden
                 if not f:

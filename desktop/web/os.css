@@ -21,6 +21,9 @@
 #dock [data-go=programs]:not(.os){display:none}
 .mto{margin-bottom:12px}.oi[style*="--s:30px"]{width:30px;height:30px}
 .rpos.off #dock .di{opacity:1}
+/* Apps und Marktplatz stecken im Apps-Menü des Schreibtischs, zwei Symbole weniger in der Leiste */
+.eins #dock :is([data-go=apps],[data-go=market]){display:none!important}
+.oa span small{display:block;font-size:12px;font-weight:400;color:var(--m)}
 /* Kacheln im Marktplatz: In der Startseite heißt auch ein Baustein der Karte .mk und verschiebt sie */
 .mks .mk{display:flex;align-items:center;gap:12px;padding:10px 13px 10px 10px}.mks .mk span{width:auto;height:auto;border-radius:0;background:none}.mks .mk .sy{width:54px;height:54px;border-radius:50%;background:color-mix(in srgb,var(--c) 24%,transparent);flex:none}.mks .mk .tx{flex:1;min-width:0;display:grid;place-items:initial;text-align:left}.mks .mk .tx>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mks .mk .sub{display:flex;gap:8px;place-items:center}.mks .mk button.chip{display:inline-flex;font-size:14px;overflow:visible}.mks .mk span.chip{display:inline-flex;border-radius:19px;background:var(--b)}
 .alone #dock .di[data-go=apps]:not(.x):not(.y){opacity:1}
