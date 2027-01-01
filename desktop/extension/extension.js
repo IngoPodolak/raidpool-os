@@ -2,6 +2,7 @@
 import Clutter from "gi://Clutter";
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
+import GObject from "gi://GObject";
 import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
@@ -59,7 +60,10 @@ export default class RaidpoolShell extends Extension {
             this._tries = 0;
             this._place();
             this._dock?._safe(() => this._dock.place());
+            this._later();
+            this._outer();
         });
+        this._outer();
         this._on(global.display, "window-created", (_d, w) => this._adopt(w));
         this._on(global.display, "notify::focus-window", () => this._changed());
         this._on(global.window_manager, "destroy", () => this._changed());
@@ -79,6 +83,9 @@ export default class RaidpoolShell extends Extension {
         for (const s of ["minimize", "unminimize", "map", "destroy"])
             this._on(global.window_manager, s, () => this._stir());
         this._on(global.display, "restacked", () => behind());
+        this._on(global.display, "in-fullscreen-changed", () => this._direct());
+        this._direct();
+        this._watch();
         this._wins = new Fenster(this);
         if (keep)
             this._wins.recall(keep.wins);
@@ -164,6 +171,73 @@ export default class RaidpoolShell extends Extension {
             this._rest = 0;
             scenery.busy = false;
             behind();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // Ein angeschlossener Monitor hat Vorrang vor dem eingebauten Bildschirm: Dort stehen Leiste und Startseite. Geprüft wird nur, wenn sich
+    // die angeschlossenen oder eingeschalteten Bildschirme ändern, wer es danach in den Einstellungen anders wählt, behält das
+    _outer() {
+        const to = ["org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig", "org.gnome.Mutter.DisplayConfig"], ask = (m, a, f) => Gio.DBus.session.call(...to, m, a, null, Gio.DBusCallFlags.NONE, 5000, null, (c, r) => {
+            try {
+                f?.(c.call_finish(r).recursiveUnpack());
+            } catch (e) {
+                logError(e, "Bildschirme");
+            }
+        });
+        if (Main.sessionMode.isLocked)
+            return;
+        ask("GetCurrentState", null, ([serial, mons, logical]) => {
+            const names = [...mons.map(m => m[0][0]).sort(), "an", ...logical.flatMap(l => l[5].map(c => c[0])).sort()].join(" ");
+            if (names === this._plugged)
+                return;
+            this._plugged = names;
+            const inner = new Set(mons.filter(m => m[2]["is-builtin"] || m[0][0] === this._pretend).map(m => m[0][0])), now = logical.find(l => l[4]);
+            const outer = logical.filter(l => l[5].some(x => !inner.has(x[0]))), mode = c => mons.find(m => m[0][0] === c)?.[1].find(x => x[6]["is-current"])?.[0];
+            if (!now || !outer.length || now[5].some(x => !inner.has(x[0])))
+                return;
+            const big = outer.sort((a, b) => (this._area(b, mons) - this._area(a, mons)))[0];
+            const l = logical.map(x => [x[0], x[1], x[2], x[3], x === big, x[5].map(c => [c[0], mode(c[0]), {}])]);
+            if (l.every(x => x[5].every(c => c[1])))
+                ask("ApplyMonitorsConfig", new GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})", [serial, 1, l, {}]));
+        });
+    }
+
+    _area(l, mons) {
+        const m = mons.find(x => x[0][0] === l[5][0][0])?.[1].find(x => x[6]["is-current"]);
+        return m ? m[1] * m[2] : 0;
+    }
+
+    // Die Startseite ist so groß wie der Bildschirm. Liegt sonst kein Fenster darüber, reicht GNOME sie am Zusammensetzen vorbei direkt an die
+    // Grafikkarte, und die Leiste darüber fehlt oder alles bleibt schwarz. Erlaubt ist das nur für Vollbild, etwa bei Filmen
+    _direct(end) {
+        const d = global.display, full = end || d.get_monitor_in_fullscreen(Math.max(0, d.get_primary_monitor()));
+        if (!full === !!this._held)
+            return;
+        this._held = !full;
+        this._held ? Meta.disable_unredirect_for_display(d) : Meta.enable_unredirect_for_display(d);
+    }
+
+    // Kurzes Protokoll der ersten Minuten, damit sich ein dunkler Bildschirm erklären lässt. Es bleibt auf dem Gerät und enthält keine Fenstertitel
+    _watch() {
+        let n = 0, was = "";
+        const line = () => {
+            const L = Main.layoutManager, a = this._start?.get_compositor_private(), r = o => o ? [o.x, o.y, o.width, o.height].join(" ") : "-";
+            return JSON.stringify({schirme: L.monitors.map(r), haupt: L.primaryIndex, start: r(this._start?.get_frame_rect()), sichtbar: a ? [a.visible, a.opacity, a.mapped] : null, fertig: !!this._ready, leiste: this._dock ? [this._dock._root.visible, this._dock._root.opacity] : null,
+                vollbild: L.monitors.map((_m, i) => global.display.get_monitor_in_fullscreen(i)), gruppe: [L.uiGroup.visible, L.uiGroup.opacity], anlauf: !!L._startingUp, art: Main.sessionMode.currentMode, fenster: global.get_window_actors().map(x => `${x.meta_window.get_wm_class() ?? "?"} ${x.visible ? r(x.meta_window.get_frame_rect()) : "aus"}`)});
+        };
+        this._note = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
+            try {
+                const t = line();
+                if (t !== was)
+                    console.log(`RAIDPool Anzeige: ${t}`);
+                was = t;
+            } catch (e) {
+                logError(e, "Anzeige");
+            }
+            if (++n < 60)
+                return GLib.SOURCE_CONTINUE;
+            this._note = 0;
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -339,10 +413,22 @@ export default class RaidpoolShell extends Extension {
         scenery.desk = () => null;
         scenery.hit = () => true;
         this._keep = {ready: this._ready, wins: this._wins.keep()};
-        this._dock?.destroy();
+        // Jeder Schritt für sich: Bleibt beim Sperren etwas halb abgebaut zurück, schaltet GNOME die Oberfläche danach nicht mehr ein und der Bildschirm bleibt dunkel
+        const sure = (what, f) => {
+            try {
+                f();
+            } catch (e) {
+                logError(e, what);
+            }
+        };
+        if (this._note)
+            GLib.source_remove(this._note);
+        this._note = 0;
+        sure("Direktausgabe", () => this._direct(true));
+        sure("Leiste", () => this._dock?.destroy());
         this._dock = null;
-        this._wins.destroy();
-        this._shots.destroy();
+        sure("Fenster", () => this._wins.destroy());
+        sure("Aufnahme", () => this._shots.destroy());
         this._shots = null;
         this._wins = null;
         if (this._soon)
@@ -358,7 +444,7 @@ export default class RaidpoolShell extends Extension {
         if (a)
             a.opacity = 255;
         for (const [o, id] of this._ids)
-            o.disconnect(id);
+            sure("Signale", () => GObject.signal_handler_disconnect(o, id));
         this._ids = [];
         Gio.bus_unown_name(this._name);
         this._bus.unexport();
@@ -443,6 +529,7 @@ export default class RaidpoolShell extends Extension {
                 this._place();
             });
             this._on(w, "size-changed", () => this._later());
+            this._on(w, "position-changed", () => this._later());   // kommt ein Bildschirm dazu, schiebt GNOME sie erst danach weiter
         };
         take();
         // Unter Wayland steht der Name erst kurz nach dem Anlegen fest

@@ -77,9 +77,13 @@ export class Leiste {
         this._dead = true;
         this._panel?.close(true);
         this.unpeek(true);
-        this.sys.destroy();
-        this.avatar.destroy();
-        this.quad.destroy();
+        for (const x of [this.sys, this.avatar, this.quad]) {   // ein Fehler hier darf die Leiste nicht halb stehen lassen
+            try {
+                x.destroy();
+            } catch (e) {
+                logError(e, "Leiste");
+            }
+        }
         for (const f of [this._face, this._mic])
             f.get_parent() || f.destroy();
         this._run.stop();

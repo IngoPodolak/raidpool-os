@@ -83,7 +83,7 @@ key("BackSpace")
 is_("Rücktaste geht zurück", soon(lambda: win()["title"].startswith("Dokumente")))
 
 
-def titel(t, n=12): return soon(lambda: win() and win()["title"].startswith(t), n)  # noqa: E704
+def titel(t, n=12): return soon(lambda: (win() or {}).get("title", "").startswith(t), n)  # noqa: E704
 
 
 def ruhe(x=.6): time.sleep(x)  # noqa: E704

@@ -1,6 +1,7 @@
 // WLAN wählen und IP-Einstellungen ändern, direkt über den NetworkManager.
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
+import GObject from "gi://GObject";
 
 const FILE = GLib.build_filenamev([GLib.get_user_config_dir(), "raidpool-os", "netz.json"]), V4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const num = a => a.match(V4).slice(1).reduce((n, x) => n * 256 + +x, 0);
@@ -65,7 +66,7 @@ export class Netz {
         if (this._soon)
             GLib.source_remove(this._soon);
         for (const [o, id] of this._ids)
-            o.disconnect(id);
+            GObject.signal_handler_disconnect(o, id);   // Netzwerkgeräte haben ein eigenes disconnect, das die Verbindung trennt
     }
 
     _on(o, s, f) {

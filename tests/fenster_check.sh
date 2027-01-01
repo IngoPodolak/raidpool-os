@@ -9,9 +9,9 @@ cp -r "$O/desktop/extension" "$XDG_DATA_HOME/gnome-shell/extensions/raidpool-she
 timeout 330 dbus-run-session bash -c '
 eval $(dbus-launch --sh-syntax | sed "s/DBUS_SESSION_BUS/DBUS_SYSTEM_BUS/g"); python3.12 -m dbusmock --system --template logind >/dev/null 2>&1 & sleep 1.5
 gsettings set org.gnome.shell welcome-dialog-last-shown-version 9999
-gnome-shell --headless --unsafe-mode --wayland $([ -n "$X11" ] || echo --no-x11) --virtual-monitor 1920x1200 >$T/shell.log 2>&1 & sleep 7
+gnome-shell --headless --unsafe-mode --wayland $([ -n "$X11" ] || echo --no-x11) --virtual-monitor 1920x1200 ${ZWEI:+--virtual-monitor $ZWEI} >$T/shell.log 2>&1 & sleep 7
 export WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
 (cd $O; RPOS_START=$R/raidpool_start/app RPOS_CLIENT=$R/linux exec python3 tests/desk_demo.py >$T/key 2>/dev/null) & D=$!; sleep 3; grep -v Bitte $T/key | tail -1 | tr -d "\n" > $XDG_DATA_HOME/raidpool-os/key
 python3.12 $O/desktop/lib/view.py >/dev/null 2>&1 & sleep 9
-python3.12 ${CHECK:-$O/tests/fenster_check.py}; E=$?; kill $D; exit $E' 2>/dev/null
+python3.12 ${CHECK:-$O/tests/fenster_check.py} 2>&1; E=$?; kill $D; exit $E' 2>/dev/null
 E=$?; grep -E "JS ERROR" "$T/shell.log" | sort -u | head; rm -rf "$T"; exit $E
