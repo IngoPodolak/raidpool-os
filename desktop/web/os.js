@@ -155,11 +155,13 @@ act({ ossignin: (e) => { $("#osm").hidden = true; open("signin", e); }, oshello:
 
 // ---------- Leiste: Programme und offene Fenster stehen neben den Bereichen der Startseite
 // Angeheftete Programme (set.ospins) stehen immer da, übrige offene Fenster dahinter
+// Der Avatar sitzt im Statusfeld und deshalb nicht auch noch in der Leiste
+const BUTLER = "avatar-desktop.desktop", up = (id) => id === BUTLER && window.rpAvatar;
 const pins = () => set.ospins || [], pinTo = (id, at = pins().length) => { const l = pins(), was = l.indexOf(id), n = l.filter((x) => x !== id); n.splice(was >= 0 && was < at ? at - 1 : at, 0, id); keep({ ospins: n }); dock(); }, unpin = (id) => { keep({ ospins: pins().filter((x) => x !== id) }); dock(); };
 const known = (id, w) => (id.startsWith("vm:") ? vmFace(id) : null) || A?.find((a) => a.id === id) || { id, n: w?.name || w?.title || id.replace(/\.desktop$/, "") };
 /** Fenster ohne bekanntes Programm stehen für sich */
 const kin = (w) => vmOf(w)?.id || w.app || "w" + w.id, mine = (id) => W.filter((w) => kin(w) === id);
-const D = $("#dock"), dock = () => { if ($(".drag", D)) return; const P = pins().filter((id) => !A || id.startsWith("vm:") || A.some((a) => a.id === id)), key = JSON.stringify([P, !!A, W.map((w) => [w.id, w.app, w.active, w.min, w.title])]); if (D.dataset.os === key && $("[data-a=osprog]", D)) return; seen.disconnect(); D.dataset.os = key;
+const D = $("#dock"), dock = () => { if ($(".drag", D)) return; const P = pins().filter((id) => !up(id)).filter((id) => !A || id.startsWith("vm:") || A.some((a) => a.id === id)), key = JSON.stringify([P, !!A, W.map((w) => [w.id, w.app, w.active, w.min, w.title])]); if (D.dataset.os === key && $("[data-a=osprog]", D)) return; seen.disconnect(); D.dataset.os = key;
   const H = $("[data-go=home]", D); if (!$("[data-a=osprog]", D)) (H || D).insertAdjacentHTML(H ? "afterend" : "afterbegin", `<button class="di os" data-go="programs" data-a="osprog" aria-label="Programme" style="--a:#5aa2ff;--z:#2f5fd0"><i>${ic("rocket-launch", 28)}</i><em>Programme</em></button>`);
   // Ein Symbol je Programm, angeheftet oder nur offen. Vorhandene Knöpfe bleiben stehen, sonst gehen Klicks und die Vergrößerung verloren
   const all = [...P, ...new Set(W.map(kin).filter((x) => !P.includes(x)))].slice(0, P.length + 10), was = new Map($$(".ow", D).map((b) => [b.dataset.app, b]));
@@ -170,14 +172,14 @@ const D = $("#dock"), dock = () => { if ($(".drag", D)) return; const P = pins()
 act({ ospin: (e) => { const id = e.dataset.app, l = mine(id), top = l.findIndex((w) => w.active && !w.min); if (!l.length) return id.startsWith("vm:") ? vmStart(id) : api("launch", { id }); if (l.length === 1 && top === 0) return api("window", { id: +l[0].id, do: "minimize" }); return api("window", { id: +l[(top + 1) % l.length].id, do: "activate" }); } });
 // Rechtsklick auf ein Programm, in der Liste und in der Leiste
 const appMenu = (e, id) => { const l = mine(id), i = pins().indexOf(id), list = !id.startsWith("vm:") && A?.some((a) => a.id === id); menu(e, [...l.slice(0, 6).map((w) => [esc((w.title || w.name).slice(0, 44)), "application-outline", () => api("window", { id: +w.id, do: "activate" })]), l.length && "-", list && [l.length ? "Neues Fenster" : "Öffnen", l.length ? "plus" : "open-in-app", () => api("launch", { id })],
-  i >= 0 ? ["Von der Leiste lösen", "pin-off", () => unpin(id)] : list && ["An die Leiste anheften", "pin", () => pinTo(id)], canMove("p:" + id, -1) && ["Nach links", "arrow-left", () => moveBy("p:" + id, -1)], canMove("p:" + id, 1) && ["Nach rechts", "arrow-right", () => moveBy("p:" + id, 1)], l.length && "-", l.length && [l.length > 1 ? "Alle Fenster schließen" : "Schließen", "close", () => Promise.all(l.map((w) => api("window", { id: +w.id, do: "close" })))]]);
+  i >= 0 ? ["Von der Leiste lösen", "pin-off", () => unpin(id)] : list && !up(id) && ["An die Leiste anheften", "pin", () => pinTo(id)], canMove("p:" + id, -1) && ["Nach links", "arrow-left", () => moveBy("p:" + id, -1)], canMove("p:" + id, 1) && ["Nach rechts", "arrow-right", () => moveBy("p:" + id, 1)], l.length && "-", l.length && [l.length > 1 ? "Alle Fenster schließen" : "Schließen", "close", () => Promise.all(l.map((w) => api("window", { id: +w.id, do: "close" })))]]);
   if (e.target.closest("#dock")) { const m = $("#dmenu"); m.style.top = "auto"; m.style.bottom = innerHeight - D.getBoundingClientRect().top + 14 + "px"; } };
 const held = (t) => { const b = t.closest?.(".oa[data-id],#dock .ow[data-app]"); return b && { b, id: b.dataset.app || b.dataset.id, dock: !!b.dataset.app }; };
 document.addEventListener("contextmenu", (e) => { const p = held(e.target); if (!p) return; e.preventDefault(); e.stopPropagation(); appMenu(e, p.id); }, true);
 document.addEventListener("dragstart", (e) => { if (held(e.target)) e.preventDefault(); }, true);
 // Ziehen aus der Liste in die Leiste heftet an. Verschieben und Herausziehen macht sortieren.js für alle Symbole gleich
 dockApps({ remove: unpin, may: (id) => pins().includes(id) });
-document.addEventListener("pointerdown", (e) => { const p = held(e.target); if (!p || p.dock && p.b.classList.contains("op")) return; const add = () => { if (!A || A.some((a) => a.id === p.id)) { keep({ ospins: [...pins().filter((x) => x !== p.id), p.id] }); dock(); } }; if (!pins().includes(p.id)) grab(e, { key: "p:" + p.id, face: $(".oi", p.b) || p.b, add, menu: () => appMenu(e, p.id) }); });
+document.addEventListener("pointerdown", (e) => { const p = held(e.target); if (!p || p.dock && p.b.classList.contains("op")) return; const add = () => { if (!A || A.some((a) => a.id === p.id)) { keep({ ospins: [...pins().filter((x) => x !== p.id), p.id] }); dock(); } }; if (!pins().includes(p.id) && !up(p.id)) grab(e, { key: "p:" + p.id, face: $(".oi", p.b) || p.b, add, menu: () => appMenu(e, p.id) }); });
 const seen = new MutationObserver(() => dock());
 // Die Leiste zeichnet der Schreibtisch selbst, diese hier liefert ihm den Inhalt. Meldet er sich nicht, bleibt sie sichtbar
 nativ({ state: () => S, fresh: async () => { W = (await api("windows")).filter((w) => !w.own); dock(); }, launch: (id) => api("launch", { id }), pin: (id, on) => (on ? pinTo(id) : unpin(id)), screen: (i, p) => resize(i, p),

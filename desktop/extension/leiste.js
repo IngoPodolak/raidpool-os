@@ -8,6 +8,7 @@ import Mtk from "gi://Mtk";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import {Avatar} from "./avatar.js";
 import {Glas, shadow} from "./glas.js";
 import {System} from "./system.js";
 import {Menue, Programme, Schnell} from "./tafel.js";
@@ -60,6 +61,19 @@ export class Leiste {
             this._status();
             this._panel?.refresh?.();
         }));
+        this._face = new St.Widget({reactive: true, track_hover: true, layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER, accessible_name: "Avatar", accessible_role: 43});
+        this._face.connect("button-press-event", () => Clutter.EVENT_STOP);
+        this._face.connect("button-release-event", (_a, ev) => {
+            this._safe(() => this._avatar(ev.get_button()));
+            return Clutter.EVENT_STOP;
+        });
+        this._face.connect("touch-event", (_a, ev) => {
+            if (ev.type() === Clutter.EventType.TOUCH_END)
+                this._safe(() => this._avatar(1));
+            return Clutter.EVENT_STOP;
+        });
+        this._face.connect("notify::hover", () => this._safe(() => this._faceBack()));
+        this.avatar = new Avatar(() => this._safe(() => this._status()));
         this._tick = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             this._safe(() => this._status());
             return GLib.SOURCE_CONTINUE;
@@ -71,6 +85,9 @@ export class Leiste {
         this._panel?.close(true);
         this.unpeek(true);
         this.sys.destroy();
+        this.avatar.destroy();
+        if (!this._face.get_parent())
+            this._face.destroy();
         this._run.stop();
         GLib.source_remove(this._tick);
         this._grab?.dismiss();
@@ -118,7 +135,7 @@ export class Leiste {
     take(d, k) {
         this._safe(() => {
             if (d.hello)
-                return this.tell({do: "here", neu: 2});
+                return this.tell({do: "here", neu: 2, avatar: 1});
             for (const [n, b] of Object.entries(d.pics ?? {}))
                 this._pics.set(n, this._picture(b));
             if (Object.keys(d.pics ?? {}).length)
@@ -673,7 +690,7 @@ export class Leiste {
     pass(x, y, p) {
         const [X, Y] = this._stat.get_transformed_position();
         if (x >= X && y >= Y && x < X + this._stat.width && y < Y + this._stat.height)
-            return p instanceof Schnell || this.toggle(Schnell, this._stat);
+            return this._onFace(x) ? p.source === this._face || this._avatar(1) : p instanceof Schnell || this.toggle(Schnell, this._stat);
         if (!this._inside(x, y))
             return;
         const c = (x - this._x) / this._k, i = this._row.find(r => !r.hr && Math.abs(r.c - c) < B / 2);
@@ -693,11 +710,11 @@ export class Leiste {
         return this._shell;
     }
 
-    /** Kleines Zeichen, on = in der Farbe für eingeschaltete Flächen. */
+    /** Kleines Zeichen, on = in der Farbe für eingeschaltete Flächen oder in einer eigenen. */
     glyph(n, size = 22, on = false) {
         const s = Math.round(size * this._scale), form = FORM[n];
         if (form) {
-            const L = this._data.look, c = n === "update" ? [255, 166, 77] : n === "download" ? [90, 162, 255] : on ? L.on : L.ink;
+            const L = this._data.look, c = n === "update" ? [255, 166, 77] : n === "download" ? [90, 162, 255] : Array.isArray(on) ? on : on ? L.on : L.ink;
             const w = new St.DrawingArea({width: s, height: s, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
             w.connect("repaint", () => {
                 const x = w.get_context(), f = w.get_surface_size()[0] / 24, t = form.split(" ");
@@ -790,17 +807,50 @@ export class Leiste {
         return this.glyph(n, 21);
     }
 
+    // Der Avatar hat im Statusfeld ein eigenes Symbol: Klick beginnt und beendet das Gespräch, Rechtsklick öffnet sein Menü
+    _avatar(button) {
+        if (button === 3)
+            return this._open(new Menue(this, this._face, this.avatar.menu()));
+        this._panel?.close();
+        this.avatar.run(this.avatar.state?.open ? "close" : "toggle");
+    }
+
+    _onFace(x) {
+        if (!this._face.get_parent())
+            return false;
+        const X = this._face.get_transformed_position()[0];
+        return x >= X && x < X + this._face.width;
+    }
+
+    _faceBack() {
+        const s = this._scale;
+        this._face.style = `border-radius: ${21 * s}px; width: ${42 * s}px; height: ${42 * s}px;${this._face.hover ? ` background-color: ${css(this._data.look.inn)};` : ""}`;
+    }
+
+    _faceIn(b) {
+        const s = this.avatar.state, on = !!s?.open, g = this.glyph("avatar", 24, on && [90, 162, 255]);
+        this._face.destroy_all_children();
+        g.x_expand = g.y_expand = true;
+        g.opacity = s?.link === "up" ? s.quiet ? 150 : 255 : this.avatar.starting ? 170 : 100;
+        this._face.add_child(g);
+        this._face.accessible_name = s ? `${s.name}, ${s.status}` : "Avatar, nicht gestartet";
+        this._faceBack();
+        b.add_child(this._face);
+    }
+
     _status(all) {
         const L = this._data?.look, m = Main.layoutManager.primaryMonitor, S = this.sys, X = this._data?.extra;
         if (!L || !m)
             return;
         const now = new Date(), time = now.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}), day = now.toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "short"});
         const step = Math.round((S.bat ?? 0) / 10) * 10, bat = S.plug ? "battery-charging" : S.bat > 95 ? "battery" : S.bat < 8 ? "battery-alert" : `battery-${Math.min(90, Math.max(10, step))}`;
-        const key = JSON.stringify([time, day, S.net, S.vol > 0, S.mute, S.bat, S.plug, X, L, this._scale, m.width, m.height, m.x, m.y, Object.keys(this._data.glyphs ?? {}).length]);
+        const key = JSON.stringify([time, day, S.net, S.vol > 0, S.mute, S.bat, S.plug, this.avatar.there, this.avatar.starting, this.avatar.state, X, L, this._scale, m.width, m.height, m.x, m.y, Object.keys(this._data.glyphs ?? {}).length]);
         if (key === this._skey)
             return;
         this._skey = key;
         const s = this._scale, b = this._sBox;
+        if (this._face.get_parent())
+            b.remove_child(this._face);
         b.destroy_all_children();
         b.style = `padding: 0 ${26 * s}px; spacing: ${20 * s}px;`;
         const st = new St.BoxLayout({style: `spacing: ${12 * s}px;`, y_align: Clutter.ActorAlign.CENTER});
@@ -820,13 +870,15 @@ export class Leiste {
             add("download");
         if (X.updates)
             add("update");
+        if (this.avatar.there)
+            this._faceIn(b);
         b.add_child(st);
         const uh = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
         uh.add_child(new St.Label({text: time, x_align: Clutter.ActorAlign.END, style: `font-family: Roboto, sans-serif; font-size: ${20 * s}px; font-weight: 600; color: ${css(L.ink)};`}));
         uh.add_child(new St.Label({text: day, x_align: Clutter.ActorAlign.END, style: `font-family: Roboto, sans-serif; font-size: ${13 * s}px; color: ${css(L.soft)};`}));
         b.add_child(uh);
         b.set_width(-1);
-        for (const t of [b, st, uh, ...st.get_children(), ...uh.get_children()])   // sonst misst GNOME noch mit der Standardschrift
+        for (const t of [b, this._face, st, uh, ...st.get_children(), ...uh.get_children()])   // sonst misst GNOME noch mit der Standardschrift
             t.ensure_style?.();
         const w = Math.ceil(b.get_preferred_width(-1)[1]), h = Math.round(HIGH * s), x = Math.round(m.x + m.width - 20 * s - w), y = Math.round(m.y + m.height - (HIGH + LOW) * s), r = this._round * s;
         const moved = this._sw !== w / s;

@@ -30,6 +30,17 @@ X-RAIDPool-Icon=play-circle
 X-RAIDPool-Color=#5aa2ff
 StartupWMClass=raidpool-player
 X
+# Der Avatar startet still mit und zeigt sich im Statusfeld. Nur, wenn er installiert ist; abschalten geht in seinen Einstellungen
+mkdir -p "$B/etc/xdg/autostart"
+cat > "$B/etc/xdg/autostart/avatar-desktop.desktop" <<'X'
+[Desktop Entry]
+Type=Application
+Name=Avatar
+TryExec=/opt/Avatar/avatar-desktop
+Exec=/opt/Avatar/avatar-desktop --hidden
+Icon=avatar-desktop
+OnlyShowIn=raidpool;
+X
 cp -r extension "$B/usr/share/gnome-shell/extensions/raidpool-shell@raidpool"
 install -m 644 data/pam-raidpool "$B/usr/share/pam-configs/raidpool"
 install -m 644 data/pam-face "$B/usr/share/pam-configs/raidpool-face"
