@@ -202,14 +202,14 @@ Programm {
         Kachel {
             n: "face-recognition"; farbe: "#a98bff"; t: "Gesicht"
             voll: ha_.j.state === "run" ? ha_.j.pct || 0 : -1; r: ha_.j.state === "run" ? (ha_.j.pct || 0) + " %" : ""
-            s: !w.h ? "Wird geprüft …" : ha_.j.state === "run" || ha_.j.state === "bad" ? ha_.j.text || "" : !ha_.cam ? ha_.h.seen.length ? "Keine Infrarot-Kamera erkannt. Gefunden: " + ha_.h.seen.map(x => x.n).join(", ") : "Es ist keine Kamera zu sehen" : (ha_.cam.ext ? "Externe" : "Eingebaute") + " Kamera, " + (ha_.kennt ? "angelernt" : ha_.h.face.length ? "hier noch nicht angelernt" : "bereit")
+            s: !w.h ? "Wird geprüft …" : ha_.j.state === "run" || ha_.j.state === "bad" ? ha_.j.text || "" : !ha_.cam ? (ha_.h.face.length ? "Angelernt, aber die Kamera dafür ist gerade nicht angeschlossen" : !ha_.h.seen.length ? "Es ist keine Kamera zu sehen" : ha_.h.seen.every(x => x.roh) ? "Die eingebaute Kamera liefert unter Linux kein Infrarotbild. Mit einer USB-Kamera mit Infrarot geht es" : "Keine Infrarot-Kamera erkannt. Gefunden: " + ha_.h.seen.filter((x, i, l) => l.findIndex(y => y.n === x.n) === i).map(x => x.n).join(", ")) : (ha_.cam.ext ? "Externe" : "Eingebaute") + " Kamera, " + (ha_.kennt ? "angelernt" : ha_.h.face.length ? "hier noch nicht angelernt" : "bereit")
             Knopf { visible: !!ha_.cam && ha_.j.state !== "run"; an: !ha_.kennt; text: ha_.kennt ? "Neu anlernen" : ha_.h.face.length ? "Auch hier anlernen" : "Einrichten"; onKlick: { w.sag("Bestätige gleich mit deinem Passwort und schau dann in die Kamera"); w.tu("hello", {do: "learn"}); } }
             Knopf { visible: ha_.h.face.length > 0 && ha_.j.state !== "run"; text: "Löschen"; onKlick: w.frage.frage({t: "Gesicht löschen?", s: "Es wird für alle Kameras gelöscht. Danach meldest du dich wieder mit Finger oder Passwort an.", ja: "Löschen", rot: true, f: () => w.tu("hello", {do: "forget"})}) }
         }
         Kachel { n: "form-textbox-password"; t: "Passwort"; s: "Funktioniert immer, auch wenn Finger oder Gesicht nicht erkannt werden"; Knopf { text: "Ändern"; onKlick: w.tu("settings", {p: "users"}) } }
         Abschnitt { t: "Was im Gerät steckt"; s: "Hilft, wenn etwas nicht erkannt wird" }
-        Repeater { model: ha_.h.readers || []; Kachel { n: "fingerprint"; farbe: "#5fd08a"; t: modelData.n; s: modelData.id || "" } }
-        Repeater { model: ha_.h.seen || []; Kachel { n: modelData.ir ? "cctv" : "webcam"; farbe: modelData.ir ? "#a98bff" : Stil.akzent; t: modelData.n; s: (modelData.id || "ohne USB") + ", " + modelData.fm.join(" ") + (modelData.ir ? ", Infrarot" : "") } }
+        Repeater { model: ha_.h.readers || []; Kachel { n: "fingerprint"; farbe: "#5fd08a"; t: /^\d+$/.test(modelData.n) ? "Fingerabdruckleser " + modelData.n : modelData.n; s: modelData.id || "" } }
+        Repeater { model: ha_.h.seen || []; Kachel { n: modelData.ir ? "cctv" : "webcam"; farbe: modelData.ir ? "#a98bff" : Stil.akzent; t: modelData.n; s: modelData.roh ? "Intel IPU6. Für die Anmeldung mit Gesicht nicht nutzbar" : (modelData.id || "ohne USB") + ", " + modelData.fm.join(" ") + (modelData.ir ? ", Infrarot" : "") } }
         Kachel { n: "content-copy"; t: "Bericht für die Fehlersuche"; s: "Geräte, Bildschirme und Treiber dieses Laptops, ohne Passwörter"; Knopf { text: "Kopieren"; onKlick: dienst.frage("os/report", {}, (r, e) => { if (e) return w.sag(e); dienst.text(r.text); w.sag("Bericht kopiert"); }) } }
     }
     component Geraete: Teil {

@@ -16,6 +16,8 @@ import secrets
 import subprocess
 import sys
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -124,7 +126,10 @@ async def hello():
     _, fp = await sh("gdbus", "call", "--system", "-d", "net.reactivated.Fprint", "-o", "/net/reactivated/Fprint/Manager", "-m", "net.reactivated.Fprint.Manager.GetDevices")
     fingers = (await sh("fprintd-list", me))[1] if "Device/" in fp else ""
     every = await asyncio.to_thread(cams, True)
-    return {"cams": [{"n": c["name"], "ext": c["ext"]} for c in every if c["ir"]], "seen": [{"n": c["name"], "id": c["usb"], "fm": c["fm"], "ir": c["ir"]} for c in every], "readers": geraete.fingers(), "driver": read("/run/raidpool-add-finger.json", {"state": ""})["state"], "face": read(FACES / f"{me}.cams", []), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
+    # Die eingebaute Intel-Kamera (IPU6) meldet Dutzende rohe Anschlüsse statt eines Bildes. Gezeigt wird sie einmal und mit Klartext
+    roh = [c for c in every if c["name"].lower().startswith(("ipu6", "ipu7", "intel ipu")) and not c["usb"]]
+    every = [c for c in every if c not in roh] + ([{**roh[0], "name": "Eingebaute Intel-Kamera", "fm": [], "ir": False, "roh": True}] if roh else [])
+    return {"cams": [{"n": c["name"], "ext": c["ext"]} for c in every if c["ir"]], "seen": [{"n": c["name"], "id": c["usb"], "fm": c["fm"], "ir": c["ir"], "roh": bool(c.get("roh"))} for c in every], "readers": geraete.fingers(), "driver": read("/run/raidpool-add-finger.json", {"state": ""})["state"], "face": read(FACES / f"{me}.cams", []), "job": job, "finger": "Device/" in fp, "fingers": len(re.findall(r"^\s*- #\d", fingers, re.M))}
 
 
 def report():
@@ -310,7 +315,7 @@ class OsStart(server.Start):
         secret(server.DATA / "options.json", json.dumps({"public_url": BASE, "ha_url": url, "ha_internal_url": url or "http://127.0.0.1:9"}))
         super().__init__()
         self.desk, self.store, self.pc = Desk(), Store(), Pc()
-        self.asked, self.stand = False, {"rev": 0}
+        self.asked, self.stand, self.allein = False, {"rev": 0}, {"tube": "nur-hier", "boss": True}
         self.version = built()
         key = HOME / "key"
         if not key.exists():
@@ -374,9 +379,27 @@ class OsStart(server.Start):
         if q.path in ("/", "/index.html") and q.method == "GET":
             t = (server.WEB / "index.html").read_text().replace("</head>", self.pc.tag(self.paired()) + "</head>").replace("</body>", BOOT + "</body>")
             return web.Response(text=t, content_type="text/html", headers={"Cache-Control": "no-cache"})
+        if q.path in ("/yt", "/yt.js"):   # nur das Videobild für das Programm YouTube
+            return web.FileResponse(HERE.parent / "web" / ("yt.js" if q.path == "/yt.js" else "yt.html"), headers={"Cache-Control": "no-cache"})
         if q.path in ("/js/os.js", "/js/vms.js", "/js/nativ.js", "/os.css"):
             return web.FileResponse(HERE.parent / "web" / q.path.rsplit("/", 1)[-1], headers={"Cache-Control": "no-cache"})
         return await server.Start.guard(self, q, handler)
+
+    def session(self, request):
+        """Die eigenen Programme haben kein Cookie der Startseite, aber den Schlüssel dieses Geräts. Für sie gilt deren Anmeldung mit."""
+        return request["mit"] if "mit" in request else super().session(request)
+
+    async def mit(self, q, path):
+        """Anfrage eines eigenen Programms an YouTube, Mail und Kalender. Ohne Server gibt es einen Benutzer nur auf diesem Laptop."""
+        T = self.tube
+        f = {"tube": T.save if q.method == "POST" else T.page, "tube/seen": T.seen, "tube/list": T.list, "tube/form": T.form, "tube/spots": T.spots, "tube/queue": T.queue, "google": T.info}.get(path)
+        if not f:
+            raise web.HTTPNotFound()
+        s = next((s for i, s in reversed(list(self.sessions.live.items())) if i in self.sessions.all), None)
+        if not s and self.sessions.all:
+            return web.json_response({"error": "Die Startseite meldet sich gerade erst an. Gleich noch einmal versuchen", "gleich": True}, status=503)
+        q["mit"] = s or self.allein
+        return await f(q)
 
     async def avatar(self, q):
         """Das Avatar-Programm desselben Benutzers nutzt die Anmeldung der Startseite mit. Es liest den Schlüssel selbst aus dessen
@@ -397,6 +420,8 @@ class OsStart(server.Start):
 
     async def os(self, q, path):
         job = asyncio.to_thread
+        if path.startswith("mit/"):
+            return await self.mit(q, path[4:])
         if path == "wall" and q.method == "POST":   # dasselbe Bild auch hinter der Startseite, für den Moment beim Anmelden
             data = await q.content.read(12_000_000)
             if not data.startswith(b"\xff\xd8"):
@@ -443,6 +468,16 @@ class OsStart(server.Start):
                 return web.json_response(claude.state())
             if path == "hello":
                 return web.json_response(await hello())
+            if path == "orte":   # Alben und Personen aus dem Dateidienst (dateien.py)
+                def orte():
+                    d = json.loads((Path(os.environ.get("XDG_RUNTIME_DIR", "/run")) / "raidpool-dateien.json").read_text())
+                    u = f"http://127.0.0.1:{int(d['port'])}/x/alben?" + urllib.parse.urlencode({"path": q.query.get("p", "")[:40], "vk": d["key"]})
+                    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(u, timeout=15) as r:
+                        return json.load(r)
+                try:
+                    return web.json_response(await job(orte))
+                except (OSError, ValueError, KeyError):
+                    return web.json_response({"items": []})
             if path == "stand":   # was die Startseite zuletzt über ihre Einstellungen gesagt hat
                 rev = self.stand.get("rev", 0)
                 return web.json_response({"rev": rev} if str(rev) == q.query.get("seit") else self.stand)

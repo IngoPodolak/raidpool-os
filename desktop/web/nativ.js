@@ -63,12 +63,13 @@ const press = (a) => { const b = document.createElement("button"); for (const [k
 
 // ---------- Schreibtisch: Uhr, Datum, Suche und Hinweise zeichnet GNOME (extension/schreibtisch.js). Die Seite rechnet weiter aus, was wohin gehört,
 // zeigt es aber nicht mehr. Braucht sie die Fläche selbst, etwa zum Anmelden oder für eine Frage, kommt ihre eigene Fassung zurück
-let nah = false, fern = false, frage = 0, nr = 0, rows = [], wasD = "", wasS = "", dt = 0, st2 = 0;
+let ruhig = 0, nah = false, fern = false, frage = 0, nr = 0, rows = [], wasD = "", wasS = "", dt = 0, st2 = 0;
 const box = (e) => { const r = e?.getBoundingClientRect(); return r?.width ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10) : null; };
 const meets = (a, b) => a && b && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 const malt = (p, c, fresh) => { const d = p?.getAttribute("d"); if (!d) return ""; const f = p.getAttribute("fill"), t = f && f !== "currentColor" ? `rgb(${rgba(f).slice(0, 3).map(Math.round)})` : c, k = Math.max(1, devicePixelRatio), h = ["m", t, k.toFixed(2), d].join(); if (!pics.has(h)) { const e = document.createElement("canvas"), g = e.getContext("2d", CPU); e.width = e.height = Math.round(24 * k); g.scale(k, k); g.fillStyle = t; g.fill(new Path2D(d)); pics.set(h, e.toDataURL("image/png").split(",")[1]); } if (!sent.has(h)) fresh[h] = pics.get(h); return h; };
 const tisch = () => { if (!nah) return; const b = document.body, c = $("#clock"), q = $("#qb");
   const sucht = b.classList.contains("find"); if (sucht && !frage) { frage = 1; say({ dock: { suche: { auf: 1 } } }); }   // Strg K oder / auf der Startseite
+  if (sucht && frage) { ruhig = Date.now() + 750; if (fern) return; } else if (Date.now() < ruhig && fern) return void setTimeout(tisch, ruhig - Date.now() + 20);   // dabei fährt ihr Feld nach oben und wieder zurück, das soll hier niemand sehen
   const auf = !$("#login").hidden || b.matches(".locked,.prog,.side.find") || $("dialog[open]") || ($("#osm") && !$("#osm").hidden && !b.classList.contains("eins"));
   fern = !auf; b.classList.toggle("fern", fern); const fresh = {}, o = { an: fern ? 1 : 0 };
   if (fern) { const cs = getComputedStyle(c), flach = b.matches(".open,.knapp"); Object.assign(o, { weg: flach ? 1 : 0, uhr: box(c), ug: parseFloat(cs.fontSize), uw: +cs.fontWeight, datum: box($("#date")), dg: parseFloat(getComputedStyle($("#date")).fontSize), feld: box(q), hint: $("#q").placeholder, hell: ["frosted_light", "light"].includes(set.design) ? 1 : 0 });

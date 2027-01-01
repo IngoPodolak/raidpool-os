@@ -4,6 +4,7 @@
 #include "ecken.h"
 #include "eltern.h"
 #include "film.h"
+#include "neben.h"
 #include "ordner.h"
 #include <QElapsedTimer>
 #include <QFontDatabase>
@@ -31,7 +32,7 @@ int main(int argc, char **argv) {
     const QStringList a = app.arguments();
     const bool wahl = a.value(1) == "wahl";
     struct Programm { const char *art, *name, *id, *qml; };
-    static const Programm alle[] = {{"dateien", "Dateien", "raidpool-dateien", "Dateien"}, {"player", "Player", "raidpool-player", "Player"}, {"dokument", "Dokumente", "raidpool-dokumente", "Dokument"}, {"wahl", "Dateien", "raidpool-wahl", "Dateien"}, {"fotos", "Fotos", "raidpool-fotos", "Fotos"}, {"medien", "Medien", "raidpool-medien", "Medien"}, {"markt", "Marktplatz", "raidpool-markt", "Markt"}, {"maschinen", "Maschinen", "raidpool-maschinen", "Maschinen"}, {"einstellungen", "Einstellungen", "raidpool-einstellungen", "Einstellungen"}};
+    static const Programm alle[] = {{"dateien", "Dateien", "raidpool-dateien", "Dateien"}, {"player", "Player", "raidpool-player", "Player"}, {"dokument", "Dokumente", "raidpool-dokumente", "Dokument"}, {"wahl", "Dateien", "raidpool-wahl", "Dateien"}, {"fotos", "Fotos", "raidpool-fotos", "Fotos"}, {"medien", "Medien", "raidpool-medien", "Medien"}, {"markt", "Marktplatz", "raidpool-markt", "Markt"}, {"maschinen", "Maschinen", "raidpool-maschinen", "Maschinen"}, {"einstellungen", "Einstellungen", "raidpool-einstellungen", "Einstellungen"}, {"youtube", "YouTube", "raidpool-youtube", "YouTube"}};
     const Programm *p = alle;
     for (const Programm &x : alle) if (a.value(1) == x.art) p = &x;
     app.setApplicationDisplayName(p->name);
@@ -40,6 +41,8 @@ int main(int argc, char **argv) {
     qmlRegisterType<Film>("RAIDPool", 1, 0, "Film");
     qmlRegisterType<Ordner>("RAIDPool", 1, 0, "Ordner");
     qmlRegisterType<Ecken>("RAIDPool", 1, 0, "Ecken");
+    qmlRegisterType<Loch>("RAIDPool", 1, 0, "Loch");
+    qmlRegisterType<Nebenbild>("RAIDPool", 1, 0, "Nebenbild");
     qmlRegisterType<Reihen>("RAIDPool", 1, 0, "Reihen");
     QQmlApplicationEngine e;
     e.addImageProvider("mdi", new Zeichen);

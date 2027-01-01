@@ -586,7 +586,7 @@ export class Fenster {
             if (!a?.get_parent() || !start || !f.width)
                 continue;
             const parent = a.get_parent();
-            parent.set_child_below_sibling(p.glass, a);
+            parent.set_child_below_sibling(p.glass, this._shell.bilder?.von(w) ?? a);   // ein Videobild gehört zum Fenster, das Glas kommt darunter
             parent.set_child_below_sibling(p.shade, p.glass);
             if (this._shell.own(w))   // andere Programme bringen ihren Schatten selbst mit
                 shadow(p.shade, f.x, f.y, f.width, f.height, r, 18 * this._px, 55 * this._px, .42);

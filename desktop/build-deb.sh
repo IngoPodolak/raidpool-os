@@ -16,7 +16,7 @@ chmod 755 "$L"/lib/*.py
 [ -x ../programme/bau/raidpool-programm ] && install -s -m 755 ../programme/bau/raidpool-programm "$L/raidpool-programm"
 ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
 ln -s ../lib/raidpool-os/lib/player.py "$B/usr/bin/raidpool-player"
-for p in dateien dokument fotos medien markt maschinen einstellungen; do   # startet das eigene Programm nicht, übernimmt der bisherige Dateimanager
+for p in dateien dokument fotos medien markt maschinen einstellungen youtube; do   # startet das eigene Programm nicht, übernimmt der bisherige Dateimanager
 cat > "$B/usr/bin/raidpool-$p" <<X
 #!/bin/sh
 export QT_QPA_PLATFORM="\${QT_QPA_PLATFORM:-wayland;xcb}"
@@ -60,6 +60,7 @@ eigen fotos Fotos "Alle Fotos vom Laptop und vom Server" image-multiple "#ff7d86
 eigen medien Medien "Filme, Serien und Musik" play-box-multiple "#ffb13d" "AudioVideo;Video"
 eigen markt Marktplatz "Programme laden und aktuell halten" storefront-outline "#a98bff" "System;PackageManager"
 eigen maschinen Maschinen "Windows und andere Systeme in Fenstern" monitor "#ff7eb0" "System;Emulator"
+eigen youtube YouTube "Videos, Abos und Playlists" youtube "#ff6a5f" "AudioVideo;Video"
 eigen einstellungen Einstellungen "Aussehen, Anmelden, Bildschirme und Konto" cog "#9aa8c4" "Settings;System"
 M="application/pdf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;application/rtf;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel;application/vnd.oasis.opendocument.spreadsheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.ms-powerpoint;image/jpeg;image/png;image/webp;image/gif;image/bmp;image/heif;text/plain;text/markdown;"
 cat > "$B/usr/share/applications/raidpool-dokumente.desktop" <<X
@@ -332,7 +333,7 @@ Version: $V
 Section: gnome
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg, 7zip, python3-pil, xdg-desktop-portal, xdg-desktop-portal-gtk
+Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg, 7zip, python3-pil, xdg-desktop-portal, xdg-desktop-portal-gtk
 Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good, gir1.2-gstreamer-1.0, va-driver-all, libmpv2, libqt6quick6, libqt6svg6, libqt6dbus6t64, qt6-wayland, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml, qml6-module-qtqml-workerscript, qml6-module-qtqml-models, libqt6network6t64, libqt6pdf6, qml6-module-qtquick-pdf, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-shapes
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch

@@ -8,8 +8,15 @@ Item {
     id: w
     property var wirt
     property bool eingebettet: false
-    property alias film: f
-    property alias quelle: f.quelle
+    property Item fremd: null       // ein anderes Bild mit denselben Eigenschaften wie Film, etwa das von YouTube
+    readonly property Item f: fremd || eigen.item || nichts
+    property var rad: null          // function(richtung): Das Mausrad tut etwas anderes als lauter und leiser
+    property var extra: []          // weitere Zeilen im Zahnrad: {t, da, f}
+    readonly property Item film: f
+    readonly property string quelle: f ? f.quelle : ""
+    property var marken: []         // {a, b, farbe} in Sekunden, auf dem Balken
+    property var kapitel: []        // {a, t}
+    property alias drauf: drauf.data
     property bool an: true
     property var liste: []          // {name, pfad, merk}, merk ist ein fester Name für die Stelle im Video
     property int stelle: -1
@@ -95,11 +102,12 @@ Item {
     Timer { id: ruhe; interval: 2600; running: true; onTriggered: if (!unten.hovered && !ziehen.pressed) w.an = false; else restart() }
     Timer { interval: 15000; repeat: true; running: w.offen && f.bereit && !f.pause && !f.ende && w.stelle >= 0 && !!(w.liste[w.stelle] || {}).rk; onTriggered: w.merken() }
     Timer { id: zettel; interval: 1600; onTriggered: w.hinweis = "" }
-    Film {
-        id: f
-        anchors.fill: parent
-        onFehler: t => { meldung.text = t; w.zeig(); }
-        onEndeChanged: if (ende && !wiederholen) { w.merken(); if (!w.weiter(1)) w.zeig(); }
+    Item { id: nichts; visible: false; property real pos: 0; property real dauer: 0; property real geladen: 0; property real ton: 100; property bool pause: true; property bool wartet: false; property bool bereit: false; property bool ende: false; property bool stumm: false; property bool wiederholen: false; property real tempo: 1; property string titel; property string technik; property string quelle; property var spuren: []; signal fehler(string text); function platz(x) {} function merken() {} }
+    Loader { id: eigen; active: !w.fremd; anchors.fill: parent; sourceComponent: Film {} }
+    Connections {
+        target: w.f
+        function onFehler(t) { meldung.text = t; w.zeig(); }
+        function onEndeChanged() { if (w.f.ende && !w.f.wiederholen) { w.merken(); if (!w.weiter(1)) w.zeig(); } }
     }
     MouseArea {
         id: flaeche
@@ -112,7 +120,7 @@ Item {
         onPressed: m => { p0 = Qt.point(m.x, m.y); zog = false; }
         onClicked: { if (w.mini) return w.wirt.gross_(); if (w.tafel && f.quelle) w.tafel = ""; else if (!zog) klick.restart(); }
         onDoubleClicked: { klick.stop(); if (!w.mini) w.wirt.bildschirm(); }
-        onWheel: r => w.lauter(r.angleDelta.y > 0 ? 5 : -5)
+        onWheel: r => w.rad ? w.rad(r.angleDelta.y > 0 ? -1 : 1) : w.lauter(r.angleDelta.y > 0 ? 5 : -5)
         Timer { id: klick; interval: 190; onTriggered: w.spiel() }   // sonst hielte ein Doppelklick das Video kurz an
     }
 
@@ -182,8 +190,10 @@ Item {
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: bahn.dick; radius: 4; color: Qt.rgba(1, 1, 1, .26) }
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: f.dauer ? parent.width * Math.min(1, f.geladen / f.dauer) : 0; height: bahn.dick; radius: 4; color: Qt.rgba(1, 1, 1, .26) }
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * bahn.jetzt; height: bahn.dick; radius: 4; color: Stil.akzent }
+                Repeater { model: f.dauer > 0 ? w.marken : []; Rectangle { anchors.verticalCenter: parent.verticalCenter; x: bahn.width * modelData.a / f.dauer; width: Math.max(3, bahn.width * (Math.min(modelData.b, f.dauer) - modelData.a) / f.dauer); height: bahn.dick; color: modelData.farbe } }
+                Repeater { model: f.dauer > 0 ? w.kapitel.slice(1) : []; Rectangle { anchors.verticalCenter: parent.verticalCenter; x: bahn.width * modelData.a / f.dauer - 1; width: 2; height: bahn.dick + 4; color: Qt.rgba(0, 0, 0, .75) } }
                 Rectangle { x: parent.width * bahn.jetzt - 8; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; radius: 8; color: "white"; scale: bahn.heiss ? 1 : .7; Behavior on scale { NumberAnimation { duration: Stil.kurz } } }
-                Rectangle { visible: bahn.heiss && f.dauer > 0; x: Math.max(0, Math.min(parent.width - width, parent.width * bahn.wo - width / 2)); y: -32; width: 74; height: 28; radius: 14; color: Qt.rgba(.07, .08, .11, .9); Wort { anchors.centerIn: parent; text: w.zeit(bahn.wo * f.dauer); font.pixelSize: 14; font.weight: 600 } }
+                Rectangle { visible: bahn.heiss && f.dauer > 0; x: Math.max(0, Math.min(parent.width - width, parent.width * bahn.wo - width / 2)); y: -32; width: Math.max(74, zk.implicitWidth + 24); height: 28; radius: 14; color: Qt.rgba(.07, .08, .11, .9); Wort { id: zk; readonly property var k: w.kapitel.filter(x => x.a <= bahn.wo * f.dauer).pop(); anchors.centerIn: parent; text: w.zeit(bahn.wo * f.dauer) + (k ? "  " + k.t : ""); font.pixelSize: 14; font.weight: 600 } }
                 MouseArea { id: ziehen; anchors { fill: parent; topMargin: -4; bottomMargin: -4 } hoverEnabled: true; onPositionChanged: w.zeig(); onReleased: { f.pos = bahn.wo * f.dauer; w.zeig(); } }
             }
             Row {
@@ -217,6 +227,7 @@ Item {
         }
     }
 
+    Item { id: drauf; anchors.fill: parent; visible: !w.mini }
     // ---------- Kleines Bild: nur das Nötigste
     Item {
         anchors.fill: parent
@@ -286,6 +297,7 @@ Item {
                 Item { width: 1; height: 8 }
                 Zeile { text: "Wiederholen"; da: f.wiederholen; onKlick: f.wiederholen = !f.wiederholen }
                 Zeile { visible: w.liste.length > 1 || w.schlange.length > 0; text: "Warteschlange"; onKlick: w.tafel = "liste" }
+                Repeater { model: w.extra; Zeile { text: modelData.t; da: !!modelData.da; onKlick: { w.tafel = ""; modelData.f(); } } }
                 Titel { text: f.technik }
             }
         }

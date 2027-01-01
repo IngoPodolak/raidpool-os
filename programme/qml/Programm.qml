@@ -50,7 +50,8 @@ Fenster {
                         radius: 21
                         color: an ? Qt.rgba(1, 1, 1, .17) : pm.containsMouse ? Qt.rgba(1, 1, 1, .08) : "transparent"
                         Behavior on color { ColorAnimation { duration: Stil.kurz } }
-                        Bild { x: w.klein ? (parent.width - 22) / 2 : 14; anchors.verticalCenter: parent.verticalCenter; n: modelData.n || ""; gr: 22; farbe: parent.an ? Stil.akzent : Stil.ink }
+                        Rundbild { visible: !!modelData.bild; x: w.klein ? (parent.width - 26) / 2 : 12; anchors.verticalCenter: parent.verticalCenter; width: 26; height: 26; radius: 13; quelle: modelData.bild || "" }
+                        Bild { visible: !modelData.bild; x: w.klein ? (parent.width - 22) / 2 : 14; anchors.verticalCenter: parent.verticalCenter; n: modelData.n || ""; gr: 22; farbe: parent.an ? Stil.akzent : Stil.ink }
                         Wort { visible: !w.klein; x: 48; width: parent.width - 60; height: 42; text: modelData.t || ""; font.weight: parent.an ? 700 : 400 }
                         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: w.gehe(modelData.id) }
                     }

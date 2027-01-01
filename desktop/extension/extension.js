@@ -14,6 +14,7 @@ import {Aufnahme} from "./aufnahme.js";
 import {belongs} from "./avatar.js";
 import {belongs as quad} from "./quadcast.js";
 import {Fenster} from "./fenster.js";
+import {Bilder, istBild} from "./bild.js";
 import {behind, forget, scenery} from "./glas.js";
 import {Schreibtisch, Suche} from "./schreibtisch.js";
 import {Leiste} from "./leiste.js";
@@ -22,7 +23,7 @@ const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.ge
 // Programme, die ganz ohne Startseite laufen. Ihr Fenster ist ebenso rund und durchsichtig
 const NATIV = {"raidpool-dateien": {key: "files", nativ: true}, "raidpool-dokumente": {key: "dokumente", nativ: true}, "raidpool-wahl": {key: "wahl", nativ: true},
     "raidpool-fotos": {key: "photos", nativ: true}, "raidpool-medien": {key: "media", nativ: true},
-    "raidpool-markt": {key: "market", nativ: true}, "raidpool-maschinen": {key: "machines", nativ: true}, "raidpool-einstellungen": {key: "settings", nativ: true}};
+    "raidpool-markt": {key: "market", nativ: true}, "raidpool-maschinen": {key: "machines", nativ: true}, "raidpool-einstellungen": {key: "settings", nativ: true}, "raidpool-youtube": {key: "youtube", nativ: true}};
 const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="List"><arg type="s" direction="out"/></method>
 <method name="Activate"><arg type="t" direction="in"/></method>
@@ -101,6 +102,7 @@ export default class RaidpoolShell extends Extension {
             this._dock = null;
         }
         this._tischAn();
+        this.bilder = new Bilder(this);
         for (const a of global.get_window_actors())
             this._adopt(a.meta_window);
         this._bus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
@@ -418,6 +420,7 @@ export default class RaidpoolShell extends Extension {
 
     sucheZu() {
         this.verdeckt = false;
+        this.tisch?.zurueck();
         this.tisch?.zeige();
     }
 
@@ -507,6 +510,8 @@ export default class RaidpoolShell extends Extension {
             GLib.source_remove(this._note);
         this._note = 0;
         sure("Direktausgabe", () => this._direct(true));
+        sure("Bilder", () => this.bilder?.destroy());
+        this.bilder = null;
         sure("Schreibtisch", () => this.tisch?.destroy());
         this.tisch = null;
         sure("Leiste", () => this._dock?.destroy());
@@ -585,6 +590,15 @@ export default class RaidpoolShell extends Extension {
 
     Do(s) {
         const d = JSON.parse(s);
+        if (d.bild) {
+            try {
+                this.bilder?.lage(d.bild);
+                this.repane();
+            } catch (e) {
+                logError(e, "Bilder");
+            }
+            return;
+        }
         if (d.own)
             this._own.set(d.own.path, {key: d.own.key, id: d.own.id, r: d.own.r});
         this._wins?.run(d, id => id ? this._find(id) : null);
@@ -622,6 +636,16 @@ export default class RaidpoolShell extends Extension {
             this._on(w, "size-changed", () => this._later());
             this._on(w, "position-changed", () => this._later());   // kommt ein Bildschirm dazu, schiebt GNOME sie erst danach weiter
         };
+        const bild = () => {
+            try {
+                this.bilder?.kenne(w);
+            } catch (e) {
+                logError(e, "Bilder");
+            }
+        };
+        bild();
+        for (const s of ["notify::wm-class", "notify::title", "shown"])
+            this._on(w, s, bild);
         take();
         // Unter Wayland steht der Name erst kurz nach dem Anlegen fest
         const id = w.connect("notify::wm-class", take);
@@ -732,7 +756,7 @@ export default class RaidpoolShell extends Extension {
 
     _windows() {
         const t = Shell.WindowTracker.get_default();
-        return global.get_window_actors().map(a => a.meta_window).filter(w => w !== this._start && !w.skip_taskbar && (!this._isStart(w) || this.own(w)))
+        return global.get_window_actors().map(a => a.meta_window).filter(w => w !== this._start && !istBild(w) && !w.skip_taskbar && (!this._isStart(w) || this.own(w)))
             .map(w => ({w, app: t.get_window_app(w)}));
     }
 

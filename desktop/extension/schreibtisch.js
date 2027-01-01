@@ -88,10 +88,20 @@ export class Schreibtisch {
         if (an === this._an)
             return;
         this._an = an;
-        this.layer.remove_all_transitions();
-        if (an)
-            this.layer.visible = true;
-        this.layer.ease({opacity: an ? 255 : 0, duration: an ? 260 : 140, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => (this.layer.visible = an)});
+        const l = this.layer, sanft = !this._L?.still;
+        l.remove_all_transitions();
+        if (an) {   // aus dem Nichts: erst durchsichtig und eine Spur kleiner, dann weich an seinen Platz
+            l.visible = true;
+            const [x, y] = this._mitte ?? [.5, .4];
+            l.set_pivot_point(x, y);
+            if (l.opacity < 20 && sanft)
+                l.set({scale_x: .965, scale_y: .965});
+        }
+        const ruhe = an && this._ruhe ? this._ruhe : 0;
+        this._ruhe = 0;
+        l.ease({opacity: an ? 255 : 0, scale_x: 1, scale_y: 1, delay: sanft ? ruhe : 0, duration: !sanft ? 0 : an ? 620 : 170, mode: an ? Clutter.AnimationMode.EASE_OUT_CUBIC : Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => {
+            l.visible = an;
+        }});
     }
 
     lege() {
@@ -99,12 +109,25 @@ export class Schreibtisch {
         if (!d?.uhr || !m || !L)
             return this.zeige();
         this._L = L;
-        const sanft = !!this._an && !L.still, setze = (a, x, y, w, h) => {
-            const o = {x: Math.round(m.x + x * k), y: Math.round(m.y + y * k)};
+        // Rückt etwas an eine andere Stelle, etwa weil ein Fenster am Rand fixiert wird, blendet alles kurz aus und am neuen Platz wieder ein.
+        // Glas, Schrift und Schatten einzeln zu schieben sähe aus, als fiele das Feld auseinander
+        const ort = JSON.stringify([d.uhr?.slice(0, 2), d.feld]);
+        if (this._an && this._ort && ort !== this._ort && !L.still && this.da) {
+            this._ort = ort;
+            this.layer.remove_all_transitions();
+            this.layer.ease({opacity: 0, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => this._safe(() => {
+                this._an = false;
+                this.lege();
+            })});
+            return;
+        }
+        this._ort = ort;
+        const setze = (a, x, y, w, h) => {
+            a.set({x: Math.round(m.x + x * k), y: Math.round(m.y + y * k)});
             if (w)
                 a.set_size(Math.round(w * k), Math.round(h * k));
-            sanft && (a.x !== o.x || a.y !== o.y) ? a.ease({...o, duration: 320, mode: Clutter.AnimationMode.EASE_OUT_CUBIC}) : a.set(o);
         };
+        this._mitte = [(m.x + (d.uhr[0] + d.uhr[2] / 2) * k) / global.stage.width, (m.y + (d.uhr[1] + d.uhr[3]) * k) / global.stage.height];
         this.layer.set_size(global.stage.width, global.stage.height);
         const [x, y, w, h] = d.uhr, rand = 40;   // Rand für den weichen Schatten
         setze(this._uhr, x - rand, y - rand, w + 2 * rand, h + 2 * rand);
@@ -135,17 +158,34 @@ export class Schreibtisch {
         }
         for (const c of this._chips.splice(0))
             c.destroy();
+        const reihen = new Map();
         for (const c of d.chips ?? []) {
-            const [cx, cy, cw, ch] = c.r, b = new St.Button({reactive: !!c.go, track_hover: true, accessible_name: c.t, width: Math.round(cw * k) + 2, height: Math.round(ch * k), x: Math.round(m.x + cx * k), y: Math.round(m.y + cy * k)});
+            const ch = c.r[3], b = new St.Button({reactive: !!c.go, track_hover: true, accessible_name: c.t, height: Math.round(ch * k)});
             const r = new St.BoxLayout({style: `spacing: ${8 * k}px;`, x_align: C, y_align: C}), bild = this._pics?.(c.p);
-            b.style = `background-color: ${css(c.bg)}; border-radius: ${ch * k / 2}px;`;
+            b.style = `background-color: ${css(c.bg)}; border-radius: ${ch * k / 2}px; padding: 0 ${15 * k}px;`;
             if (bild)
                 r.add_child(new St.Widget({content: bild, width: 19 * k, height: 19 * k, y_align: C}));
-            r.add_child(new St.Label({text: c.t, y_align: C, style: `font-family: Roboto, sans-serif; font-size: ${14 * k}px; font-weight: 600; color: ${css(c.ink)};`}));
+            const t = new St.Label({text: c.t, y_align: C, style: `font-family: Roboto, sans-serif; font-size: ${14 * k}px; font-weight: 600; color: ${css(c.ink)};`});
+            t.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+            r.add_child(t);
             b.set_child(r);
             b.connect("clicked", () => this._shell.tell({k: "dock", do: "hinweis", i: c.i}));
+            b.connect("notify::hover", () => b.ease({opacity: b.hover ? 255 : 235, duration: 100}));
             this.layer.add_child(b);
             this._chips.push(b);
+            const y = Math.round(c.r[1]);
+            reihen.set(y, [...reihen.get(y) ?? [], [b, c.r]]);
+        }
+        for (const [y, l] of reihen) {   // jede Reihe so breit, wie ihre Schrift es braucht, und mittig wie auf der Startseite
+            const w = l.map(([b]) => {
+                b.ensure_style();
+                return Math.ceil(b.get_preferred_width(-1)[1]) + 1;
+            }), lu = 9 * k, voll = w.reduce((a, b) => a + b, 0) + lu * (l.length - 1), mitte = m.x + (l[0][1][0] + l.at(-1)[1][0] + l.at(-1)[1][2]) / 2 * k;
+            let x = Math.round(mitte - voll / 2);
+            l.forEach(([b], i) => {
+                b.set({x, y: Math.round(m.y + y * k), width: w[i]});
+                x += w[i] + lu;
+            });
         }
         this.ordne();
         this.zeige();
@@ -204,6 +244,18 @@ export class Schreibtisch {
         }
     }
 
+    /** Solange die Suche offen ist, fehlt auf dem Schreibtisch alles. Beim Schließen schrumpft sie genau in das Feld zurück. */
+    fertig() {
+        if (this._an)
+            for (const a of [this._feld, this._glas, this._schatten])
+                a.opacity = 255;
+    }
+
+    zurueck() {
+        for (const a of [this._feld, this._glas, this._schatten])
+            a.opacity = 0;
+    }
+
     suche() {
         this._shell.sucheAuf(this._feld);
     }
@@ -214,19 +266,61 @@ export class Suche extends Tafel {
     constructor(dock, source) {
         super(dock);
         this.source = source;
-        this.round = 36;
+        this.round = 32;   // wie das Feld auf dem Schreibtisch, dann ändert sich unterwegs nur die Größe
         this._n = 0;
-        this._l = [];
+        this._auf = 0;
+        this._alt = new Map();
     }
 
     at() {
         const s = this.s, m = this.monitor, w = Math.round(Math.min(1040 * s, m.width - 24 * s)), y = Math.round(Math.max(20 * s, m.height * .05));
         const platz = m.height - y - 140 * s;
-        return {x: Math.round((m.width - w) / 2), y, w, h: Math.round(Math.min(platz, 68 * s + (this._hoch ?? 0)))};
+        const h = Math.min(platz, 68 * s + (this._hoch ?? 0)), v = this._auf, q = this._quelle ??= this.from(), g = (a, b) => Math.round(a + (b - a) * v);
+        return {x: g(q.x, (m.width - w) / 2), y: g(q.y, y), w: g(q.w, w), h: g(q.h, h)};
+    }
+
+    fit() {
+        const {x, y, w, h} = this.at(), r = this.round * this.s, m = this.monitor;
+        this._p.set({x, y, width: w, height: h});
+        this.box.set({x: 0, y: 0, width: w, height: h});
+        shadow(this._shade, 0, 0, w, h, r, 22 * this.s, 60 * this.s, .25 + .25 * this._auf);
+        const a = this.L.tint, b = this.L.wt, v = this._auf;
+        this._glass.lay(m.x + x, m.y + y, w, h, {...this.L, tint: a.map((c, i) => c + (b[i] - c) * v)}, this.s);
+        this._glass.form([0, 0, w, h], r);
+    }
+
+    /** Statt zu zoomen ändert die Fläche wirklich ihre Größe. Schrift und Zeichen bleiben dabei scharf und immer im Rahmen. */
+    move(back, end) {
+        this._lauf?.stop();
+        const von = this._auf, nach = back ? 0 : 1, weg = this.d.shell.tisch;
+        this._sicht.remove_all_transitions();
+        if (back) {
+            this._sicht.ease({opacity: 0, duration: 110, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            this._root.ease({background_color: new Clutter.Color({red: 0, green: 0, blue: 0, alpha: 0}), duration: 240});
+            this._e.text && (this._still = true, this._e.text = "", this._still = false);
+        }
+        const fertig = () => {
+            this._auf = nach;
+            this.fit();
+            if (back)
+                weg?.fertig();
+            end?.();
+        };
+        if (this.L.still)
+            return fertig();
+        const t = this._lauf = new Clutter.Timeline({actor: this._p, duration: back ? 300 : 380});
+        t.connect("new-frame", () => {
+            const p = t.get_progress();
+            this._auf = von + (nach - von) * (1 - (1 - p) ** 4);
+            this.fit();
+        });
+        t.connect("completed", fertig);
+        t.start();
+        this.fit();
     }
 
     fill() {
-        const s = this.s, L = this.L, e = this._e = new St.Entry({hint_text: this.d.shell.suchtext ?? "Suchen", can_focus: true, x_expand: true, height: 68 * s, style: `${this.font(18)} background-color: transparent; border: none; box-shadow: none; padding: 0 ${24 * s}px; selection-background-color: ${css(L.acc)}; caret-color: ${css(L.ink)};`});
+        const s = this.s, L = this.L, e = this._e = new St.Entry({hint_text: this.d.shell.suchtext ?? "Suchen", can_focus: true, x_expand: true, height: 68 * s, style: `${this.font(18)} background-color: transparent; border: none; box-shadow: none; padding: 0 ${22 * s}px; selection-background-color: ${css(L.acc)}; caret-color: ${css(L.ink)};`});
         e.primary_icon = this.d.glyph("magnify", 24);
         e.clutter_text.connect("text-changed", () => this.d._safe(() => this._tipp()));
         e.clutter_text.connect("key-press-event", (_a, ev) => this._taste(ev));
@@ -237,6 +331,8 @@ export class Suche extends Tafel {
         this._alle = new St.BoxLayout({vertical: true, style: `padding: ${4 * s}px ${20 * s}px ${14 * s}px ${20 * s}px;`});
         this._sicht.set_child ? this._sicht.set_child(this._alle) : this._sicht.add_child(this._alle);
         this.box.add_child(this._sicht);
+        this.box.clip_to_allocation = true;
+        this._sicht.opacity = 0;
     }
 
     shown() {
@@ -293,8 +389,18 @@ export class Suche extends Tafel {
     }
 
     _zeige(l) {
-        const s = this.s, L = this.L, w = this._p.width - 40 * s, halb = Math.floor((w - 18 * s) / 2), alle = this._alle;
+        const s = this.s, L = this.L, w = Math.round(Math.min(1040 * s, this.monitor.width - 24 * s)) - 40 * s, halb = Math.floor((w - 18 * s) / 2), alle = this._alle;
+        const alt = this._alt, neu = this._alt = new Map();   // was schon da steht, bleibt: Mit jeder Quelle kommt die ganze Liste noch einmal
+        for (const c of alt.values())
+            c.get_parent()?.remove_child(c);
         alle.destroy_all_children();
+        const hole = (e, breit, mach) => {
+            const k = JSON.stringify([e.t, e.s, e.p, e.pk, e.x, e.foto, breit]), da = alt.get(k), a = da && !neu.has(k) ? da : mach();
+            alt.delete(k);
+            a._e = e;
+            neu.set(neu.has(k) ? k + neu.size : k, a);
+            return a;
+        };
         let zeile = null, fotos = null, wahl = null;
         for (const e of l) {
             if (e.h) {
@@ -307,13 +413,12 @@ export class Suche extends Tafel {
             if (e.foto) {
                 if (!fotos || fotos.get_n_children() > 7)
                     alle.add_child(fotos = new St.BoxLayout({style: `spacing: ${8 * s}px; margin: ${4 * s}px;`}));
-                const g = Math.floor((w - 64 * s) / 8), b = new St.Button({width: g, height: g, accessible_name: e.t, style: `border-radius: ${20 * s}px; ${e.pk ? `border: ${3 * s}px solid ${css(L.acc)};` : ""} background-color: ${css(L.b)};`, child: this._rundbild(e, g - 6 * s, 18 * s)});
-                b.connect("clicked", () => this._treffer(e));
+                const g = Math.floor((w - 64 * s) / 8), b = hole(e, g, () => this._foto(e, g));
                 fotos.add_child(b);
                 wahl = e.pk ? b : wahl;
                 continue;
             }
-            const breit = e.two ? halb : Math.floor(w), b = this._treff(e, breit);
+            const breit = e.two ? halb : Math.floor(w), b = hole(e, breit, () => this._treff(e, breit));
             if (e.pk)
                 wahl = b;
             fotos = null;
@@ -326,8 +431,12 @@ export class Suche extends Tafel {
                 alle.add_child(b);
             }
         }
+        for (const c of alt.values())
+            c.destroy();
         this._linie.visible = l.length > 0;
-        const [, h] = alle.get_preferred_height(this._p.width);
+        if (l.length && this._sicht.opacity < 255 && !this._gone)
+            this._sicht.ease({opacity: 255, duration: 260, delay: this._auf < 1 ? 90 : 0, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        const [, h] = alle.get_preferred_height(Math.round(Math.min(1040 * s, this.monitor.width - 24 * s)));
         this._wachse(l.length ? h + 2 * s : 0);
         if (wahl)
             this._hin(wahl);
@@ -355,9 +464,9 @@ export class Suche extends Tafel {
             this._hoch = h;
             return this.fit();
         }
-        const t = this._zeit = new Clutter.Timeline({actor: this._p, duration: 190});
+        const t = this._zeit = new Clutter.Timeline({actor: this._p, duration: 260});
         t.connect("new-frame", () => this.d._safe(() => {
-            const x = 1 - (1 - t.get_progress()) ** 3;
+            const x = 1 - (1 - t.get_progress()) ** 4;
             this._hoch = von + (h - von) * x;
             this._gone || this.fit();
         }));
@@ -375,6 +484,12 @@ export class Suche extends Tafel {
         return a;
     }
 
+    _foto(e, g) {
+        const s = this.s, b = new St.Button({width: g, height: g, accessible_name: e.t, style: `border-radius: ${20 * s}px; ${e.pk ? `border: ${3 * s}px solid ${css(this.L.acc)};` : ""} background-color: ${css(this.L.b)};`, child: this._rundbild(e, g - 6 * s, 18 * s)});
+        b.connect("clicked", () => this._treffer(b._e));
+        return b;
+    }
+
     _treff(e, w) {
         const s = this.s, L = this.L, x = new St.BoxLayout({style: `spacing: ${14 * s}px;`, x_expand: true}), ink = e.pk ? L.on : L.ink, g = 40 * s;
         x.add_child(e.bild ? this._rundbild(e, g, (e.rund ? 20 : 11) * s) : new St.Bin({width: g, height: g, y_align: C, style: `background-color: ${e.pk ? "rgba(255,255,255,.3)" : css(L.b)}; border-radius: ${20 * s}px;`, child: new St.Widget({content: this.d.picture(e.p) ?? null, width: 20 * s, height: 20 * s, x_align: C, y_align: C})}));
@@ -390,12 +505,12 @@ export class Suche extends Tafel {
         const stil = an => `border-radius: ${26 * s}px; padding: ${6 * s}px ${16 * s}px ${6 * s}px ${7 * s}px;${an ? ` background-color: ${css(an)};` : ""}`;
         if (e.x) {
             const weg = new St.Button({y_align: C, accessible_name: "Aus dem Verlauf löschen", child: this.d.glyph("close", 17), opacity: 150, style: `padding: ${5 * s}px; border-radius: ${14 * s}px;`});
-            weg.connect("clicked", () => this._sage("weg", {i: e.i}));
+            weg.connect("clicked", () => this._sage("weg", {i: b._e.i}));
             x.add_child(weg);
         }
         const b = new St.Button({width: w, height: 52 * s, track_hover: true, child: x, x_align: Clutter.ActorAlign.FILL, accessible_name: e.t, style: stil(e.pk ? L.acc : null)});
         b.connect("notify::hover", () => e.pk || (b.style = stil(b.hover ? L.inn : null)));
-        b.connect("clicked", () => this._treffer(e));
+        b.connect("clicked", () => this._treffer(b._e));
         return b;
     }
 

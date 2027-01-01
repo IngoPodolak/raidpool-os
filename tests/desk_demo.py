@@ -101,5 +101,19 @@ o.screen.change = scale
 o.play = lambda url, name, cookie: CALLS.append(["play", url.split("?")[0], name, "rpos=" in cookie])
 exec((Path(__file__).parent / "fake_vms.py").read_text(), {"o": o, "CALLS": CALLS})
 s = S()
+VID = [{"v": f"{n:_<11}"[:11], "t": t, "by": b, "c": "UCtest" + str(i), "at": f"2026-12-{28 - i:02}T10:00:00Z", "th": "", "s": 213 + i * 97, "live": i == 5, "n": 4321 * (i + 1) ** 3, "short": False, **({"pos": 80} if i == 1 else {})} for i, (n, t, b) in enumerate([("garten", "Garten im Winter vorbereiten", "Gartenkanal"), ("werkstatt", "Werkbank aus Resten bauen, Teil 2: Schubladen und Beschläge", "Holz und Leim"), ("lahm", "Brot backen ohne Kneten", "Küchenlabor"), ("werbung", "Sternenhimmel fotografieren", "Nachtlicht"), ("radtour", "Mit dem Rad ans Meer", "Unterwegs"), ("konzert", "Konzert aus der Kirche", "Musik live"), ("drohne", "Küste von oben", "Luftbild"), ("modellbau", "Kleine Lok, großer Dampf", "Modellbahn")])]
+
+
+async def tube(q):
+    p, base = q.query.get("p", "home"), {"key": True, "app": True, "me": "Max", "items": []}
+    ch = [{"c": "UCtest" + str(i), "n": n, "th": ""} for i, n in enumerate(("Gartenkanal", "Holz und Leim", "Küchenlabor"))]
+    return o.web.json_response(base | ({"parts": [["Weiterschauen", VID[1:2]], ["Neu in deinen Abos", VID]], "on": True} if p == "home" else {"channels": ch, "items": VID} if p == "subs" else {"lists": [{"id": "later", "t": "Später ansehen", "n": 2, "th": ""}, {"id": "PL1", "t": "Werkstatt", "n": 8, "th": ""}]} if p == "lists" else {"items": [{**x, "short": True, "s": 40} for x in VID]} if p == "shorts" else {"items": VID}))
+
+
+async def spots(_q): return o.web.json_response({"spots": [{"a": 20, "b": 32, "k": "sponsor", "d": 213}, {"a": 60, "b": 70, "k": "selfpromo", "d": 213}], "chapters": [{"a": 0, "t": "Anfang"}, {"a": 50, "t": "Hauptteil"}, {"a": 150, "t": "Schluss"}]})  # noqa: E704
+
+
+async def form(_q): return o.web.json_response({"r": 16 / 9})  # noqa: E704
+s.tube.page, s.tube.spots, s.tube.form = tube, spots, form
 print(s.key, flush=True)
 asyncio.run(s.run())
