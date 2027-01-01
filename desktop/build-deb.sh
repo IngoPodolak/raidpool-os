@@ -16,7 +16,7 @@ chmod 755 "$L"/lib/*.py
 [ -x ../programme/bau/raidpool-programm ] && install -s -m 755 ../programme/bau/raidpool-programm "$L/raidpool-programm"
 ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
 ln -s ../lib/raidpool-os/lib/player.py "$B/usr/bin/raidpool-player"
-for p in dateien dokument; do   # startet das eigene Programm nicht, übernimmt der bisherige Dateimanager
+for p in dateien dokument fotos medien; do   # startet das eigene Programm nicht, übernimmt der bisherige Dateimanager
 cat > "$B/usr/bin/raidpool-$p" <<X
 #!/bin/sh
 export QT_QPA_PLATFORM="\${QT_QPA_PLATFORM:-wayland;xcb}"
@@ -25,6 +25,7 @@ t=\$(date +%s)
 [ \$((\$(date +%s) - t)) -gt 10 ] && exit 1
 case "\$1" in rp:*) shift;; esac
 [ $p = dateien ] && exec raidpool "\$@"
+[ $p = dokument ] || exit 1
 exec google-chrome-stable "\$1"
 X
 chmod 755 "$B/usr/bin/raidpool-$p"; done
@@ -41,6 +42,22 @@ X-RAIDPool-Icon=folder
 X-RAIDPool-Color=#5aa2ff
 StartupWMClass=raidpool-dateien
 X
+eigen() {   # Kennung, Name, Beschreibung, Zeichen, Farbe, Art
+cat > "$B/usr/share/applications/raidpool-$1.desktop" <<X
+[Desktop Entry]
+Type=Application
+Name=$2
+Comment=$3
+Exec=raidpool-$1 %u
+Icon=raidpool-web
+Categories=$6;
+X-RAIDPool-Icon=$4
+X-RAIDPool-Color=$5
+StartupWMClass=raidpool-$1
+X
+}
+eigen fotos Fotos "Alle Fotos vom Laptop und vom Server" image-multiple "#ff7d86" "Graphics;Photography"
+eigen medien Medien "Filme, Serien und Musik" play-box-multiple "#ffb13d" "AudioVideo;Video"
 M="application/pdf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;application/rtf;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel;application/vnd.oasis.opendocument.spreadsheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.ms-powerpoint;image/jpeg;image/png;image/webp;image/gif;image/bmp;image/heif;text/plain;text/markdown;"
 cat > "$B/usr/share/applications/raidpool-dokumente.desktop" <<X
 [Desktop Entry]

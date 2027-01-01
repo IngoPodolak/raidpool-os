@@ -22,6 +22,7 @@ from raidpool_linux.host import OPEN_DIR, Host, path_to_target  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import archiv  # noqa: E402
 import betrachter  # noqa: E402
+import medien  # noqa: E402
 import merkmale  # noqa: E402
 
 # Öffnen mit dem gewählten Programm statt immer mit dem Standard
@@ -205,6 +206,8 @@ class Handler(httpd.Handler):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         try:
             b = json.loads(self._body() or b"{}") if method == "POST" else {}
+            if u.path == "/x/bild":
+                return self._file(self.A.medien.bild(q))
             return self._json(200, self.extra(method, u.path[3:], q, b))
         except archiv.Kennwort as e:
             return self._json(400, {"error": str(e), "kennwort": True})
@@ -222,6 +225,11 @@ class Handler(httpd.Handler):
             rev = STATE.wait(int(q.get("seit") or 0), 1 if busy else 25)
             A.fresh()
             return {"rev": rev, "dateien": STATE.files, "online": bool(S.resolve()), "gekoppelt": A.s.paired, "server": A.s.get("server") or "Server", "jobs": A.all_jobs(), "verlauf": [{**x, "zurueck": i in ZURUECK and x["state"] == "fertig"} for i, x in reversed(list(A.verlauf.items()))], "meldungen": [m for m in A.ui.notes if time.time() - m[0] < 30]}
+        M = A.medien
+        if method == "GET" and p in ("fotos", "alben", "plex", "mitgenommen"):
+            return M.liste(q.get("path") or "alle", q.get("stand", "")) if p == "fotos" else M.alben(q["path"]) if p == "alben" else M.plex(q) if p == "plex" else M.da()
+        if method == "POST" and p in ("herz", "plextu", "mitnehmen", "fotosweg"):
+            return {"fotosweg": M.loeschen, "herz": M.herz, "plextu": M.tu, "mitnehmen": M.mitnehmen}[p](b)
         if p == "orte":
             return {**self._roots(), "favoriten": load_json(MINE, {}).get("favoriten", [])}
         if p == "merken" and method == "POST":
@@ -488,10 +496,12 @@ class App(httpd.App):
         class H(Handler):
             A = me
         srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+        srv.handle_error = lambda *_: None if isinstance(sys.exc_info()[1], ConnectionError) else ThreadingHTTPServer.handle_error(srv, *_)   # ein Fenster ist zu, bevor sein Bild fertig war
         srv.daemon_threads = True
         self.port = srv.server_address[1]
         self.ui, self.seen, self.far, self.was, self.verlauf = Ui(), {}, [], {}, {}
         self.host = Wirt(self, self.ui)
+        self.medien = medien.Medien(self, lambda *_: STATE.bump(files=True))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         return self
 

@@ -17,6 +17,9 @@ Rectangle {
     readonly property bool voll: haupt.visibility === Window.FullScreen
     readonly property bool fuellt: gross
     readonly property bool film: art === "video" || art === "audio"
+    property var knoepfe: []                        // weitere Knöpfe über dem Bild: {n, f, an}
+    property string unter                           // zweite Zeile am Bild, etwa Datum und Kamera
+    property var vorschau: (d, g) => dienst.adresse("thumb", {root: d.root, path: d.path, size: g})   // Fotos holt seine Bilder anders
     property string text
     property string fehler
     property bool laedt: false
@@ -30,7 +33,7 @@ Rectangle {
     color: "black"
     radius: voll ? 0 : mini ? 18 : gross ? 24 : 22
     clip: true
-    function film_(d) { return {name: d.name.replace(/\.\w{2,4}$/, ""), pfad: d.echt || dienst.adresse("raw", {root: d.root, path: d.path}).toString(), merk: d.art === "video" ? d.root + "/" + d.path : ""}; }
+    function film_(d) { return d.film || {name: d.name.replace(/\.\w{2,4}$/, ""), pfad: d.echt || dienst.adresse("raw", {root: d.root, path: d.path}).toString(), merk: d.art === "video" ? d.root + "/" + d.path : ""}; }
     /** Warteschlange füllen. Läuft noch nichts, fängt das Erste klein unten rechts an. */
     function reihe(l, vorn) {
         if (film) return buehne.reihe(l.map(film_), vorn);
@@ -64,6 +67,8 @@ Rectangle {
         if (x === "text") { text = ""; const d = l[i]; dienst.frage("read", {root: d.root, path: d.path}, (r, e) => { text = r.text || ""; if (e) fehler = e; te.text = text; te.cursorPosition = 0; roll.geh(0, true); }); }
     }
     function blaettern(n) { const i = stelle + n; if (i < 0 || i >= liste.length) return; zoom = 1; stelle = i; leiste.opacity = 1; weg.restart(); }
+    /** Das gezeigte Bild ist weg (gelöscht): das nächste, sonst zu. */
+    function entferne() { const l = liste.slice(), i = stelle; l.splice(i, 1); if (!l.length) return schliessen(); stelle = Math.min(i, l.length - 1); liste = l; }
     function fenster() { if (voll) return bildschirm(); gross = !gross; }
     function bildschirm() { if (voll) { haupt.ausVoll(); gross = vorher; } else { vorher = gross; gross = true; haupt.inVoll(); } }
     property bool vorher: false
@@ -91,6 +96,7 @@ Rectangle {
             if (k === Qt.Key_End) return seiten.geh(seiten.anzahl - 1);
             e.accepted = false;
         }
+        if (haupt.bildTaste && haupt.bildTaste(e)) return e.accepted = true;
         if (k === Qt.Key_Escape) zurueck();
         else if (k === Qt.Key_F) fenster();
         else if (art === "image" && [Qt.Key_Right, Qt.Key_Space, Qt.Key_PageDown].includes(k)) blaettern(1);
@@ -110,7 +116,7 @@ Rectangle {
         anchors.fill: parent
         visible: a.art === "image"
         readonly property var d: a.liste[a.stelle] || null
-        Image { id: klein; anchors.fill: bild; visible: bild.status !== Image.Ready; fillMode: Image.PreserveAspectFit; asynchronous: true; source: parent.visible && parent.d ? dienst.adresse("thumb", {root: parent.d.root, path: parent.d.path, size: 320}) : "" }
+        Image { id: klein; anchors.fill: bild; visible: bild.status !== Image.Ready; fillMode: Image.PreserveAspectFit; asynchronous: true; source: parent.visible && parent.d ? a.vorschau(parent.d, 320) : "" }
         Image {
             id: bild
             width: parent.width; height: parent.height
@@ -120,7 +126,7 @@ Rectangle {
             mipmap: true
             sourceSize: Qt.size(Math.min(4096, Screen.width * Screen.devicePixelRatio * (a.zoom > 1.5 ? 2 : 1)), 0)
             // Was Qt nicht selbst lesen kann (HEIC, RAW), kommt als große Vorschau
-            source: parent.visible && parent.d ? /\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(parent.d.name) ? parent.d.echt ? "file://" + parent.d.echt.split("/").map(encodeURIComponent).join("/") : dienst.adresse("raw", {root: parent.d.root, path: parent.d.path}) : dienst.adresse("thumb", {root: parent.d.root, path: parent.d.path, size: 1600}) : ""
+            source: parent.visible && parent.d ? /\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(parent.d.name) ? parent.d.echt ? "file://" + parent.d.echt.split("/").map(encodeURIComponent).join("/") : dienst.adresse("raw", {root: parent.d.root, path: parent.d.path}) : a.vorschau(parent.d, 1600) : ""
             scale: a.zoom
             Behavior on scale { NumberAnimation { duration: Stil.kurz } }
             onSourceChanged: { x = 0; y = 0; }
@@ -139,9 +145,11 @@ Rectangle {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Stil.lang } }
             Timer { id: weg; interval: 2600; running: a.art === "image"; onTriggered: leiste.opacity = 0 }
-            component Rund: Rectangle { id: ru; property string n; signal klick; width: 44; height: 44; radius: 22; color: Qt.rgba(.07, .08, .11, .74); Knopf { anchors.fill: parent; leer: true; n: ru.n; onKlick: ru.klick() } }
-            Rectangle { x: 20; y: 20; height: 40; width: Math.min(bt.implicitWidth + 36, parent.width - 230); radius: 20; color: Qt.rgba(.07, .08, .11, .74); Wort { id: bt; x: 18; width: parent.width - 36; height: 40; text: a.liste[a.stelle] ? a.liste[a.stelle].name + (a.liste.length > 1 ? "  ·  " + (a.stelle + 1) + " von " + a.liste.length : "") : ""; font.weight: 600 } }
+            component Rund: Rectangle { id: ru; property string n; property color farbe: Stil.ink; signal klick; width: 44; height: 44; radius: 22; color: Qt.rgba(.07, .08, .11, .74); Knopf { anchors.fill: parent; leer: true; n: ru.n; zeichen: ru.farbe; onKlick: ru.klick() } }
+            Rectangle { x: 20; y: 20; height: 40; width: Math.min(bt.implicitWidth + 36, parent.width - 230 - a.knoepfe.length * 52); radius: 20; color: Qt.rgba(.07, .08, .11, .74); Wort { id: bt; x: 18; width: parent.width - 36; height: 40; text: a.liste[a.stelle] ? a.liste[a.stelle].name + (a.liste.length > 1 ? "  ·  " + (a.stelle + 1) + " von " + a.liste.length : "") : ""; font.weight: 600 } }
+            Rectangle { visible: !!a.unter; x: 20; y: 66; height: 32; width: ut.implicitWidth + 36; radius: 16; color: Qt.rgba(.07, .08, .11, .74); Wort { id: ut; x: 18; height: 32; text: a.unter; font.pixelSize: 13 } }
             Row { anchors { right: parent.right; top: parent.top; margins: 18 } spacing: 8
+                Repeater { model: a.knoepfe; Rund { n: modelData.n; farbe: modelData.farbe || Stil.ink; onKlick: modelData.f() } }
                 Rund { id: bi; n: "open-in-new"; onKlick: a.oeffneIn(bi) }
                 Rund { n: "pencil"; onKlick: a.bearbeiten() }
                 Rund { n: "close"; onKlick: a.schliessen() } }

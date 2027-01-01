@@ -18,6 +18,8 @@ Item {
     readonly property bool folgt: schlange.length > 0 || stelle >= 0 && stelle < liste.length - 1
     property string tafel: ""       // "", "mehr" oder "liste"
     property string hinweis
+    property bool offen: false      // der Film gehört zum Eintrag in der Liste. Solange ein Titel aus Plex noch nachgeschlagen wird, tut er das nicht
+    signal gemeldet(var x, real pos, real dauer, bool fertig)   // Stand eines Titels aus Plex (er hat rk)
     readonly property string name: stelle >= 0 && liste[stelle].name || f.titel.replace(/\.\w{2,4}$/, "")
     readonly property bool da: an || f.pause || f.ende || tafel || !f.quelle
     readonly property var unterTitel: f.spuren.filter(s => s.art === "sub")
@@ -32,7 +34,8 @@ Item {
     function spiel() { if (!f.quelle) return; if (f.ende) { f.pos = 0; f.pause = false; } else f.pause = !f.pause; zeig(); }
     function merken() {
         const x = liste[stelle];
-        if (!x || !f.bereit) return;
+        if (!x || !f.bereit || !offen) return;
+        if (x.rk) return gemeldet(x, f.pos, f.dauer, f.ende || f.pos > f.dauer * .92);
         if (!x.merk) return void (eingebettet || f.merken());
         dienst.stelle("stelle/" + Qt.md5(x.merk), f.ende || f.pos < 20 || f.pos > f.dauer * .96 ? undefined : Math.floor(f.pos));
     }
@@ -42,7 +45,15 @@ Item {
         liste = l;
         stelle = i;
         const x = l[i];
-        f.lade(x.pfad, x.merk ? Number(dienst.einstellung("stelle/" + Qt.md5(x.merk), 0)) || 0 : eingebettet ? 0 : -1);
+        offen = !!x.pfad;
+        if (!offen) return x.hole(y => {   // der Ort der Datei kommt erst jetzt, sonst müsste vorab jede Folge einzeln gefragt werden
+            if (w.liste[w.stelle] !== x) return;
+            if (!y) return void (meldung.text = "Dieser Titel lässt sich nicht abspielen");
+            const n = w.liste.slice();
+            n[w.stelle] = Object.assign({}, x, y);
+            oeffne(n, w.stelle);
+        });
+        f.lade(x.pfad, x.ab !== undefined ? x.ab : x.merk ? Number(dienst.einstellung("stelle/" + Qt.md5(x.merk), 0)) || 0 : eingebettet ? 0 : -1);
         f.pause = false;
         zeig();
     }
@@ -82,12 +93,13 @@ Item {
     }
 
     Timer { id: ruhe; interval: 2600; running: true; onTriggered: if (!unten.hovered && !ziehen.pressed) w.an = false; else restart() }
+    Timer { interval: 15000; repeat: true; running: w.offen && f.bereit && !f.pause && !f.ende && w.stelle >= 0 && !!(w.liste[w.stelle] || {}).rk; onTriggered: w.merken() }
     Timer { id: zettel; interval: 1600; onTriggered: w.hinweis = "" }
     Film {
         id: f
         anchors.fill: parent
         onFehler: t => { meldung.text = t; w.zeig(); }
-        onEndeChanged: if (ende && !wiederholen && !w.weiter(1)) w.zeig()
+        onEndeChanged: if (ende && !wiederholen) { w.merken(); if (!w.weiter(1)) w.zeig(); }
     }
     MouseArea {
         id: flaeche
@@ -117,7 +129,7 @@ Item {
         visible: f.wartet && !!f.quelle && !meldung.text
         anchors.centerIn: parent
         spacing: 12
-        Repeater { model: 3; Rectangle { width: 13; height: 13; radius: 7; color: "white"; SequentialAnimation on opacity { running: f.wartet; loops: Animation.Infinite; PauseAnimation { duration: index * 140 } NumberAnimation { from: .3; to: 1; duration: 280 } NumberAnimation { to: .3; duration: 280 } PauseAnimation { duration: (2 - index) * 140 } } } }
+        Repeater { model: 3; Rectangle { width: 13; height: 13; radius: 7; color: "white"; SequentialAnimation on opacity { running: f.wartet && !!f.quelle && w.visible; loops: Animation.Infinite; PauseAnimation { duration: index * 140 } NumberAnimation { from: .3; to: 1; duration: 280 } NumberAnimation { to: .3; duration: 280 } PauseAnimation { duration: (2 - index) * 140 } } } }
     }
     Rectangle {
         visible: !!w.hinweis && !w.mini

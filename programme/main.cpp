@@ -1,6 +1,7 @@
 // Programme von RAIDPool OS: eigenständig, ohne Browser und ohne Server
 #include "bilder.h"
 #include "dienst.h"
+#include "ecken.h"
 #include "eltern.h"
 #include "film.h"
 #include "ordner.h"
@@ -15,8 +16,11 @@
 #include <QQmlExpression>
 #include <QTimer>
 #include <QQuickWindow>
+#include <QSocketNotifier>
 #include <QStandardPaths>
 #include <QUrl>
+#include <csignal>
+#include <unistd.h>
 
 int main(int argc, char **argv) {
     QElapsedTimer uhr;
@@ -25,12 +29,17 @@ int main(int argc, char **argv) {
     QQuickWindow::setDefaultAlphaBuffer(true);
     QGuiApplication app(argc, argv);
     const QStringList a = app.arguments();
-    const bool player = a.value(1) == "player", dokument = a.value(1) == "dokument", wahl = a.value(1) == "wahl";
-    app.setApplicationDisplayName(player ? "Player" : dokument ? "Dokumente" : "Dateien");
-    app.setDesktopFileName(player ? "raidpool-player" : dokument ? "raidpool-dokumente" : wahl ? "raidpool-wahl" : "raidpool-dateien");
+    const bool wahl = a.value(1) == "wahl";
+    struct Programm { const char *art, *name, *id, *qml; };
+    static const Programm alle[] = {{"dateien", "Dateien", "raidpool-dateien", "Dateien"}, {"player", "Player", "raidpool-player", "Player"}, {"dokument", "Dokumente", "raidpool-dokumente", "Dokument"}, {"wahl", "Dateien", "raidpool-wahl", "Dateien"}, {"fotos", "Fotos", "raidpool-fotos", "Fotos"}, {"medien", "Medien", "raidpool-medien", "Medien"}};
+    const Programm *p = alle;
+    for (const Programm &x : alle) if (a.value(1) == x.art) p = &x;
+    app.setApplicationDisplayName(p->name);
+    app.setDesktopFileName(p->id);
     app.setFont(QFont("Roboto"));
     qmlRegisterType<Film>("RAIDPool", 1, 0, "Film");
     qmlRegisterType<Ordner>("RAIDPool", 1, 0, "Ordner");
+    qmlRegisterType<Ecken>("RAIDPool", 1, 0, "Ecken");
     qmlRegisterType<Reihen>("RAIDPool", 1, 0, "Reihen");
     QQmlApplicationEngine e;
     e.addImageProvider("mdi", new Zeichen);
@@ -41,11 +50,19 @@ int main(int argc, char **argv) {
     e.rootContext()->setContextProperty("gesucht", auftrag);   // leer: ganz normales Fenster
     e.rootContext()->setContextProperty("filme", QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
     e.rootContext()->setContextProperty("start", [&] { QStringList l; for (int i = 2; i < a.size(); ++i) if (!a[i].startsWith("--")) l << (a[i].startsWith("file://") ? QUrl(a[i]).toLocalFile() : a[i]); return l.value(0); }());
-    e.load(player ? QUrl("qrc:/qml/Player.qml") : dokument ? QUrl("qrc:/qml/Dokument.qml") : QUrl("qrc:/qml/Dateien.qml"));
+    e.load(QUrl(QString("qrc:/qml/%1.qml").arg(p->qml)));
     if (e.rootObjects().isEmpty()) return 1;
     if (wahl) {
         auto *w = qobject_cast<QQuickWindow *>(e.rootObjects().first());
         QTimer::singleShot(0, w, [w, auftrag] { gehoertZu(w, auftrag["eltern"].toString()); });
+        QObject::connect(&app, &QGuiApplication::aboutToQuit, loeseVon);
+        // Das rufende Programm zieht seine Frage zurück: geordnet gehen, siehe loeseVon
+        static int rohr[2];
+        if (!pipe(rohr)) {
+            auto *n = new QSocketNotifier(rohr[0], QSocketNotifier::Read, &app);
+            QObject::connect(n, &QSocketNotifier::activated, &app, [n] { n->setEnabled(false); loeseVon(); QCoreApplication::exit(0); });
+            signal(SIGTERM, [](int) { if (write(rohr[1], "x", 1) < 0) _exit(1); });
+        }
     }
     // Nur für Tests: Anweisungen aus einer Datei ausführen und das Ergebnis danebenlegen
     if (const QString f = qEnvironmentVariable("RAIDPOOL_PROBE"); !f.isEmpty()) {

@@ -129,6 +129,18 @@ shot("o4_gtk")
 is_("und er gehört zu dessen Fenster", "Fremdes Programm" in ev("global.get_window_actors().map(a=>a.meta_window).find(w=>/Bild einf/.test(w.title))?.get_transient_for()?.title ?? 'nichts'"))
 q("(() => { feld.o.waehle(0); while (feld.o.nimm(feld.o.zeiger).ordner) feld.o.waehle(feld.o.zeiger + 1); bestaetige(); })()")
 is_("GTK 3 bekommt die Datei", aus(p).startswith("-3 /"))
+# Ein Dialog, der zu einem Fenster gehört, muss sich lösen, bevor er verschwindet. Sonst stürzt mutter ab und mit ihm die Sitzung
+for k in range(8):
+    p = subprocess.Popen(["python3.12", str(G)], env={**env, "GTK_MODULES": "raidpool-dialog"}, stdout=subprocess.PIPE, text=True)
+    da("Bild einfügen")
+    time.sleep(.8)
+    if k % 4 == 3:
+        subprocess.run(["pkill", "-TERM", "-f", "raidpool-programm wahl"], check=False)
+    else:
+        [lambda: key("Escape"), lambda: q("close()"), lambda: ev("global.get_window_actors().map(a=>a.meta_window).find(w=>/Bild einf/.test(w.title))?.delete(global.get_current_time()); 1")][k % 4]()
+    aus(p)
+    time.sleep(.3)
+is_("Die Sitzung übersteht viele Dialoge", isinstance(wins(), dict))
 C = T / "c.html"
 C.write_text("<title>Hochladen</title><input type=file id=f style='position:fixed;inset:0;width:100vw;height:100vh' onchange='document.title=\"Gewaehlt \"+f.files[0].name'>")
 p = subprocess.Popen(["google-chrome", "--no-sandbox", "--no-first-run", "--test-type", "--password-store=basic", "--ozone-platform=wayland", f"--user-data-dir={T}/chr", str(C)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

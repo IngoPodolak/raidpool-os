@@ -65,7 +65,7 @@ private:
     QString m_offen;
     double m_ab = 0;
     double m_pos = 0, m_dauer = 0, m_geladen = 0, m_ton = 100;
-    bool m_pause = false, m_wartet = true, m_bereit = false;
+    bool m_pause = false, m_wartet = false, m_bereit = false;
     QString m_titel, m_technik;
     QVariantList m_spuren;
 };

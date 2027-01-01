@@ -91,7 +91,7 @@ def q(code):
     a.unlink(missing_ok=True)
     (t := Path("/tmp/dateien.probe.neu")).write_text(code)
     t.rename(PROBE)
-    soon(a.exists, 8)
+    soon(a.exists, 25)   # ohne Grafikkarte steht die Testsitzung manchmal ein paar Sekunden
     r = a.read_text() if a.exists() else "keine Antwort"
     if r.startswith(("FEHLER", "keine")):
         is_(r + " bei " + code[:80], False)

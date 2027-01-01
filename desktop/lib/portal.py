@@ -5,6 +5,7 @@ nicht, antwortet der Dialog von GTK. Niemand steht dadurch ohne Dialog da."""
 import fnmatch
 import json
 import os
+import signal
 import sys
 import time
 from pathlib import Path
@@ -143,7 +144,7 @@ def rufe(con, _s, _p, _i, methode, args, inv):
     def schliesse(_c, _s2, _p2, _i2, _m, _a, inv2):
         stand["weg"] = True
         if stand.get("p"):
-            stand["p"].force_exit()
+            stand["p"].send_signal(signal.SIGTERM)   # nie hart beenden, das nimmt in mutter 46 die Sitzung mit
         inv2.return_value(None)
     stand["reg"] = con.register_object(griff, KNOTEN.lookup_interface("org.freedesktop.impl.portal.Request"), schliesse, None, None)
     try:

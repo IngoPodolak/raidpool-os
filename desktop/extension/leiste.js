@@ -204,8 +204,9 @@ export class Leiste {
                 was.delete(e.k);
             else
                 i = this._item(e.k);
-            if (e.k === "files" && Shell.AppSystem.get_default().lookup_app("raidpool-dateien.desktop"))
-                e.app = "raidpool-dateien.desktop";   // ein echtes Programm: startet und zeigt seine Fenster ohne die Startseite
+            const nativ = {files: "raidpool-dateien.desktop", photos: "raidpool-fotos.desktop", media: "raidpool-medien.desktop"}[e.k];
+            if (nativ && Shell.AppSystem.get_default().lookup_app(nativ))
+                e.app = nativ;   // ein echtes Programm: startet und zeigt seine Fenster ohne die Startseite
             Object.assign(i, {e});
             this._items.set(e.k, i);
             row.push(i);

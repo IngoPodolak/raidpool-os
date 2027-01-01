@@ -1,4 +1,5 @@
 #include "dienst.h"
+#include "eltern.h"
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -49,7 +50,7 @@ void Dienst::verbinde() {
 }
 
 QUrl Dienst::adresse(const QString &was, const QVariantMap &q) const {
-    QUrl u(m_basis + (was.startsWith("x/") || was.startsWith("setup") ? was : "web/api/fm/" + was));
+    QUrl u(m_basis + (was.startsWith("x/") || was.startsWith("setup") ? was : was.startsWith("api/") ? "web/" + was : "web/api/fm/" + was));
     QUrlQuery p;
     for (auto i = q.begin(); i != q.end(); ++i) p.addQueryItem(i.key(), QString::fromLatin1(QUrl::toPercentEncoding(i.value().toString())));
     p.addQueryItem("vk", m_key);
@@ -177,6 +178,7 @@ void Dienst::starte(const QString &p, const QStringList &a) const { QProcess::st
 
 static QSettings &merk() { static QSettings s("raidpool-os", "dateimanager"); return s; }
 void Dienst::antworte(const QVariantMap &antwort) const {
+    loeseVon();
     fprintf(stdout, "%s\n", QJsonDocument(QJsonObject::fromVariantMap(antwort)).toJson(QJsonDocument::Compact).constData());
     fflush(stdout);
     QCoreApplication::exit(0);

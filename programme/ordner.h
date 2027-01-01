@@ -68,6 +68,7 @@ public:
     Q_INVOKABLE QVariantMap nimm(int i) const;
     Q_INVOKABLE QVariantList auswahl() const;
     Q_INVOKABLE QVariantList vonArt(const QString &art) const;   // alle Bilder oder Videos zum Blättern
+    Q_INVOKABLE QVariantList jahre() const;   // erstes Foto je Jahr, für die Sprungleiste
     Q_INVOKABLE bool istGewaehlt(int i) const { return i >= 0 && i < m_da.size() && m_wahl.contains(m_da[i].pfad); }
     // Überschriften der Gruppen zählen beim Rollen und beim Auswahlrahmen mit
     Q_INVOKABLE int koepfe(int i) const;
@@ -87,7 +88,7 @@ private:
     double zahl(const Datei &d, const QString &spalte) const;
     void wacheUeber();
     void wahlGeaendert();
-    QString m_root, m_pfad, m_echt, m_suche, m_nach = "name", m_fehler, m_ziel, m_gruppe, m_sammlung;
+    QString m_root, m_pfad, m_echt, m_suche, m_nach = "name", m_fehler, m_ziel, m_gruppe, m_sammlung, m_stand;
     QStringList m_spalten{"zeit", "groesse"};
     QHash<QString, QJsonObject> m_mehr;
     QList<int> m_koepfe;

@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QJsonArray>
 #include <QLocale>
+#include <malloc.h>
 
 enum { Name = Qt::UserRole + 1, Pfad, Art, Groesse, Zeit, IstOrdner, Gewaehlt, Dev, Ort, Schnitt, Werte, Gruppe, Anzeige };
 
@@ -30,7 +31,7 @@ Ordner::Ordner(QObject *p) : QAbstractListModel(p) {
     connect(&m_takt, &QTimer::timeout, this, [this] { if (m_aktiv && !lokal() && m_root != "papierkorb" && m_suche.isEmpty() && !m_laedt) lies(true); });
     m_nachholen.setSingleShot(true);
     m_nachholen.setInterval(3000);
-    connect(&m_nachholen, &QTimer::timeout, this, [this] { if (m_aktiv) m_sammlung.isEmpty() ? holeMehr() : lies(true); });
+    connect(&m_nachholen, &QTimer::timeout, this, [this] { if (m_aktiv) m_sammlung.isEmpty() && m_root != "fotos" ? holeMehr() : lies(true); });
     connect(&m_tippen, &QTimer::timeout, this, [this] { lies(false); });
     connect(Dienst::ich(), &Dienst::dateienNeu, this, [this] { if (m_suche.isEmpty()) m_ruhe.start(); });
     connect(Dienst::ich(), &Dienst::ablageNeu, this, [this] { if (!m_da.isEmpty()) emit dataChanged(index(0), index(m_da.size() - 1), {Schnitt}); });
@@ -68,6 +69,7 @@ void Ordner::geh(const QString &root, const QString &pfad, const QString &wahl) 
         m_wahl.clear();
         m_zeiger = m_anker = -1;
         m_alle.clear();
+        m_stand.clear();
         m_echt.clear();
         if (!m_da.isEmpty()) { beginResetModel(); m_da.clear(); m_koepfe.clear(); endResetModel(); emit inhaltNeu(); }
         m_mehr.clear();
@@ -162,7 +164,7 @@ void Ordner::holeMehr() {
     for (const QString &k : m_spalten + QStringList{m_nach}) if (medien.contains(k)) { w << "media"; break; }
     for (const QString &k : m_spalten) if (feld && pool.contains(k)) { w << "copies"; break; }
     if (feld && m_spalten.contains("groesse")) w << "dirsize";
-    if (w.isEmpty() || verstreut() || m_root == "papierkorb") return;
+    if (w.isEmpty() || verstreut() || m_root == "fotos" || m_root == "papierkorb") return;
     const QString ort = m_root + "/" + m_pfad;
     Dienst::ich()->hole("x/merkmale", {{"root", m_root}, {"path", m_pfad}, {"want", w.join(',')}}, [this, ort](const QJsonObject &o, const QString &e) {
         if (!e.isEmpty() || ort != m_root + "/" + m_pfad || verstreut()) return;
@@ -184,17 +186,20 @@ void Ordner::lies(bool still) {
     if (m_root.isEmpty()) return;
     const int lauf = ++m_lauf;
     if (!still) { m_laedt = true; m_fehler.clear(); emit zustand(); }
-    const bool suche = m_suche.size() >= 2, korb = m_root == "papierkorb";
+    const bool suche = m_suche.size() >= 2 && m_root != "fotos", korb = m_root == "papierkorb";
     QVariantMap q{{"root", m_root}, {"path", m_pfad}};
-    const bool sammelt = !suche && !korb && !m_sammlung.isEmpty();
+    const bool fotos = m_root == "fotos", sammelt = fotos || !suche && !korb && !m_sammlung.isEmpty();
     if (suche) q["q"] = m_suche;
+    if (fotos) q["stand"] = m_stand;   // unverändert: die Liste kommt nicht noch einmal
     if (sammelt) { q["recursive"] = 1; q["kinds"] = m_sammlung; }
     if (m_versteckte) q["hidden"] = 1;
-    Dienst::ich()->hole(korb ? "x/papierkorb" : suche ? "search" : sammelt ? lokal() ? "x/sammlung" : "media" : "list", korb ? QVariantMap() : q, [this, lauf, suche, korb, sammelt](const QJsonObject &o, const QString &e) {
+    Dienst::ich()->hole(korb ? "x/papierkorb" : suche ? "search" : fotos ? "x/fotos" : sammelt ? lokal() ? "x/sammlung" : "media" : "list", korb ? QVariantMap() : q, [this, lauf, suche, korb, sammelt, fotos](const QJsonObject &o, const QString &e) {
         if (lauf != m_lauf) return;
         m_laedt = false;
-        m_fehler = e;
+        m_fehler = e.isEmpty() ? o["fehler"].toString() : e;
         m_schreibbar = !suche && !korb && !sammelt && o["writable"].toBool();
+        if (fotos && o["gleich"].toBool()) { if (o["pending"].toInt() > 0) m_nachholen.start(); emit zustand(); return; }
+        if (fotos) { m_stand = o["stand"].toString(); m_laedt = o["laedt"].toBool(); }
         QList<Datei> l;
         for (const auto &v : o[korb ? "items" : suche ? "results" : "items"].toArray()) {
             const auto x = v.toObject();
@@ -213,7 +218,8 @@ void Ordner::lies(bool still) {
             else if (sammelt) {
                 d.pfad = x["path"].toString();
                 d.ort = (m_pfad.isEmpty() ? d.pfad : d.pfad.mid(m_pfad.size() + 1)).section('/', 0, -2);
-                for (const char *k : {"taken", "w", "h", "camera", "duration"}) if (!x[k].isNull() && !x[k].isUndefined()) d.mehr[k] = x[k];
+                if (fotos) { d.wo = x["root"].toString(); d.id = x["imm"].toString(); d.ort.clear(); d.pfad = d.wo + "|" + d.pfad; }
+                for (const char *k : {"taken", "w", "h", "camera", "duration", "fav", "echt", "hier", "immpfad"}) if (!x[k].isNull() && !x[k].isUndefined()) d.mehr[k] = x[k];
             } else d.pfad = m_pfad.isEmpty() ? d.name : m_pfad + "/" + d.name;
             if (!sammelt && !suche && !korb) d.mehr = m_mehr.value(d.name);
             l << d;
@@ -221,6 +227,7 @@ void Ordner::lies(bool still) {
         if (sammelt && o["pending"].toInt() > 0) m_nachholen.start();
         if (e.isEmpty() || !m_alle.isEmpty() || lauf == m_lauf) nimmListe(e.isEmpty() ? l : QList<Datei>());
         emit zustand();
+        if (m_alle.size() > 5000) QTimer::singleShot(1500, this, [] { malloc_trim(0); });   // die gelesene Antwort war groß, der Platz soll zurück
         holeMehr();
         if (lokal() && m_echt.isEmpty()) wacheUeber();
     });
@@ -420,11 +427,18 @@ int Ordner::finde(const QString &t) const {
 QVariantMap Ordner::nimm(int i) const {
     if (i < 0 || i >= m_da.size()) return {};
     const Datei &d = m_da[i];
+    if (m_root == "fotos") return {{"root", d.wo}, {"path", d.pfad.section('|', 1)}, {"name", d.name}, {"art", d.art}, {"ordner", false}, {"groesse", double(d.groesse)}, {"zeit", double(d.zeit)}, {"aufnahme", d.mehr["taken"].toDouble(d.zeit)}, {"dev", d.dev}, {"imm", d.id}, {"fav", d.mehr["fav"].toBool()}, {"hier", d.mehr["hier"].toString()}, {"immpfad", d.mehr["immpfad"].toString()}, {"kamera", d.mehr["camera"].toString()}, {"masse", wert(d, "masse")}, {"dauer", dauer(d.mehr["duration"].toDouble())}, {"echt", d.mehr["echt"].toString()}};
     return {{"root", m_root}, {"path", d.pfad}, {"name", d.name}, {"art", d.art}, {"ordner", d.ordner}, {"groesse", double(d.groesse)}, {"zeit", double(d.zeit)}, {"dev", d.dev}, {"wo", d.wo}, {"id", d.id}, {"ort", d.ort}, {"dauer", dauer(d.mehr["dur"].toDouble(d.mehr["duration"].toDouble()))},
             {"echt", m_echt.isEmpty() ? QString() : verstreut() ? QDir(m_echt).filePath(m_pfad.isEmpty() ? d.pfad : d.pfad.mid(m_pfad.size() + 1)) : QDir(m_echt).filePath(d.name)}};
 }
 QVariantList Ordner::auswahl() const { QVariantList l; for (int i = 0; i < m_da.size(); ++i) if (m_wahl.contains(m_da[i].pfad)) l << nimm(i); return l; }
 QVariantList Ordner::vonArt(const QString &a) const { QVariantList l; for (int i = 0; i < m_da.size(); ++i) if (m_da[i].art == a) l << nimm(i); return l; }
+QVariantList Ordner::jahre() const {
+    QVariantList l;
+    int j = -1;
+    for (int i = 0; i < m_da.size(); ++i) if (const int n = QDateTime::fromSecsSinceEpoch(qint64(m_da[i].mehr["taken"].toDouble(m_da[i].zeit))).date().year(); n != j) l << QVariantMap{{"jahr", j = n}, {"i", i}};
+    return l;
+}
 QString Ordner::summe() const {
     qint64 s = 0;
     int o = 0;

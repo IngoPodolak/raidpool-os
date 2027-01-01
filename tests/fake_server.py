@@ -12,6 +12,8 @@ os.environ["HOME"] = tempfile.mkdtemp()
 os.environ["XDG_DATA_HOME"] = os.environ["HOME"] + "/daten"
 os.environ["XDG_CACHE_HOME"] = os.environ["HOME"] + "/cache"
 sys.path.insert(0, os.environ["RPOS_CLIENT"])
+sys.path.insert(1, os.path.dirname(os.path.abspath(__file__)))
+import fake_medien  # noqa: E402
 from raidpool_linux import httpd, jobs, localfs  # noqa: E402
 
 localfs.roots = lambda: [{"id": "local:p1", "name": "Pool", "icon": "pool", "path": D, "kind": "local"}]
@@ -41,6 +43,8 @@ class H(httpd.Handler):
         q["root"] = up(q.get("root"))
         try:
             b = json.loads(self._body() or b"{}") if method == "POST" else {}
+            if fake_medien.antwort(self, method, u, q, b, D):
+                return None
             if "root" in b:
                 b["root"] = up(b["root"])
             if sub == "roots":
@@ -73,6 +77,8 @@ class H(httpd.Handler):
 
 
 if __name__ == "__main__":
+    if os.environ.get("FOTOS"):
+        fake_medien.dateien(D)
     s = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     s.daemon_threads = True
     threading.Thread(target=s.serve_forever).start()

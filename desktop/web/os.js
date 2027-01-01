@@ -128,8 +128,9 @@ act({ mto: (e) => { M.to = e.dataset.v; open("market", null, { to: M.to }); }, o
 // Ohne Server: Alles, was ihn braucht, bietet gleich die Anmeldung an und öffnet sich danach.
 // Am Fenster angemeldet, damit es vor der allgemeinen Meldung aus device.js drankommt
 // „Dateien“ ist auf dem Laptop ein eigenes Programm. Mediatheken (Paperless, Plex) zeigt weiter die Startseite
-window.rpNativ = (id, arg) => { if (id !== "files" || ["paperless", "plex"].includes(arg?.root)) return false;
-  api("launch", { id: "raidpool-dateien.desktop", arg: arg?.root ? `rp:${arg.root}/${[arg.path, arg.sel].filter(Boolean).join("/")}` : "" }).catch((x) => toast(x.message, true)); return true; };
+// Fotos und Medien ebenso: {path: "Alben/…"} zeigt einen Ort in der Sammlung, {rk} einen Titel aus Plex
+window.rpNativ = (id, arg) => { const n = { files: "dateien", photos: "fotos", media: "medien" }[id]; if (!n || ["paperless", "plex"].includes(arg?.root)) return false;
+  api("launch", { id: `raidpool-${n}.desktop`, arg: id === "photos" ? (arg?.path ? "rp:" + arg.path : "") : id === "media" ? (arg?.rk ? "rp:titel:" + arg.rk : "") : arg?.root ? `rp:${arg.root}/${[arg.path, arg.sel].filter(Boolean).join("/")}` : "" }).catch((x) => toast(x.message, true)); return true; };
 const GO = "osgo", need = async (id, n) => {
   if (ha.me.in) return toast(`${n}: Dein Server ist gerade nicht erreichbar`, true);
   if (!ha.me.ha) return linkup();
@@ -137,7 +138,7 @@ const GO = "osgo", need = async (id, n) => {
   if (!(await ask({ t: `Für ${n} anmelden?`, s: `${n} kommt von deinem Server. Du bist dort gerade abgemeldet.`, ok: "Anmelden" }))) return;
   sessionStorage.setItem(GO, id); await signon(); };
 window.addEventListener("click", (e) => { const g = e.target.closest?.("[data-go]"), id = g?.dataset.go, v = g && VIEWS[id]; if (!v || ha.ok || v.free || g.closest(".menu") || document.body.classList.contains("locked")) return; e.preventDefault(); e.stopImmediatePropagation();
-  if (id === "files") return void window.rpNativ(id);
+  if (["files", "photos", "media"].includes(id)) return void window.rpNativ(id);
   need(id, v.n).catch((x) => toast(x.message, true)); }, true);
 bus.addEventListener("ready", () => { const id = sessionStorage.getItem(GO); sessionStorage.removeItem(GO); if (id && VIEWS[id]) open(id, null, {}); });
 const link2 = () => document.body.classList.toggle("alone", !ha.ok); for (const n of ["net", "ready"]) bus.addEventListener(n, link2);
