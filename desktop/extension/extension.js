@@ -413,15 +413,14 @@ export default class RaidpoolShell extends Extension {
     sucheAuf(von) {
         if (!this._dock?.look || !this.tisch)
             return;
-        this.verdeckt = true;
-        this.tisch.zeige();
-        this._dock.toggle(Suche, von ?? this.tisch._feld);
+        const da = this.tisch.da;   // sonst liegen Fenster darüber, dann erscheint die Suche frei schwebend
+        this._dock.toggle(Suche, da ? von ?? this.tisch._feld : null);
+        if (da && this._dock._panel instanceof Suche)
+            this.tisch.offen(true);
     }
 
     sucheZu() {
-        this.verdeckt = false;
-        this.tisch?.zurueck();
-        this.tisch?.zeige();
+        this.tisch?.offen(false);
     }
 
     get suchtext() {

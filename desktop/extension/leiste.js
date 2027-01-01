@@ -183,6 +183,12 @@ export class Leiste {
             a.ease({opacity: on ? 255 : 0, duration: on ? 500 : 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
     }
 
+    /** Die Leiste macht der Suche Platz. */
+    weiche(an) {
+        if (this._shown)
+            this._root.ease({opacity: an ? 0 : 255, duration: this.look?.still ? 0 : an ? 160 : 300, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    }
+
     _picture(b64) {
         const l = GdkPixbuf.PixbufLoader.new();
         l.write(GLib.base64_decode(b64));

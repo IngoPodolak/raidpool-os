@@ -43,4 +43,4 @@
 
 /* Uhr, Suche und Hinweise zeichnet GNOME. Ihr Platz bleibt frei, zu sehen ist hier nichts davon */
 .fern :is(#mid,#chips,#find),.fern :is(#mid,#chips,#find) *{visibility:hidden!important;animation:none!important}.fern.find :is(#mid,#chips,#note,#widgets){transform:none}.fern.find :is(#note,#widgets){opacity:1}.fern #veil{display:none!important}
-.fern #find,.fern :is(#mid,#chips){transition:none!important}.fern.find:not(.open) #wp{transform:none}
+.fern #find,.fern :is(#mid,#chips){transition:none!important}.fern.find:not(.open) #wp{transform:none}.fern.find:not(.open) #wb{opacity:0!important;transition:none!important}

@@ -170,7 +170,8 @@ export class Schreibtisch {
             r.add_child(t);
             b.set_child(r);
             b.connect("clicked", () => this._shell.tell({k: "dock", do: "hinweis", i: c.i}));
-            b.connect("notify::hover", () => b.ease({opacity: b.hover ? 255 : 235, duration: 100}));
+            b.connect("notify::hover", () => this._such || b.ease({opacity: b.hover ? 235 : 255, duration: 100}));
+            b.opacity = this._such ? 0 : 255;
             this.layer.add_child(b);
             this._chips.push(b);
             const y = Math.round(c.r[1]);
@@ -244,16 +245,22 @@ export class Schreibtisch {
         }
     }
 
-    /** Solange die Suche offen ist, fehlt auf dem Schreibtisch alles. Beim Schließen schrumpft sie genau in das Feld zurück. */
-    fertig() {
-        if (this._an)
-            for (const a of [this._feld, this._glas, this._schatten])
-                a.opacity = 255;
+    /** Die offene Suche liegt genau auf dem Feld. Uhr und Datum bleiben stehen, nur die Hinweise darunter machen Platz. */
+    offen(an) {
+        this._such = an;
+        for (const c of this._chips)
+            c.ease({opacity: an ? 0 : 255, delay: an ? 0 : 120, duration: this._L?.still ? 0 : an ? 120 : 260, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        if (an)
+            this._teile(0);
     }
 
-    zurueck() {
+    fertig() {
+        this._teile(255);
+    }
+
+    _teile(o) {
         for (const a of [this._feld, this._glas, this._schatten])
-            a.opacity = 0;
+            a.opacity = o;
     }
 
     suche() {
@@ -266,73 +273,86 @@ export class Suche extends Tafel {
     constructor(dock, source) {
         super(dock);
         this.source = source;
-        this.round = 32;   // wie das Feld auf dem Schreibtisch, dann ändert sich unterwegs nur die Größe
         this._n = 0;
-        this._auf = 0;
         this._alt = new Map();
     }
 
+    /** Immer an derselben Stelle und gleich breit wie das Feld auf dem Schreibtisch. Nach unten klappen die Treffer aus, sonst bewegt sich nichts. */
     at() {
-        const s = this.s, m = this.monitor, w = Math.round(Math.min(1040 * s, m.width - 24 * s)), y = Math.round(Math.max(20 * s, m.height * .05));
-        const platz = m.height - y - 140 * s;
-        const h = Math.min(platz, 68 * s + (this._hoch ?? 0)), v = this._auf, q = this._quelle ??= this.from(), g = (a, b) => Math.round(a + (b - a) * v);
-        return {x: g(q.x, (m.width - w) / 2), y: g(q.y, y), w: g(q.w, w), h: g(q.h, h)};
+        const s = this.s, m = this.monitor;
+        if (!this._ort) {
+            if (this.source) {
+                const q = this.from();
+                this._ort = {x: Math.round(q.x), y: Math.round(q.y), w: Math.round(q.w), H: Math.round(q.h)};
+            } else {   // Fenster verdecken den Schreibtisch
+                const w = Math.round(Math.min(720 * s, m.width - 24 * s));
+                this._ort = {x: Math.round((m.width - w) / 2), y: Math.round(m.height * .2), w, H: Math.round(68 * s)};
+            }
+        }
+        const {x, y, w, H} = this._ort;
+        return {x, y, w, h: H + Math.round(this._hoch ?? 0)};
+    }
+
+    /** Platz unter dem Feld: bis über die Leiste, oder bis ganz unten. */
+    _platz(ganz) {
+        const {y, H} = this._ort;
+        return this.monitor.height - y - H - (ganz ? 20 : 126) * this.s;
     }
 
     fit() {
-        const {x, y, w, h} = this.at(), r = this.round * this.s, m = this.monitor;
+        const {x, y, w, h} = this.at(), r = Math.min(this._ort.H / 2, 34 * this.s), m = this.monitor, v = Math.min(1, (this._hoch ?? 0) / (80 * this.s));
         this._p.set({x, y, width: w, height: h});
         this.box.set({x: 0, y: 0, width: w, height: h});
-        shadow(this._shade, 0, 0, w, h, r, 22 * this.s, 60 * this.s, .25 + .25 * this._auf);
-        const a = this.L.tint, b = this.L.wt, v = this._auf;
+        shadow(this._shade, 0, 0, w, h, r, (8 + 14 * v) * this.s, (30 + 30 * v) * this.s, .25 + .2 * v);
+        const a = this.L.tint, b = this.L.wt;
         this._glass.lay(m.x + x, m.y + y, w, h, {...this.L, tint: a.map((c, i) => c + (b[i] - c) * v)}, this.s);
         this._glass.form([0, 0, w, h], r);
     }
 
-    /** Statt zu zoomen ändert die Fläche wirklich ihre Größe. Schrift und Zeichen bleiben dabei scharf und immer im Rahmen. */
     move(back, end) {
-        this._lauf?.stop();
-        const von = this._auf, nach = back ? 0 : 1, weg = this.d.shell.tisch;
-        this._sicht.remove_all_transitions();
-        if (back) {
-            this._sicht.ease({opacity: 0, duration: 110, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-            this._root.ease({background_color: new Clutter.Color({red: 0, green: 0, blue: 0, alpha: 0}), duration: 240});
-            this._e.text && (this._still = true, this._e.text = "", this._still = false);
+        const tisch = this.d.shell.tisch, still = this.L.still, mode = Clutter.AnimationMode.EASE_OUT_QUAD;
+        if (!back) {
+            if (!this.source && !still) {
+                this._p.opacity = 0;
+                this._p.ease({opacity: 255, duration: 160, mode});
+            }
+            return this._kurz.ease({opacity: 0, duration: still ? 0 : 120, mode});
         }
-        const fertig = () => {
-            this._auf = nach;
-            this.fit();
-            if (back)
-                weg?.fertig();
+        this._still = true;
+        this._e.text = "";
+        this._sicht.remove_all_transitions();
+        this._sicht.ease({opacity: 0, duration: 90, mode});
+        this._kurz.ease({opacity: 255, duration: 200, mode});
+        if (!this.source)
+            return void this._p.ease({opacity: 0, duration: still ? 0 : 140, mode, onStopped: () => end?.()});
+        this._wachse(0, 210, () => {
+            tisch?.fertig();
             end?.();
-        };
-        if (this.L.still)
-            return fertig();
-        const t = this._lauf = new Clutter.Timeline({actor: this._p, duration: back ? 300 : 380});
-        t.connect("new-frame", () => {
-            const p = t.get_progress();
-            this._auf = von + (nach - von) * (1 - (1 - p) ** 4);
-            this.fit();
         });
-        t.connect("completed", fertig);
-        t.start();
-        this.fit();
     }
 
     fill() {
-        const s = this.s, L = this.L, e = this._e = new St.Entry({hint_text: this.d.shell.suchtext ?? "Suchen", can_focus: true, x_expand: true, height: 68 * s, style: `${this.font(18)} background-color: transparent; border: none; box-shadow: none; padding: 0 ${22 * s}px; selection-background-color: ${css(L.acc)}; caret-color: ${css(L.ink)};`});
-        e.primary_icon = this.d.glyph("magnify", 24);
+        const s = this.s, L = this.L, e = this._e = new St.Entry({hint_text: this.d.shell.suchtext ?? "Suchen", can_focus: true, x_expand: true, height: this.at().h, style: `${this.font(18)} background-color: transparent; border: none; box-shadow: none; padding: 0 ${22 * s}px; selection-background-color: ${css(L.acc)}; caret-color: ${css(L.ink)};`});
+        const lupe = new St.Widget({width: 36 * s - 6, height: 24 * s});   // die Schrift beginnt genau dort, wo sie auch im Feld steht
+        lupe.add_child(this.d.glyph("magnify", 24));
+        e.primary_icon = lupe;
         e.clutter_text.connect("text-changed", () => this.d._safe(() => this._tipp()));
         e.clutter_text.connect("key-press-event", (_a, ev) => this._taste(ev));
         this.box.add_child(e);
         this._linie = new St.Widget({height: Math.max(1, Math.round(s)), visible: false, style: `background-color: ${css(L.ink, .15)}; margin: 0 ${14 * s}px;`});
         this.box.add_child(this._linie);
-        this._sicht = new St.ScrollView({y_expand: true, hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.EXTERNAL, overlay_scrollbars: true, style: "border: none;"});
+        this._sicht = new St.ScrollView({y_expand: true, hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.EXTERNAL, overlay_scrollbars: true, style: `border: none; -st-vfade-offset: ${26 * s}px;`});
         this._alle = new St.BoxLayout({vertical: true, style: `padding: ${4 * s}px ${20 * s}px ${14 * s}px ${20 * s}px;`});
         this._sicht.set_child ? this._sicht.set_child(this._alle) : this._sicht.add_child(this._alle);
         this.box.add_child(this._sicht);
         this.box.clip_to_allocation = true;
         this._sicht.opacity = 0;
+        this._sicht.add_style_class_name("vfade");
+        const k = this._kurz = new St.Label({text: "Strg K", style: `font-family: Roboto, sans-serif; font-size: ${13 * s}px; font-weight: 600; color: ${css(L.ink)}; background-color: ${css(L.b)}; padding: ${7 * s}px ${13 * s}px; border-radius: ${17 * s}px;`});
+        this._p.add_child(k);
+        k.ensure_style();
+        const [, kw] = k.get_preferred_width(-1), [, kh] = k.get_preferred_height(-1), o = this._ort;
+        k.set({x: Math.round(o.w - 14 * s - kw), y: Math.round((o.H - kh) / 2), opacity: this.source ? 255 : 0});
     }
 
     shown() {
@@ -389,13 +409,16 @@ export class Suche extends Tafel {
     }
 
     _zeige(l) {
-        const s = this.s, L = this.L, w = Math.round(Math.min(1040 * s, this.monitor.width - 24 * s)) - 40 * s, halb = Math.floor((w - 18 * s) / 2), alle = this._alle;
+        const s = this.s, L = this.L, w = this._ort.w - 40 * s, alle = this._alle;
+        // Kurze Namen ohne zweite Zeile, etwa „Schnell öffnen“, stehen zu viert nebeneinander, dann passt alles über die Leiste
+        const paare = l.filter(e => e.two && !e.foto), n = paare.length > 6 && paare.length === l.filter(e => !e.h).length && paare.every(e => !e.s && e.t.length < 16) ? 4 : 2, lu = (n > 2 ? 6 : 18) * s, halb = Math.floor((w - (n - 1) * lu) / n);
+        this._eng = n > 2;
         const alt = this._alt, neu = this._alt = new Map();   // was schon da steht, bleibt: Mit jeder Quelle kommt die ganze Liste noch einmal
         for (const c of alt.values())
             c.get_parent()?.remove_child(c);
         alle.destroy_all_children();
         const hole = (e, breit, mach) => {
-            const k = JSON.stringify([e.t, e.s, e.p, e.pk, e.x, e.foto, breit]), da = alt.get(k), a = da && !neu.has(k) ? da : mach();
+            const k = JSON.stringify([e.t, e.s, e.p, e.pk, e.x, e.foto, breit, this._eng]), da = alt.get(k), a = da && !neu.has(k) ? da : mach();
             alt.delete(k);
             a._e = e;
             neu.set(neu.has(k) ? k + neu.size : k, a);
@@ -423,8 +446,8 @@ export class Suche extends Tafel {
                 wahl = b;
             fotos = null;
             if (e.two) {
-                if (!zeile || zeile.get_n_children() > 1)
-                    alle.add_child(zeile = new St.BoxLayout({style: `spacing: ${18 * s}px;`}));
+                if (!zeile || zeile.get_n_children() >= n)
+                    alle.add_child(zeile = new St.BoxLayout({style: `spacing: ${lu}px;`}));
                 zeile.add_child(b);
             } else {
                 zeile = null;
@@ -435,9 +458,13 @@ export class Suche extends Tafel {
             c.destroy();
         this._linie.visible = l.length > 0;
         if (l.length && this._sicht.opacity < 255 && !this._gone)
-            this._sicht.ease({opacity: 255, duration: 260, delay: this._auf < 1 ? 90 : 0, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-        const [, h] = alle.get_preferred_height(Math.round(Math.min(1040 * s, this.monitor.width - 24 * s)));
-        this._wachse(l.length ? h + 2 * s : 0);
+            this._sicht.ease({opacity: 255, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        const [, h] = alle.get_preferred_height(this._ort.w), soll = l.length ? h + 2 * s : 0;
+        if (soll > this._platz(false) && !this._weit) {   // viele Treffer: Die Leiste macht so lange Platz
+            this._weit = true;
+            this.d.weiche(true);
+        }
+        this._wachse(Math.min(soll, this._platz(this._weit)));
         if (wahl)
             this._hin(wahl);
     }
@@ -455,25 +482,25 @@ export class Suche extends Tafel {
         });
     }
 
-    _wachse(h) {
+    _wachse(h, dauer = 300, ende) {
         const von = this._hoch ?? 0;
-        if (Math.abs(von - h) < 1)
+        if (Math.abs(h - (this._soll ?? 0)) < 1 && !ende)
             return;
+        this._soll = h;
         this._zeit?.stop();
-        if (this.L.still) {
+        const fertig = () => {
             this._hoch = h;
-            return this.fit();
-        }
-        const t = this._zeit = new Clutter.Timeline({actor: this._p, duration: 260});
+            this.fit();
+            ende?.();
+        };
+        if (this.L.still || Math.abs(von - h) < 1)
+            return fertig();
+        const t = this._zeit = new Clutter.Timeline({actor: this._p, duration: dauer});
         t.connect("new-frame", () => this.d._safe(() => {
-            const x = 1 - (1 - t.get_progress()) ** 4;
-            this._hoch = von + (h - von) * x;
-            this._gone || this.fit();
+            this._hoch = von + (h - von) * (1 - (1 - t.get_progress()) ** 3);
+            this.fit();
         }));
-        t.connect("completed", () => this.d._safe(() => {
-            this._hoch = h;
-            this._gone || this.fit();
-        }));
+        t.connect("completed", () => this.d._safe(fertig));
         t.start();
     }
 
@@ -491,10 +518,10 @@ export class Suche extends Tafel {
     }
 
     _treff(e, w) {
-        const s = this.s, L = this.L, x = new St.BoxLayout({style: `spacing: ${14 * s}px;`, x_expand: true}), ink = e.pk ? L.on : L.ink, g = 40 * s;
+        const s = this.s, L = this.L, x = new St.BoxLayout({style: `spacing: ${(this._eng ? 10 : 14) * s}px;`, x_expand: true}), ink = e.pk ? L.on : L.ink, eng = this._eng, g = (eng ? 32 : 40) * s;
         x.add_child(e.bild ? this._rundbild(e, g, (e.rund ? 20 : 11) * s) : new St.Bin({width: g, height: g, y_align: C, style: `background-color: ${e.pk ? "rgba(255,255,255,.3)" : css(L.b)}; border-radius: ${20 * s}px;`, child: new St.Widget({content: this.d.picture(e.p) ?? null, width: 20 * s, height: 20 * s, x_align: C, y_align: C})}));
         const t = new St.BoxLayout({vertical: true, y_align: C, x_expand: true});
-        for (const [v, a, b, c] of [[e.t, 15, 400, ink], [e.s, 13, 400, e.pk ? [...L.on.slice(0, 3), .72] : L.soft]]) {
+        for (const [v, a, b, c] of [[e.t, eng ? 14 : 15, 400, ink], [e.s, 13, 400, e.pk ? [...L.on.slice(0, 3), .72] : L.soft]]) {
             if (!v)
                 continue;
             const l = this.text(v, a, b, c);
@@ -502,13 +529,13 @@ export class Suche extends Tafel {
             t.add_child(l);
         }
         x.add_child(t);
-        const stil = an => `border-radius: ${26 * s}px; padding: ${6 * s}px ${16 * s}px ${6 * s}px ${7 * s}px;${an ? ` background-color: ${css(an)};` : ""}`;
+        const stil = an => `border-radius: ${26 * s}px; padding: ${6 * s}px ${(eng ? 8 : 16) * s}px ${6 * s}px ${7 * s}px;${an ? ` background-color: ${css(an)};` : ""}`;
         if (e.x) {
             const weg = new St.Button({y_align: C, accessible_name: "Aus dem Verlauf löschen", child: this.d.glyph("close", 17), opacity: 150, style: `padding: ${5 * s}px; border-radius: ${14 * s}px;`});
             weg.connect("clicked", () => this._sage("weg", {i: b._e.i}));
             x.add_child(weg);
         }
-        const b = new St.Button({width: w, height: 52 * s, track_hover: true, child: x, x_align: Clutter.ActorAlign.FILL, accessible_name: e.t, style: stil(e.pk ? L.acc : null)});
+        const b = new St.Button({width: w, height: (e.s ? 52 : 46) * s, track_hover: true, child: x, x_align: Clutter.ActorAlign.FILL, accessible_name: e.t, style: stil(e.pk ? L.acc : null)});
         b.connect("notify::hover", () => e.pk || (b.style = stil(b.hover ? L.inn : null)));
         b.connect("clicked", () => this._treffer(b._e));
         return b;
@@ -524,7 +551,11 @@ export class Suche extends Tafel {
             return;
         this._zeit?.stop();
         this._sage("suchezu");
-        super.close(jetzt);
+        if (this._weit)
+            this.d.weiche(false);
         this.d.shell.sucheZu();
+        super.close(jetzt);
+        if (jetzt)
+            this.d.shell.tisch?.fertig();
     }
 }
