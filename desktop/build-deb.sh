@@ -12,6 +12,8 @@ echo "$V" > "$L/version"
 install -m 644 data/raidpool.rules "$B/usr/share/polkit-1/rules.d/40-raidpool.rules"
 cp -r "$START/." "$L/start/"; cp -r lib web player "$L/"; find "$L" -name __pycache__ -prune -exec rm -rf {} +
 chmod 755 "$L"/lib/*.py
+# Eigenes Programm (programme/), vorher gebaut. Fehlt es, bleibt der bisherige Player
+[ -x ../programme/bau/raidpool-programm ] && install -s -m 755 ../programme/bau/raidpool-programm "$L/raidpool-programm"
 ln -s ../lib/raidpool-os/lib/windows.py "$B/usr/bin/raidpool-windows"
 ln -s ../lib/raidpool-os/lib/player.py "$B/usr/bin/raidpool-player"
 install -D -m 644 data/hintergrund.jpg "$B/usr/share/raidpool-os/hintergrund.jpg"
@@ -205,7 +207,7 @@ Section: gnome
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg
-Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good, gir1.2-gstreamer-1.0, va-driver-all
+Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good, gir1.2-gstreamer-1.0, va-driver-all, libmpv2, libqt6quick6, libqt6svg6, libqt6dbus6t64, qt6-wayland, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml, qml6-module-qtqml-workerscript, qml6-module-qtqml-models
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
  Sitzung für GNOME, in der die RAIDPool-Startseite der Schreibtisch ist.

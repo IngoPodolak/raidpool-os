@@ -9,6 +9,8 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QStandardPaths>
+#include <QUrl>
 
 int main(int argc, char **argv) {
     QElapsedTimer uhr;
@@ -19,13 +21,14 @@ int main(int argc, char **argv) {
     const QStringList a = app.arguments();
     const bool player = a.value(1) == "player";
     app.setApplicationDisplayName(player ? "Player" : "Dateien");
-    app.setDesktopFileName(player ? "org.raidpool.Player" : "org.raidpool.Dateien");
+    app.setDesktopFileName(player ? "raidpool-player" : "org.raidpool.Dateien");
     app.setFont(QFont("Roboto"));
     qmlRegisterType<Film>("RAIDPool", 1, 0, "Film");
     qmlRegisterType<Ordner>("RAIDPool", 1, 0, "Ordner");
     QQmlApplicationEngine e;
     e.addImageProvider("mdi", new Zeichen);
-    e.rootContext()->setContextProperty("start", a.value(2));
+    e.rootContext()->setContextProperty("filme", QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
+    e.rootContext()->setContextProperty("start", [&] { QStringList l; for (int i = 2; i < a.size(); ++i) if (!a[i].startsWith("--")) l << (a[i].startsWith("file://") ? QUrl(a[i]).toLocalFile() : a[i]); return l.value(0); }());
     e.load(player ? QUrl("qrc:/qml/Player.qml") : QUrl("qrc:/qml/Dateien.qml"));
     if (e.rootObjects().isEmpty()) return 1;
     if (qEnvironmentVariableIsSet("RAIDPOOL_MESSEN")) {

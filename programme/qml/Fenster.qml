@@ -10,7 +10,9 @@ Window {
     property string unter
     default property alias inhalt: platz.data
     property alias rechts: extra.data
-    readonly property bool gross: visibility === Window.Maximized || visibility === Window.FullScreen
+    readonly property bool gross: visibility === Window.Maximized || visibility === Window.FullScreen || width > Screen.width * .96
+    property size frei: Qt.size(0, 0)
+    function grossKlein() { if (gross && visibility === Window.Windowed) w.showMaximized(); else if (gross) { w.showNormal(); if (frei.width) { w.width = frei.width; w.height = frei.height; } } else { frei = Qt.size(w.width, w.height); w.showMaximized(); } }
     visible: true
     width: 1240
     height: 800
@@ -29,7 +31,7 @@ Window {
         width: parent.width
         height: 74
         onPressed: w.startSystemMove()
-        onDoubleClicked: w.gross ? w.showNormal() : w.showMaximized()
+        onDoubleClicked: w.grossKlein()
     }
     Rectangle {
         x: 28; y: 18; width: 42; height: 42; radius: 21
@@ -43,7 +45,7 @@ Window {
         spacing: 8
         Row { id: extra; spacing: 8 }
         Knopf { n: "minus"; hoch: 32; onKlick: w.showMinimized() }
-        Knopf { n: w.gross ? "window-restore" : "window-maximize"; hoch: 32; onKlick: w.gross ? w.showNormal() : w.showMaximized() }
+        Knopf { n: w.gross ? "window-restore" : "window-maximize"; hoch: 32; onKlick: w.grossKlein() }
         Knopf { n: "close"; hoch: 32; onKlick: w.close() }
     }
     Item { id: platz; anchors { fill: parent; topMargin: 74; margins: 22 } }

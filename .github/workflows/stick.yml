@@ -24,6 +24,8 @@ jobs:
       - name: Pakete bauen
         run: |
           python3 setup/icons.py /tmp/raidpool/raidpool_start/app/mdi.json.gz
+          sudo apt-get update -q && sudo apt-get install -yq qt6-base-dev qt6-declarative-dev qt6-svg-dev libmpv-dev libegl-dev libgl-dev cmake g++ pkg-config >/dev/null
+          cmake -S programme -B programme/bau -DCMAKE_BUILD_TYPE=Release && cmake --build programme/bau -j4
           desktop/build-deb.sh /tmp/raidpool/raidpool_start/app debs
           /tmp/raidpool/linux/build-deb.sh "$PWD/debs"
           ls -l debs

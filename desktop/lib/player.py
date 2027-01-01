@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""RAIDPool-Player: mpv mit eigener Bedienung. Spielt jedes Format, wenn möglich mit der Grafikeinheit, in einem eigenen Fenster."""
+"""RAIDPool-Player. Zuerst das eigene Programm (programme/), sonst als Reserve mpv mit eigener Bedienung."""
 import os
 import shutil
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "raidpool-os"
+OWN = Path(__file__).resolve().parent.parent / "raidpool-programm"
 UI = Path(__file__).resolve().parent.parent / "player"
 
 
@@ -19,8 +22,19 @@ def command(files, conf=None):
             "--save-position-on-quit", f"--watch-later-directory={seen}", "--watch-later-options=start,aid,sid", "--really-quiet", "--", *files]
 
 
+def native(files, conf=None):
+    """Startet der eigene Player nicht (fehlende Bausteine, Treiber), übernimmt sofort die Reserve."""
+    if not OWN.exists():
+        return False
+    (HOME / "player").mkdir(parents=True, exist_ok=True)
+    t = time.monotonic()
+    r = subprocess.run([str(OWN), "player", *([f"--conf={conf}"] if conf else []), *files[:1]], env={"QT_QPA_PLATFORM": "wayland;xcb", **os.environ}).returncode
+    return r == 0 or time.monotonic() - t > 15   # wer schon länger lief, hat funktioniert
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     c = a.pop(0)[7:] if a and a[0].startswith("--conf=") else None
-    cmd = command(a, c)
-    os.execvp(cmd[0], cmd)
+    if not native(a, c):
+        cmd = command(a, c)
+        os.execvp(cmd[0], cmd)
