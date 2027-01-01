@@ -103,9 +103,23 @@ export default class RaidpoolShell extends Extension {
         this._name = Gio.bus_own_name(Gio.BusType.SESSION, "org.raidpool.Shell", Gio.BusNameOwnerFlags.NONE, null, null, null);
         if (Main.layoutManager._startingUp)
             this._on(Main.layoutManager, "startup-complete", () => Main.overview.hide());
+        // Schaltet eine andere Erweiterung (Leisten von Zorin und Ubuntu) beim Start die Übersicht ab, beginnt GNOME unsichtbar und verkleinert und
+        // blendet dann ein. Dieses Einblenden entfällt hier, also muss die Oberfläche auf jeden Fall wieder sichtbar werden
+        const show = () => {
+            const u = Main.layoutManager.uiGroup;
+            u.remove_all_transitions();
+            u.set_scale(1, 1);
+            u.opacity = 255;
+        };
+        this._seen = show;
+        if (Main.layoutManager._startingUp)
+            this._on(Main.layoutManager, "startup-complete", show);
+        else
+            show();
         if (Main.layoutManager._startingUp)   // GNOME zeigt sonst zuerst seine Übersicht, darin steht das Hintergrundbild kurz verkleinert da
             Main.layoutManager._startupAnimationSession = function () {
                 delete this._startupAnimationSession;
+                show();
                 this._startupAnimationComplete();
             };
         if (!keep)
@@ -228,6 +242,8 @@ export default class RaidpoolShell extends Extension {
         };
         this._note = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
             try {
+                if (!Main.layoutManager._startingUp && Main.layoutManager.uiGroup.opacity < 255 && !Main.layoutManager.uiGroup.get_transition("opacity"))
+                    this._seen();   // zur Sicherheit: nie im Dunkeln stehen lassen
                 const t = line();
                 if (t !== was)
                     console.log(`RAIDPool Anzeige: ${t}`);
