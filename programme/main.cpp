@@ -54,6 +54,7 @@ int main(int argc, char **argv) {
     e.rootContext()->setContextProperty("downloads", QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
     e.rootContext()->setContextProperty("filme", QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
     e.rootContext()->setContextProperty("start", [&] { QStringList l; for (int i = 2; i < a.size(); ++i) if (!a[i].startsWith("--")) l << (a[i].startsWith("file://") ? QUrl(a[i]).toLocalFile() : a[i]); return l.value(0); }());
+    e.rootContext()->setContextProperty("mitgegeben", [&] { for (const QString &x : a) if (x.startsWith("--liste=")) { QFile f(x.mid(8)); if (f.open(QFile::ReadOnly)) { const auto d = QJsonDocument::fromJson(f.readAll()).object().toVariantMap(); f.remove(); return d; } } return QVariantMap(); }());   // mehrere Videos auf einmal
     e.load(QUrl(QString("qrc:/qml/%1.qml").arg(p->qml)));
     if (e.rootObjects().isEmpty()) return 1;
     if (wahl) {

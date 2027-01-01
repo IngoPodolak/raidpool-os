@@ -22,19 +22,20 @@ def command(files, conf=None):
             "--save-position-on-quit", f"--watch-later-directory={seen}", "--watch-later-options=start,aid,sid", "--really-quiet", "--", *files]
 
 
-def native(files, conf=None):
+def native(files, conf=None, liste=None):
     """Startet der eigene Player nicht (fehlende Bausteine, Treiber), übernimmt sofort die Reserve."""
     if not OWN.exists():
         return False
     (HOME / "player").mkdir(parents=True, exist_ok=True)
     t = time.monotonic()
-    r = subprocess.run([str(OWN), "player", *([f"--conf={conf}"] if conf else []), *files[:1]], env={"QT_QPA_PLATFORM": "wayland;xcb", **os.environ}).returncode
+    r = subprocess.run([str(OWN), "player", *([f"--conf={conf}"] if conf else []), *([f"--liste={liste}"] if liste else []), *files[:1]], env={"QT_QPA_PLATFORM": "wayland;xcb", **os.environ}).returncode
     return r == 0 or time.monotonic() - t > 15   # wer schon länger lief, hat funktioniert
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     c = a.pop(0)[7:] if a and a[0].startswith("--conf=") else None
-    if not native(a, c):
+    n = a.pop(0)[8:] if a and a[0].startswith("--liste=") else None
+    if not native(a, c, n):
         cmd = command(a, c)
         os.execvp(cmd[0], cmd)

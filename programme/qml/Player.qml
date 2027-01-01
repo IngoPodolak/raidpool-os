@@ -35,7 +35,7 @@ Window {
         focus: true
         wirt: w
         Keys.onPressed: e => { if (e.key === Qt.Key_Q || e.key === Qt.Key_W && e.modifiers & Qt.ControlModifier) w.close(); else if (!taste(e)) return; e.accepted = true; }
-        Component.onCompleted: { if (start) return w.oeffne(start); liste = film.nachbarn(filme); tafel = liste.length ? "liste" : ""; }
+        Component.onCompleted: { if (mitgegeben.l) return b.oeffne(mitgegeben.l, mitgegeben.i); if (start) return w.oeffne(start); liste = film.nachbarn(filme); tafel = liste.length ? "liste" : ""; }
     }
     DropArea { anchors.fill: parent; onDropped: d => {
         if (!d.hasUrls) return;

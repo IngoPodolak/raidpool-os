@@ -157,17 +157,23 @@ def browser():
         logging.warning("Standardbrowser: %s", e)
 
 
-def play(url, name, cookie):
+def play(url, name, cookie, rest=(), at=0):
     """Video in einem eigenen Fenster öffnen. Der Zugang steht in einer Datei, die nur der Benutzer lesen kann, nie auf der Kommandozeile."""
-    if not url.startswith(("/pc/", "/api/hassio_ingress/")) or re.search(r"[\x00-\x1f]", url + name + cookie):
+    alle = [(str(x.get("url")), str(x.get("name") or "Video")[:200], str(x.get("merk") or "")[:120]) for x in rest] or [(url, name, "")]
+    if any(not u.startswith(("/pc/", "/api/hassio_ingress/")) or re.search(r"[\x00-\x1f]", u + n + cookie) for u, n, _ in alle):
         raise ValueError("Dieses Video lässt sich nicht öffnen")
     conf = Path(os.environ.get("XDG_RUNTIME_DIR") or HOME) / f"raidpool-player-{secrets.token_hex(4)}.conf"
-    for old in conf.parent.glob("raidpool-player-*.conf"):
+    for old in conf.parent.glob("raidpool-player-*.*"):
         if time.time() - old.stat().st_mtime > 60:
             old.unlink(missing_ok=True)
     quote = lambda v: f"%{len(v.encode())}%{v}"  # noqa: E731
-    secret(conf, f"http-header-fields-append={quote('Cookie: ' + cookie)}\nforce-media-title={quote(name[:200])}\n")
-    start(sys.executable, str(HERE / "player.py"), f"--conf={conf}", BASE + url)
+    secret(conf, f"http-header-fields-append={quote('Cookie: ' + cookie)}\n" + ("" if rest else f"force-media-title={quote(name[:200])}\n"))
+    liste = []
+    if rest:   # mit Nachbarn: Der Player kann dann vor und zurück
+        f = conf.with_suffix(".json")
+        secret(f, json.dumps({"i": max(0, min(int(at), len(alle) - 1)), "l": [{"name": n, "pfad": BASE + u, **({"merk": m} if m else {})} for u, n, m in alle]}))
+        liste = [f"--liste={f}"]
+    start(sys.executable, str(HERE / "player.py"), f"--conf={conf}", *liste, BASE + url)
 
 
 LOGIN = Path("/var/lib/raidpool-os/bild")
@@ -563,7 +569,7 @@ class OsStart(server.Start):
                 m = {"activate": "Activate", "minimize": "Minimize", "close": "Close"}[d["do"]]
                 await job(self.desk.shell, m, int(d["id"]))
             elif path == "play":
-                await job(play, str(d["url"]), str(d.get("name") or "Video"), q.headers.get("Cookie", ""))
+                await job(play, str(d["url"]), str(d.get("name") or "Video"), q.headers.get("Cookie", ""), list(d.get("list") or [])[:2000], d.get("at") or 0)
             elif path == "ready":   # die Startseite steht, der Schreibtisch darf eingeblendet werden
                 await job(self.desk.shell, "Ready")
             elif path == "load":
