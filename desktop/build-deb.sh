@@ -98,7 +98,7 @@ cat > "$B/etc/xdg/autostart/avatar-desktop.desktop" <<'X'
 Type=Application
 Name=Avatar
 TryExec=/opt/Avatar/avatar-desktop
-Exec=/opt/Avatar/avatar-desktop --hidden
+Exec=/opt/Avatar/avatar-desktop --ozone-platform=x11 --hidden
 Icon=avatar-desktop
 OnlyShowIn=raidpool;
 X

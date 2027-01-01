@@ -1,2 +1,2 @@
 """Setup-Programm von RAIDPool OS. Läuft auf dem Stick, bedient am Bildschirm oder im Browser eines anderen Geräts."""
-VERSION = "0.21.1"
+VERSION = "0.21.2"
