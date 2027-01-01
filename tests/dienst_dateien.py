@@ -159,7 +159,7 @@ try:
     call("/x/offline", {"root": "pool:p1", "paths": ["Ablage"], "an": True})
     off = H / "RAIDPool offline/p1/Ablage/a.txt"
     is_("Serverordner offline verfügbar", soon(off.exists))
-    is_("und so gekennzeichnet", soon(lambda: call("/web/api/fm/list", root="pool:p1", path="").get("items", [{}])[0].get("dev")))
+    is_("und so gekennzeichnet", soon(lambda: any(x["name"] == "Ablage" and x.get("dev") for x in call("/web/api/fm/list", root="pool:p1", path="").get("items", []))))
     rev = call("/x/warten")["rev"]
     far.terminate()
     far.wait()
