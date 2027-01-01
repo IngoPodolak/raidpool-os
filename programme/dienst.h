@@ -17,6 +17,7 @@ class Dienst : public QObject {
     Q_PROPERTY(bool gekoppelt MEMBER m_gekoppelt NOTIFY stand)
     Q_PROPERTY(QString server MEMBER m_server NOTIFY stand)
     Q_PROPERTY(QVariantList auftraege MEMBER m_auftraege NOTIFY auftraegeNeu)
+    Q_PROPERTY(QVariantList verlauf MEMBER m_verlauf NOTIFY auftraegeNeu)
     Q_PROPERTY(QVariantList orte MEMBER m_orte NOTIFY orteNeu)
     Q_PROPERTY(QVariantList favoriten MEMBER m_favoriten NOTIFY orteNeu)
     Q_PROPERTY(bool ablageVoll MEMBER m_ablageVoll NOTIFY ablageNeu)
@@ -53,6 +54,6 @@ private:
     int m_versuch = 0, m_rev = 0, m_dateien = 0;
     double m_gemeldet = 0;
     bool m_da = false, m_fehlt = false, m_online = false, m_gekoppelt = false, m_ablageVoll = false;
-    QVariantList m_auftraege, m_orte, m_favoriten;
+    QVariantList m_auftraege, m_verlauf, m_orte, m_favoriten;
     QStringList m_schnitt;
 };

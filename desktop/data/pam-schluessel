@@ -1,0 +1,10 @@
+Name: RAIDPool (Schlüsselbund nach Gesicht oder Finger)
+Default: yes
+Priority: 0
+Auth-Type: Additional
+Auth:
+	optional	pam_raidpool.so
+Session-Type: Additional
+Session-Interactive-Only: yes
+Session:
+	optional	pam_raidpool.so

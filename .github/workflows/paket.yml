@@ -16,12 +16,13 @@ jobs:
           git clone -q --depth 1 -b startseite https://github.com/IngoPodolak/RAIDPool.git /tmp/raidpool
           git clone -q --depth 1 https://github.com/IngoPodolak/RAIDPool.git /tmp/raidpool-linux
           pip install -q aiohttp cryptography pytest qrcode pillow
-          sudo apt-get update -q && sudo apt-get install -yq qt6-base-dev qt6-declarative-dev qt6-svg-dev libmpv-dev libegl-dev libgl-dev cmake g++ pkg-config >/dev/null
+          sudo apt-get update -q && sudo apt-get install -yq qt6-base-dev qt6-declarative-dev qt6-svg-dev libmpv-dev libegl-dev libgl-dev cmake g++ pkg-config libpam0g-dev 7zip >/dev/null
           cmake -S programme -B programme/bau -DCMAKE_BUILD_TYPE=Release && cmake --build programme/bau -j4
+          gcc -shared -fPIC -O2 -Wall -o programme/bau/pam_raidpool.so desktop/pam/pam_raidpool.c -lpam
           python3 -m pytest -q tests
           sudo apt-get install -yq python3-gi python3-pil gir1.2-gtk-3.0 >/dev/null; RPOS_CLIENT=/tmp/raidpool-linux/linux /usr/bin/python3 tests/dienst_dateien.py
           sh tests/dienst_check.sh /tmp/raidpool/raidpool_start/app   # startet der Dienst aus dem Paket nicht, wird nichts veröffentlicht
           desktop/build-deb.sh /tmp/raidpool/raidpool_start/app debs
-          f=$(ls debs/raidpool-os_*.deb); dpkg-deb -c "$f" | grep -q raidpool-programm; v=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' setup/raidpool_setup/__init__.py)
+          f=$(ls debs/raidpool-os_*.deb); dpkg-deb -c "$f" | grep -q raidpool-programm; dpkg-deb -c "$f" | grep -q pam_raidpool.so; v=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' setup/raidpool_setup/__init__.py)
           gh release view "v$v" >/dev/null 2>&1 || gh release create "v$v" --prerelease --title "RAIDPool OS $v" --notes "Testversion. Löscht bei der Installation den gewählten Datenträger."
           if gh release view "v$v" --json assets --jq '.assets[].name' | grep -qxF "$(basename "$f")"; then echo "schon da"; else gh release upload "v$v" "$f"; fi

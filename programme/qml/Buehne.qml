@@ -13,6 +13,9 @@ Item {
     property bool an: true
     property var liste: []          // {name, pfad, merk}, merk ist ein fester Name für die Stelle im Video
     property int stelle: -1
+    property var schlange: []       // kommt vor dem Rest des Ordners dran, wie die Warteschlange in YouTube
+    property bool mini: false       // kleines Bild unten rechts, daneben geht alles weiter
+    readonly property bool folgt: schlange.length > 0 || stelle >= 0 && stelle < liste.length - 1
     property string tafel: ""       // "", "mehr" oder "liste"
     property string hinweis
     readonly property string name: stelle >= 0 && liste[stelle].name || f.titel.replace(/\.\w{2,4}$/, "")
@@ -21,7 +24,7 @@ Item {
     readonly property var ton: f.spuren.filter(s => s.art === "audio")
     readonly property bool untAn: unterTitel.some(s => s.an)
     readonly property bool nurTon: f.bereit && !f.spuren.some(s => s.art === "video")
-    onDaChanged: f.platz(da && f.quelle ? 150 / Math.max(1, height) : 0)   // Untertitel rutschen über die Leiste
+    onDaChanged: f.platz(da && f.quelle && !mini ? 104 / Math.max(1, height) : 0)   // Untertitel rutschen über die Leiste
 
     function zeit(s) { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, z = n => (n < 10 ? "0" : "") + n; return h ? h + ":" + z(m) + ":" + z(s % 60) : m + ":" + z(s % 60); }
     function zeig() { an = true; ruhe.restart(); }
@@ -30,7 +33,7 @@ Item {
     function merken() {
         const x = liste[stelle];
         if (!x || !f.bereit) return;
-        if (!x.merk) return f.merken();
+        if (!x.merk) return void (eingebettet || f.merken());
         dienst.stelle("stelle/" + Qt.md5(x.merk), f.ende || f.pos < 20 || f.pos > f.dauer * .96 ? undefined : Math.floor(f.pos));
     }
     function oeffne(l, i) {
@@ -39,12 +42,23 @@ Item {
         liste = l;
         stelle = i;
         const x = l[i];
-        f.lade(x.pfad, x.merk ? Number(dienst.einstellung("stelle/" + Qt.md5(x.merk), 0)) || 0 : 0);
+        f.lade(x.pfad, x.merk ? Number(dienst.einstellung("stelle/" + Qt.md5(x.merk), 0)) || 0 : eingebettet ? 0 : -1);
         f.pause = false;
         zeig();
     }
-    function aus() { merken(); tafel = ""; f.halt(); stelle = -1; liste = []; }
-    function weiter(n) { if (stelle < 0 || !liste[stelle + n]) return false; oeffne(liste, stelle + n); return true; }
+    function aus() { merken(); tafel = ""; f.halt(); stelle = -1; liste = schlange = []; }
+    function weiter(n) {
+        if (n > 0 && schlange.length) { const q = schlange.slice(), x = q.shift(), l = liste.slice(); l.splice(stelle + 1, 0, x); schlange = q; oeffne(l, stelle + 1); return true; }
+        if (stelle < 0 || !liste[stelle + n]) return false;
+        oeffne(liste, stelle + n);
+        return true;
+    }
+    /** In die Warteschlange, vorn heißt: als Nächstes. */
+    function reihe(l, vorn) { schlange = vorn ? l.concat(schlange) : schlange.concat(l); sag((l.length === 1 ? "„" + l[0].name + "“" : l.length + " Titel") + (vorn ? " kommt als Nächstes" : " in der Warteschlange")); zeig(); }
+    function ruecke(von, nach) { const q = schlange.slice(); q.splice(Math.max(0, Math.min(q.length - 1, nach)), 0, q.splice(von, 1)[0]); schlange = q; }
+    function streiche(i) { const q = schlange.slice(); q.splice(i, 1); schlange = q; }
+    /** Jetzt gleich. Was davor in der Schlange steht, bleibt liegen. */
+    function zieheVor(i) { const q = schlange.slice(), x = q.splice(i, 1)[0]; schlange = [x].concat(q); weiter(1); }
     function lauter(d) { const t = Math.max(0, Math.min(100, f.ton + d)); f.stumm = false; f.ton = t; sag("Lautstärke " + Math.round(t) + " %"); zeig(); }
     function unt() { if (!unterTitel.length) return sag("Keine Untertitel dabei"); sag(untAn ? "Untertitel aus" : "Untertitel an"); f.spur("sub", untAn ? 0 : unterTitel[0].id); }
     function sprache(s) { const n = {de: "Deutsch", ger: "Deutsch", deu: "Deutsch", en: "Englisch", eng: "Englisch", fr: "Französisch", fre: "Französisch", fra: "Französisch", es: "Spanisch", spa: "Spanisch", it: "Italienisch", ita: "Italienisch", tr: "Türkisch", tur: "Türkisch", pl: "Polnisch", pol: "Polnisch", ja: "Japanisch", jpn: "Japanisch"}[s.sprache] || s.sprache; return [n, s.name].filter(Boolean).join(" · ") || "Spur " + s.id; }
@@ -84,8 +98,8 @@ Item {
         property bool zog
         onPositionChanged: m => { w.zeig(); if (pressed && !w.wirt.voll && !w.eingebettet && !zog && Math.hypot(m.x - p0.x, m.y - p0.y) > 8) { zog = true; w.wirt.schieben(); } }
         onPressed: m => { p0 = Qt.point(m.x, m.y); zog = false; }
-        onClicked: { if (w.tafel && f.quelle) w.tafel = ""; else if (!zog) klick.restart(); }
-        onDoubleClicked: { klick.stop(); w.wirt.bildschirm(); }
+        onClicked: { if (w.mini) return w.wirt.gross_(); if (w.tafel && f.quelle) w.tafel = ""; else if (!zog) klick.restart(); }
+        onDoubleClicked: { klick.stop(); if (!w.mini) w.wirt.bildschirm(); }
         onWheel: r => w.lauter(r.angleDelta.y > 0 ? 5 : -5)
         Timer { id: klick; interval: 190; onTriggered: w.spiel() }   // sonst hielte ein Doppelklick das Video kurz an
     }
@@ -106,7 +120,7 @@ Item {
         Repeater { model: 3; Rectangle { width: 13; height: 13; radius: 7; color: "white"; SequentialAnimation on opacity { running: f.wartet; loops: Animation.Infinite; PauseAnimation { duration: index * 140 } NumberAnimation { from: .3; to: 1; duration: 280 } NumberAnimation { to: .3; duration: 280 } PauseAnimation { duration: (2 - index) * 140 } } } }
     }
     Rectangle {
-        visible: !!w.hinweis
+        visible: !!w.hinweis && !w.mini
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height * .14
         width: hw.implicitWidth + 40; height: 40; radius: 20; color: Qt.rgba(.07, .08, .11, .86)
@@ -116,86 +130,110 @@ Item {
     Item {
         id: alles
         anchors.fill: parent
-        opacity: w.da ? 1 : 0
+        opacity: w.da && !w.mini ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Stil.lang; easing.type: Easing.OutQuad } }
-        Rectangle {
-            visible: !!f.quelle
-            x: 20; y: 20; height: 40; width: Math.min(titel.implicitWidth + 36, parent.width - 220); radius: 20; color: Qt.rgba(.07, .08, .11, .74)
-            Wort { id: titel; x: 18; width: parent.width - 36; height: 40; text: w.name; font.weight: 600 }
-        }
+        // Kein Kasten, nur ein weicher Schatten, damit die Zeichen auch auf hellen Bildern lesbar sind
+        Rectangle { visible: !!f.quelle; width: parent.width; height: 96; gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(0, 0, 0, .5) } GradientStop { position: 1; color: "transparent" } } }
+        Rectangle { visible: !!f.quelle; width: parent.width; height: 170; anchors.bottom: parent.bottom; gradient: Gradient { GradientStop { position: 0; color: "transparent" } GradientStop { position: .55; color: Qt.rgba(0, 0, 0, .28) } GradientStop { position: 1; color: Qt.rgba(0, 0, 0, .66) } } }
+        Wort { visible: !!f.quelle; x: 24; y: 16; height: 40; width: parent.width - fk.width - 60; text: w.name; font.pixelSize: 17; font.weight: 600 }
         Row {
-            anchors { right: parent.right; top: parent.top; margins: 20 }
-            spacing: 8
+            id: fk
+            anchors { right: parent.right; top: parent.top; margins: 16 }
+            spacing: 4
             Repeater {
                 model: w.eingebettet ? [["close", () => w.wirt.schliessen()]] : [["minus", () => w.wirt.minimieren()], [w.wirt.fuellt ? "window-restore" : "window-maximize", () => w.wirt.fenster()], ["close", () => w.wirt.schliessen()]]
-                Rectangle { visible: !w.wirt.voll || w.eingebettet || index !== 1; width: 40; height: 40; radius: 20; color: Qt.rgba(.07, .08, .11, .74); Knopf { anchors.fill: parent; leer: true; n: modelData[0]; onKlick: modelData[1]() } }
+                Knopf { visible: !w.wirt.voll || w.eingebettet || index !== 1; leer: true; hoch: 40; n: modelData[0]; onKlick: modelData[1]() }
             }
         }
 
-        // ---------- Leiste
-        Rectangle {
+        // ---------- Leiste über die ganze Breite
+        Item {
             id: leiste
             visible: !!f.quelle
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 22 }
-            width: Math.min(parent.width - 40, 940)
-            height: 104
-            radius: 32
-            color: Qt.rgba(.07, .08, .11, .8)
-            readonly property bool eng: width < 620
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 84
+            readonly property bool eng: width < 720
+            readonly property bool zeiten: width >= 480     // vorn die Laufzeit, hinten was noch kommt. Auf ganz kleinen Bildern bleibt der Platz dem Balken
+            Wort { id: zv; visible: leiste.zeiten; x: 20; y: 4; height: 24; text: w.zeit(bahn.jetzt * f.dauer); font.pixelSize: 14; font.weight: 500 }
+            Wort { id: zr2; visible: leiste.zeiten; anchors { right: parent.right; rightMargin: 20 } y: 4; height: 24; text: "-" + w.zeit(f.dauer - Math.floor(bahn.jetzt * f.dauer)); font.pixelSize: 14; font.weight: 500 }
             HoverHandler { id: unten }
             MouseArea { anchors.fill: parent; hoverEnabled: true; onPositionChanged: w.zeig(); onWheel: r => w.lauter(r.angleDelta.y > 0 ? 5 : -5) }
             Item {
                 id: bahn
-                x: 84; y: 14; width: parent.width - 168; height: 24
+                readonly property real rand: leiste.zeiten ? 20 + Math.max(zv.implicitWidth, zr2.implicitWidth) + 14 : 20
+                x: rand; y: 4; width: parent.width - 2 * rand; height: 24
                 readonly property real wo: Math.max(0, Math.min(1, ziehen.mouseX / width))
                 readonly property real jetzt: ziehen.pressed ? wo : f.dauer ? Math.min(1, f.pos / f.dauer) : 0
                 readonly property bool heiss: ziehen.containsMouse || ziehen.pressed
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: bahn.heiss ? 8 : 5; radius: 4; color: Stil.linie }
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: f.dauer ? parent.width * Math.min(1, f.geladen / f.dauer) : 0; height: bahn.heiss ? 8 : 5; radius: 4; color: Qt.rgba(1, 1, 1, .2) }
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * bahn.jetzt; height: bahn.heiss ? 8 : 5; radius: 4; color: Stil.akzent }
-                Rectangle { x: parent.width * bahn.jetzt - 8; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; radius: 8; color: "white"; scale: bahn.heiss ? 1.15 : .8; Behavior on scale { NumberAnimation { duration: Stil.kurz } } }
-                Rectangle { visible: bahn.heiss && f.dauer > 0; x: parent.width * bahn.wo - width / 2; y: -44; width: 74; height: 30; radius: 15; color: Qt.rgba(.07, .08, .11, .95); Wort { anchors.centerIn: parent; text: w.zeit(bahn.wo * f.dauer); font.pixelSize: 14; font.weight: 600 } }
+                readonly property real dick: heiss ? 7 : 4
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: bahn.dick; radius: 4; color: Qt.rgba(1, 1, 1, .26) }
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: f.dauer ? parent.width * Math.min(1, f.geladen / f.dauer) : 0; height: bahn.dick; radius: 4; color: Qt.rgba(1, 1, 1, .26) }
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width * bahn.jetzt; height: bahn.dick; radius: 4; color: Stil.akzent }
+                Rectangle { x: parent.width * bahn.jetzt - 8; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; radius: 8; color: "white"; scale: bahn.heiss ? 1 : .7; Behavior on scale { NumberAnimation { duration: Stil.kurz } } }
+                Rectangle { visible: bahn.heiss && f.dauer > 0; x: Math.max(0, Math.min(parent.width - width, parent.width * bahn.wo - width / 2)); y: -32; width: 74; height: 28; radius: 14; color: Qt.rgba(.07, .08, .11, .9); Wort { anchors.centerIn: parent; text: w.zeit(bahn.wo * f.dauer); font.pixelSize: 14; font.weight: 600 } }
                 MouseArea { id: ziehen; anchors { fill: parent; topMargin: -4; bottomMargin: -4 } hoverEnabled: true; onPositionChanged: w.zeig(); onReleased: { f.pos = bahn.wo * f.dauer; w.zeig(); } }
             }
-            Wort { x: 22; y: 14; height: 24; text: w.zeit(bahn.jetzt * f.dauer); font.pixelSize: 13; font.weight: 600 }
-            Wort { anchors { right: parent.right; rightMargin: 22 } y: 14; height: 24; text: w.zeit(f.dauer); font.pixelSize: 13; color: Stil.matt }
             Row {
-                x: 16; y: 48; spacing: 6
-                Knopf { n: f.stumm || !f.ton ? "volume-off" : "volume-high"; leer: true; hoch: 42; onKlick: f.stumm = !f.stumm }
+                x: 16; y: 32; spacing: 4
+                Knopf { visible: !leiste.eng && w.stelle > 0; n: "skip-previous"; leer: true; hoch: 44; onKlick: w.weiter(-1) }
+                Item { width: 46; height: 44; scale: mp.pressed ? .92 : 1; Behavior on scale { NumberAnimation { duration: Stil.kurz } } Rectangle { anchors.centerIn: parent; width: 44; height: 44; radius: 22; color: Qt.rgba(1, 1, 1, mp.containsMouse ? .2 : 0) } Bild { anchors.centerIn: parent; gr: 34; n: f.ende ? "replay" : f.pause ? "play" : "pause" } MouseArea { id: mp; anchors.fill: parent; hoverEnabled: true; onClicked: w.spiel() } }
+                Knopf { visible: w.folgt; n: "skip-next"; leer: true; hoch: 44; onKlick: w.weiter(1) }
+                Knopf { visible: !leiste.eng; n: "rewind-10"; leer: true; hoch: 44; onKlick: f.springe(-10) }
+                Knopf { visible: !leiste.eng; n: "fast-forward-10"; leer: true; hoch: 44; onKlick: f.springe(10) }
+                Knopf { n: f.stumm || !f.ton ? "volume-off" : "volume-high"; leer: true; hoch: 44; onKlick: f.stumm = !f.stumm }
                 Item {
                     visible: !leiste.eng
-                    width: 92; height: 42
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 5; radius: 3; color: Stil.linie; Rectangle { width: f.stumm ? 0 : parent.width * f.ton / 100; height: 5; radius: 3; color: "white" } }
+                    width: 92; height: 44
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 4; radius: 2; color: Qt.rgba(1, 1, 1, .3); Rectangle { width: f.stumm ? 0 : parent.width * f.ton / 100; height: 4; radius: 2; color: "white" } }
                     Rectangle { x: (f.stumm ? 0 : parent.width * f.ton / 100) - 6; anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: 6; color: "white" }
                     MouseArea { anchors.fill: parent; function setz(m) { f.stumm = false; f.ton = Math.max(0, Math.min(100, m.x / width * 100)); } onPressed: m => setz(m); onPositionChanged: m => setz(m) }
                 }
             }
             Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 41; spacing: 12
-                Knopf { n: "rewind-10"; leer: true; hoch: 44; anchors.verticalCenter: parent.verticalCenter; onKlick: f.springe(-10) }
-                Rectangle { width: 54; height: 54; radius: 27; color: "white"; scale: mp.pressed ? .94 : 1; Bild { anchors.centerIn: parent; gr: 30; farbe: "#10131a"; n: f.ende ? "replay" : f.pause ? "play" : "pause" } MouseArea { id: mp; anchors.fill: parent; onClicked: w.spiel() } }
-                Knopf { n: "fast-forward-10"; leer: true; hoch: 44; anchors.verticalCenter: parent.verticalCenter; onKlick: f.springe(10) }
-            }
-            Row {
                 anchors { right: parent.right; rightMargin: 16 }
-                y: 48; spacing: 2
-                Knopf { visible: !leiste.eng && w.stelle >= 0 && w.stelle < w.liste.length - 1; n: "skip-next"; leer: true; hoch: 42; onKlick: w.weiter(1) }
-                Knopf { visible: !leiste.eng && w.unterTitel.length > 0; n: w.untAn ? "closed-caption" : "closed-caption-outline"; leer: true; hoch: 42; onKlick: w.unt() }
-                Knopf { n: "cog-outline"; leer: w.tafel !== "mehr"; hoch: 42; onKlick: w.tafel = w.tafel === "mehr" ? "" : "mehr" }
-                Knopf { visible: !leiste.eng; n: w.wirt.fuellt ? "arrow-collapse-all" : "fit-to-page-outline"; leer: true; hoch: 42; onKlick: w.wirt.fenster() }
-                Knopf { n: w.wirt.voll ? "fullscreen-exit" : "fullscreen"; leer: true; hoch: 42; onKlick: w.wirt.bildschirm() }
+                y: 32; spacing: 4
+                Item { visible: w.liste.length > 1 || w.schlange.length > 0; width: 44; height: 44
+                    Knopf { anchors.fill: parent; n: "playlist-play"; leer: w.tafel !== "liste"; onKlick: w.tafel = w.tafel === "liste" ? "" : "liste" }
+                    Rectangle { visible: w.schlange.length > 0; anchors { right: parent.right; top: parent.top } width: Math.max(18, zl.implicitWidth + 10); height: 18; radius: 9; color: Stil.akzent; Wort { id: zl; anchors.centerIn: parent; text: w.schlange.length; font.pixelSize: 11; font.weight: 700; color: Stil.aufAkzent } } }
+                Knopf { visible: !leiste.eng && w.unterTitel.length > 0; n: w.untAn ? "closed-caption" : "closed-caption-outline"; leer: true; hoch: 44; onKlick: w.unt() }
+                Knopf { n: "cog-outline"; leer: w.tafel !== "mehr"; hoch: 44; onKlick: w.tafel = w.tafel === "mehr" ? "" : "mehr" }
+                Knopf { visible: w.eingebettet; n: "picture-in-picture-bottom-right"; leer: true; hoch: 44; onKlick: w.wirt.klein_() }
+                Knopf { visible: !leiste.eng; n: w.wirt.fuellt ? "arrow-collapse-all" : "fit-to-page-outline"; leer: true; hoch: 44; onKlick: w.wirt.fenster() }
+                Knopf { n: w.wirt.voll ? "fullscreen-exit" : "fullscreen"; leer: true; hoch: 44; onKlick: w.wirt.bildschirm() }
             }
         }
+    }
+
+    // ---------- Kleines Bild: nur das Nötigste
+    Item {
+        anchors.fill: parent
+        visible: w.mini
+        HoverHandler { id: mh }
+        Item {
+            anchors.fill: parent
+            opacity: mh.hovered || f.pause || f.ende ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Stil.kurz } }
+            Rectangle { anchors.fill: parent; radius: 18; color: Qt.rgba(0, 0, 0, .42) }
+            Wort { x: 14; y: 6; height: 36; width: parent.width - 110; text: w.name; font.pixelSize: 13; font.weight: 600 }
+            Row { anchors { right: parent.right; top: parent.top; margins: 6 } Knopf { n: "arrow-expand"; leer: true; hoch: 36; onKlick: w.wirt.gross_() } Knopf { n: "close"; leer: true; hoch: 36; onKlick: w.wirt.schliessen() } }
+            Row { anchors.centerIn: parent; spacing: 6
+                Knopf { visible: w.stelle > 0; n: "skip-previous"; leer: true; hoch: 42; anchors.verticalCenter: parent.verticalCenter; onKlick: w.weiter(-1) }
+                Knopf { n: f.ende ? "replay" : f.pause ? "play" : "pause"; leer: true; hoch: 52; anchors.verticalCenter: parent.verticalCenter; onKlick: w.spiel() }
+                Knopf { visible: w.folgt; n: "skip-next"; leer: true; hoch: 42; anchors.verticalCenter: parent.verticalCenter; onKlick: w.weiter(1) } }
+            Wort { x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 8; height: 24; text: w.zeit(f.pos) + " / " + w.zeit(f.dauer); font.pixelSize: 12 }
+            Wort { visible: w.schlange.length > 0; anchors { right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 8 } height: 24; text: w.schlange.length + " in der Warteschlange"; font.pixelSize: 12 }
+        }
+        Rectangle { anchors.bottom: parent.bottom; x: 12; width: parent.width - 24; height: 3; radius: 2; color: Qt.rgba(1, 1, 1, .26); Rectangle { height: 3; radius: 2; color: Stil.akzent; width: f.dauer ? parent.width * Math.min(1, f.pos / f.dauer) : 0 } }
     }
 
     // ---------- Zahnrad: Spuren, Tempo, Wiederholen
     Rectangle {
         visible: opacity > 0
-        opacity: w.tafel === "mehr" ? 1 : 0
+        opacity: w.tafel === "mehr" && !w.mini ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Stil.kurz } }
-        x: leiste.x + leiste.width - width
+        x: parent.width - width - 20
         y: leiste.y - height - 10
         width: 300
         height: Math.min(spalte.height + 24, leiste.y - 90)
@@ -235,33 +273,65 @@ Item {
                 }
                 Item { width: 1; height: 8 }
                 Zeile { text: "Wiederholen"; da: f.wiederholen; onKlick: f.wiederholen = !f.wiederholen }
-                Zeile { visible: w.liste.length > 1; text: w.nurTon ? "Musik in diesem Ordner" : "Videos in diesem Ordner"; onKlick: w.tafel = "liste" }
+                Zeile { visible: w.liste.length > 1 || w.schlange.length > 0; text: "Warteschlange"; onKlick: w.tafel = "liste" }
                 Titel { text: f.technik }
             }
         }
     }
-    // ---------- Liste: die übrigen Videos im Ordner, sonst eingeklappt
+    // ---------- Warteschlange, darunter der Rest des Ordners. Sonst eingeklappt
     Rectangle {
-        anchors { top: parent.top; bottom: parent.bottom; right: parent.right; topMargin: 72; bottomMargin: f.quelle ? 138 : 20; rightMargin: w.tafel === "liste" ? 20 : -width - 10 }
+        id: kasten
+        visible: !w.mini && anchors.rightMargin > -width
+        anchors { top: parent.top; bottom: parent.bottom; right: parent.right; topMargin: 66; bottomMargin: f.quelle ? 96 : 20; rightMargin: w.tafel === "liste" ? 20 : -width - 10 }
         Behavior on anchors.rightMargin { NumberAnimation { duration: Stil.lang; easing.type: Easing.OutCubic } }
-        width: Math.min(340, parent.width - 40)
+        width: Math.min(370, parent.width - 40)
         radius: 26
         color: Qt.rgba(.07, .08, .11, .93)
+        property int griff: -1      // diese Zeile der Warteschlange wird gerade verschoben
+        property int ziel: -1
+        readonly property var zeilen: {
+            const alle = w.liste.map((x, i) => ({name: x.name, i}));
+            if (!w.schlange.length || w.stelle < 0) return alle.length ? [{kopf: w.stelle < 0 ? "In diesem Ordner" : "Wiedergabe"}].concat(alle) : [];
+            const rest = alle.slice(w.stelle + 1);
+            return [{kopf: "Läuft gerade"}, alle[w.stelle], {kopf: "Warteschlange", leeren: true}].concat(w.schlange.map((x, i) => ({name: x.name, q: i})), rest.length ? [{kopf: "Danach"}].concat(rest) : []);
+        }
         MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: {} }
         ListView {
+            id: lv
             anchors { fill: parent; margins: 10 }
             clip: true
-            model: w.liste
+            model: kasten.zeilen
             boundsBehavior: Flickable.StopAtBounds
-            currentIndex: w.stelle
-            delegate: Rectangle {
-                width: ListView.view.width; height: 44; radius: 18
-                color: index === w.stelle ? Qt.rgba(1, 1, 1, .16) : ml.containsMouse ? Qt.rgba(1, 1, 1, .08) : "transparent"
-                Bild { x: 12; anchors.verticalCenter: parent.verticalCenter; n: index === w.stelle ? "play" : "movie-open-outline"; gr: 20; farbe: index === w.stelle ? Stil.akzent : Stil.matt }
-                Wort { x: 44; width: parent.width - 56; height: 44; text: modelData.name; font.pixelSize: 14; font.weight: index === w.stelle ? 600 : 400 }
-                MouseArea { id: ml; anchors.fill: parent; hoverEnabled: true; onClicked: w.oeffne(w.liste, index) }
+            interactive: kasten.griff < 0
+            delegate: Item {
+                id: zl2
+                readonly property var d: modelData
+                readonly property bool kopf: !!d.kopf
+                readonly property bool inQ: d.q !== undefined
+                readonly property bool jetzt: !kopf && !inQ && d.i === w.stelle
+                width: lv.width; height: kopf ? 38 : 44
+                opacity: inQ && kasten.griff === d.q ? .5 : 1
+                Wort { visible: zl2.kopf; x: 12; height: 38; text: zl2.d.kopf || ""; font.pixelSize: 13; font.weight: 700; color: Stil.matt }
+                Knopf { visible: !!zl2.d.leeren; anchors { right: parent.right; verticalCenter: parent.verticalCenter } leer: true; hoch: 30; text: "Leeren"; onKlick: w.schlange = [] }
+                Rectangle {
+                    visible: !zl2.kopf
+                    anchors.fill: parent; radius: 18
+                    color: zl2.jetzt ? Qt.rgba(1, 1, 1, .16) : zh.hovered ? Qt.rgba(1, 1, 1, .08) : "transparent"
+                    HoverHandler { id: zh }
+                    Bild { x: 12; anchors.verticalCenter: parent.verticalCenter; n: zl2.jetzt ? "play" : zl2.inQ ? "drag-vertical" : "movie-open-outline"; gr: 20; farbe: zl2.jetzt ? Stil.akzent : Stil.matt }
+                    Wort { x: 44; width: parent.width - (zh.hovered ? 90 : 56); height: 44; text: zl2.d.name || ""; font.pixelSize: 14; font.weight: zl2.jetzt ? 600 : 400 }
+                    MouseArea { anchors.fill: parent; onClicked: zl2.inQ ? w.zieheVor(zl2.d.q) : w.oeffne(w.liste, zl2.d.i) }
+                    MouseArea {   // am Griff verschieben
+                        enabled: zl2.inQ; visible: enabled; width: 40; height: parent.height; cursorShape: Qt.SizeVerCursor; preventStealing: true
+                        onPressed: { kasten.griff = zl2.d.q; kasten.ziel = zl2.d.q; }
+                        onPositionChanged: m => { const y = mapToItem(lv.contentItem, 0, m.y).y - 120; kasten.ziel = Math.max(0, Math.min(w.schlange.length - 1, Math.floor(y / 44))); }
+                        onReleased: { const a = kasten.griff, b = kasten.ziel; kasten.griff = -1; if (a >= 0 && a !== b) Qt.callLater(w.ruecke, a, b); }
+                        onCanceled: kasten.griff = -1
+                    }
+                    Knopf { visible: zh.hovered && !zl2.jetzt; anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } leer: true; hoch: 36; n: zl2.inQ ? "close" : "playlist-plus"; onKlick: zl2.inQ ? Qt.callLater(w.streiche, zl2.d.q) : Qt.callLater(w.reihe, [w.liste[zl2.d.i]], false) }
+                }
+                Rectangle { visible: zl2.inQ && kasten.griff >= 0 && kasten.ziel === zl2.d.q && kasten.griff !== zl2.d.q; width: parent.width; height: 3; radius: 2; color: Stil.akzent; y: kasten.ziel > kasten.griff ? parent.height - 2 : -1 }
             }
         }
     }
-
 }

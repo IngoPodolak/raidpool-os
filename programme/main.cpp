@@ -9,6 +9,8 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlExpression>
+#include <QTimer>
 #include <QQuickWindow>
 #include <QStandardPaths>
 #include <QUrl>
@@ -26,6 +28,7 @@ int main(int argc, char **argv) {
     app.setFont(QFont("Roboto"));
     qmlRegisterType<Film>("RAIDPool", 1, 0, "Film");
     qmlRegisterType<Ordner>("RAIDPool", 1, 0, "Ordner");
+    qmlRegisterType<Reihen>("RAIDPool", 1, 0, "Reihen");
     QQmlApplicationEngine e;
     e.addImageProvider("mdi", new Zeichen);
     e.rootContext()->setContextProperty("dienst", Dienst::ich());
@@ -34,6 +37,24 @@ int main(int argc, char **argv) {
     e.rootContext()->setContextProperty("start", [&] { QStringList l; for (int i = 2; i < a.size(); ++i) if (!a[i].startsWith("--")) l << (a[i].startsWith("file://") ? QUrl(a[i]).toLocalFile() : a[i]); return l.value(0); }());
     e.load(player ? QUrl("qrc:/qml/Player.qml") : dokument ? QUrl("qrc:/qml/Dokument.qml") : QUrl("qrc:/qml/Dateien.qml"));
     if (e.rootObjects().isEmpty()) return 1;
+    // Nur für Tests: Anweisungen aus einer Datei ausführen und das Ergebnis danebenlegen
+    if (const QString f = qEnvironmentVariable("RAIDPOOL_PROBE"); !f.isEmpty()) {
+        auto *t = new QTimer(&app);
+        QObject::connect(t, &QTimer::timeout, &app, [f, &e] {
+            QFile q(f);
+            if (!q.open(QFile::ReadOnly)) return;
+            const QString c = QString::fromUtf8(q.readAll());
+            q.remove();
+            auto *w = e.rootObjects().first();
+            QQmlExpression x(qmlContext(w), w, c);
+            const QVariant r = x.evaluate();
+            QFile o(f + ".aus.neu");
+            if (o.open(QFile::WriteOnly)) o.write((x.hasError() ? "FEHLER " + x.error().toString() : r.toString()).toUtf8());
+            o.close();
+            QFile::rename(f + ".aus.neu", f + ".aus");
+        });
+        t->start(60);
+    }
     if (qEnvironmentVariableIsSet("RAIDPOOL_MESSEN")) {
         auto *w = qobject_cast<QQuickWindow *>(e.rootObjects().first());
         QObject::connect(w, &QQuickWindow::frameSwapped, &app, [&uhr] { static bool da = false; if (!da) { da = true; fprintf(stderr, "erstes Bild nach %lld ms\n", uhr.elapsed()); } });

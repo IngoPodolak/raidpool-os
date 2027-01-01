@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tarfile
 import threading
 import time
 import urllib.parse
@@ -21,7 +20,9 @@ from raidpool_linux.conn import load_json, save_json  # noqa: E402
 from raidpool_linux.host import OPEN_DIR, Host, path_to_target  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import archiv  # noqa: E402
 import betrachter  # noqa: E402
+import merkmale  # noqa: E402
 
 # Öffnen mit dem gewählten Programm statt immer mit dem Standard
 desktop.open_with_system = lambda f: betrachter.starten(f, betrachter.MIT.pop(f, ""))
@@ -104,76 +105,36 @@ def base(i):
     return i["path"].rstrip("/").rsplit("/", 1)[-1]
 
 
-def pack(root, path, names, name):
-    """Ausgewähltes in eine Zip-Datei packen."""
-    d = localfs.resolve(root, path)[1]
-    out = localfs.unique(os.path.join(d, localfs.clean(name)))
-    src = [os.path.join(d, localfs.clean(n)) for n in names]
-    job = jobs.Job("zip", os.path.basename(out), dest=os.path.basename(d))
-
-    def run(j):
-        files = [f for s in src for f in localfs._walk_local(s)]
-        j.total, j.total_files = sum(os.path.getsize(f) for f in files), len(files)
-        tmp = out + ".rp-part"
-        try:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as z:
-                for s in src:
-                    if os.path.isdir(s) and not os.listdir(s):
-                        z.write(s, os.path.basename(s) + "/")
-                for f in files:
-                    with open(f, "rb") as a, z.open(zipfile.ZipInfo.from_file(f, os.path.relpath(f, d)), "w", force_zip64=True) as b:
-                        while chunk := a.read(1 << 20):
-                            b.write(chunk)
-                            j.add(len(chunk))
-                    j.file_done()
-            os.replace(tmp, out)
-        finally:
-            if os.path.exists(tmp):
-                os.remove(tmp)
-        STATE.bump(files=True)
-    job.run(run)
-    return {"ok": True, "local": job.id, "name": os.path.basename(out)}
+# ---------- Aufträge dieses Geräts lassen sich anhalten
+_add, _public = jobs.Job.add, jobs.Job.public
 
 
-def unpack(root, path):
-    """Archiv in einen neuen Ordner daneben entpacken. Einträge, die nach außen zeigen, werden nicht angenommen."""
-    f = localfs.resolve(root, path)[1]
-    stem = os.path.basename(f)
-    for e in (".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".zip", ".tar", ".7z", ".rar"):
-        if stem.lower().endswith(e):
-            stem = stem[:-len(e)]
-            break
-    out = localfs.unique(os.path.join(os.path.dirname(f), stem or "Archiv"))
-    job = jobs.Job("extract", os.path.basename(f), dest=os.path.basename(out))
+def add(self, n):
+    while getattr(self, "halt", False) and not self.cancel:
+        time.sleep(.2)
+    _add(self, n)
 
-    def run(j):
-        os.mkdir(out)
-        try:
-            if zipfile.is_zipfile(f):
-                with zipfile.ZipFile(f) as z:
-                    l = z.infolist()
-                    j.total, j.total_files = sum(x.file_size for x in l), len(l)
-                    for x in l:
-                        z.extract(x, out)
-                        j.add(x.file_size)
-                        j.file_done()
-            elif tarfile.is_tarfile(f):
-                with tarfile.open(f) as t:
-                    t.extractall(out, filter="data")
-            else:
-                tool = shutil.which("7z") or shutil.which("7za") or shutil.which("bsdtar")
-                if not tool:
-                    raise ValueError("Für dieses Format fehlt das Programm 7-Zip")
-                c = [tool, "-xf", f, "-C", out] if tool.endswith("bsdtar") else [tool, "x", "-y", "-p-", "-o" + out, "--", f]
-                if subprocess.run(c, capture_output=True, stdin=subprocess.DEVNULL, check=False).returncode:
-                    raise ValueError("Das Archiv ist beschädigt oder mit einem Passwort geschützt")
-        except Exception:
-            shutil.rmtree(out, ignore_errors=True)
-            raise
-        finally:
-            STATE.bump(files=True)
-    job.run(run)
-    return {"ok": True, "local": job.id, "name": os.path.basename(out)}
+
+def public(self):
+    d = _public(self)
+    if getattr(self, "halt", False) and d["state"] == "läuft":
+        d.update(state="pausiert", speed=0)
+    return d
+
+
+jobs.Job.add, jobs.Job.public = add, public
+ZURUECK = {}   # Auftrag → wie er sich zurücknehmen lässt
+
+
+def frisch():
+    STATE.bump(files=True)
+
+
+def melde(d, jid):
+    """Zurücknehmen merken, die letzten hundert reichen."""
+    ZURUECK[jid] = d
+    for k in list(ZURUECK)[:-100]:
+        del ZURUECK[k]
 
 
 class Handler(httpd.Handler):
@@ -187,6 +148,8 @@ class Handler(httpd.Handler):
         try:
             b = json.loads(self._body() or b"{}") if method == "POST" else {}
             return self._json(200, self.extra(method, u.path[3:], q, b))
+        except archiv.Kennwort as e:
+            return self._json(400, {"error": str(e), "kennwort": True})
         except (BrokenPipeError, ConnectionResetError):
             return None
         except ConnectionError:
@@ -200,7 +163,7 @@ class Handler(httpd.Handler):
             busy = any(j["state"] not in DONE for j in A.all_jobs())
             rev = STATE.wait(int(q.get("seit") or 0), 1 if busy else 25)
             A.fresh()
-            return {"rev": rev, "dateien": STATE.files, "online": bool(S.resolve()), "gekoppelt": A.s.paired, "server": A.s.get("server") or "Server", "jobs": A.all_jobs(), "meldungen": [m for m in A.ui.notes if time.time() - m[0] < 30]}
+            return {"rev": rev, "dateien": STATE.files, "online": bool(S.resolve()), "gekoppelt": A.s.paired, "server": A.s.get("server") or "Server", "jobs": A.all_jobs(), "verlauf": [{**x, "zurueck": i in ZURUECK and x["state"] == "fertig"} for i, x in reversed(list(A.verlauf.items()))], "meldungen": [m for m in A.ui.notes if time.time() - m[0] < 30]}
         if p == "orte":
             return {**self._roots(), "favoriten": load_json(MINE, {}).get("favoriten", [])}
         if p == "merken" and method == "POST":
@@ -241,6 +204,7 @@ class Handler(httpd.Handler):
             return S.json("POST", "/api/fm/cancel", {"id": b["id"]})
         if p == "aufraeumen" and method == "POST":
             jobs.clear_done()
+            A.verlauf.clear()
             if S.resolve():
                 S.json("POST", "/api/fm/clear_done", {})
             STATE.bump()
@@ -275,11 +239,114 @@ class Handler(httpd.Handler):
             localfs.trash_restore(list(ids.values()))
             STATE.bump(files=True)
             return {"ok": True}
-        if p in ("packen", "entpacken") and method == "POST":
+        if p == "packen" and method == "POST":
             if localfs.is_local(b["root"]):
-                return pack(b["root"], b.get("path", ""), b["names"], b["name"]) if p == "packen" else unpack(b["root"], b["path"])
-            return S.json("POST", "/api/fm/compress" if p == "packen" else "/api/fm/extract", b, timeout=600)
+                return archiv.pack(b["root"], b.get("path", ""), b["names"], b["name"], b.get("format", "zip"), b.get("password") or "", frisch)
+            return self.lang("zip", b["name"], lambda: S.json("POST", "/api/fm/compress", b, timeout=7200))
+        if p == "entpacken" and method == "POST":
+            return self.entpacke(b)
+        if p == "anhalten" and method == "POST":
+            an = bool(b.get("an"))
+            for j in jobs.JOBS.values():
+                if b.get("alle") or j.id == b.get("id"):
+                    j.halt = an
+            if S.resolve() and (b.get("alle") or not str(b.get("id")).startswith("L")):
+                S.json("POST", "/api/fm/pause", {"all": True, "on": an} if b.get("alle") else {"id": b["id"], "on": an})
+            NEU.set()
+            STATE.bump()
+            return {"ok": True}
+        if p == "zuruecknehmen" and method == "POST":
+            return self.nimm_zurueck(str(b["id"]))
+        if p == "merkmale":
+            return self.merkmale(q)
+        if p == "sammlung":   # Fotos oder Medien eines Ordners und aller darunter, mit Aufnahmedatum
+            d = localfs.media(q["root"], q.get("path", ""), True, q.get("kinds"))
+            top = localfs.resolve(q["root"], "")[1]
+            m, fehlt = merkmale.von([(x["path"], os.path.join(top, x["path"])) for x in d["items"]], STATE.bump)
+            for x in d["items"]:
+                x.update({("duration" if k == "dur" else k): v for k, v in m.get(x["path"], {}).items()})
+            return {**d, "pending": int(fehlt)}
+        if p == "auswerfen" and method == "POST":
+            r = subprocess.run(["gio", "mount", "-u", localfs.resolve(b["root"], "")[1]], capture_output=True, text=True, check=False, timeout=60)
+            if r.returncode:
+                raise ValueError("Das Laufwerk wird noch benutzt" if "busy" in r.stderr else r.stderr.strip()[-200:] or "Auswerfen hat nicht geklappt")
+            frisch()
+            return {"ok": True}
+        if p == "links":
+            d = S.json("GET", "/api/links")
+            return {"links": [x for x in d.get("links") or [] if f"pool:{x.get('pool')}" == q["root"] and x.get("path", "") == q.get("path", "")], "tage": (d.get("cfg") or {}).get("default_days") or 0}
+        if p == "link" and method == "POST":
+            return S.json("POST", "/api/links/delete", {"id": b["weg"]}) if b.get("weg") else S.json("POST", "/api/links/create", b)
         raise ValueError("Das kennt der Dateidienst nicht")
+
+    def lang(self, kind, name, f):
+        """Arbeit des Servers, die erst am Ende antwortet, als Auftrag zeigen."""
+        job = jobs.Job(kind, name, dest="Server")
+
+        def run(_j):
+            try:
+                f()
+            finally:
+                frisch()
+        job.run(run)
+        return {"ok": True, "local": job.id}
+
+    def entpacke(self, b):
+        S, mode = self.A.server, b.get("mode") or "folder"
+        ziel, pw = b.get("dest") or {}, b.get("password") or ""
+        if localfs.is_local(b["root"]) and (mode != "to" or localfs.is_local(ziel.get("root"))):
+            return archiv.unpack(b["root"], b["path"], mode, localfs.resolve(ziel["root"], ziel.get("path", ""))[1] if mode == "to" else "", pw, frisch)
+        if localfs.is_local(b["root"]) or mode == "to" and localfs.is_local(ziel.get("root")):
+            raise ValueError("Archiv und Ziel müssen beide auf dem Laptop oder beide auf dem Server liegen")
+        r = S.json("POST", "/api/fm/extract", {"root": b["root"], "path": b["path"], "mode": mode, "password": pw or None, "dest_root": ziel.get("root"), "dest_path": ziel.get("path")}, timeout=7200)
+        if r.get("need_password") or r.get("password"):
+            raise archiv.Kennwort(falsch=bool(pw))
+        frisch()
+        return r
+
+    def merkmale(self, q):
+        """Aufnahmedatum, Abmessungen und so weiter für die Dateien eines Ordners."""
+        root, path = q["root"], q.get("path", "")
+        if not localfs.is_local(root):
+            return self.A.server.json("GET", "/api/fm/meta?" + urllib.parse.urlencode({"root": root, "path": path, "want": q.get("want", "media")}))
+        d = localfs.resolve(root, path)[1]
+        out, fehlt = merkmale.von([(n, os.path.join(d, n)) for n in sorted(os.listdir(d)) if not n.startswith(".")], frisch)
+        return {"items": out, "pending": int(fehlt)}
+
+    def nimm_zurueck(self, jid):
+        S, d = self.A.server, ZURUECK.get(jid)
+        if not d:
+            raise ValueError("Das lässt sich nicht mehr zurücknehmen")
+        if next((j["state"] for j in self.A.all_jobs() if j["id"] == jid), "") in ("läuft", "wartet", "pausiert"):
+            raise ValueError("Das läuft noch. Nimm es zurück, wenn es fertig ist")
+        if d["op"] == "server":
+            r = S.json("POST", "/api/fm/undo", {"id": jid})
+        elif d["op"] == "copy":   # die Kopien in den Papierkorb
+            for root, paths in gruppen([z for _q, z in d["paare"]]).items():
+                if localfs.is_local(root[0]):
+                    localfs.delete(root[0], [x for x in paths if os.path.lexists(localfs.resolve(root[0], x, False)[1])])
+                else:
+                    S.json("POST", "/api/fm/delete", {"root": root[0], "paths": paths})
+            r = {"ok": True}
+        else:   # zurück an den alten Platz, auch unter dem alten Namen
+            fern = []
+            for (qr, qp), (zr, zp) in d["paare"]:
+                if localfs.is_local(qr) and localfs.is_local(zr):
+                    a, z = localfs.resolve(zr, zp, False)[1], localfs.resolve(qr, qp, False)[1]
+                    if not os.path.lexists(a):
+                        raise ValueError(f"„{os.path.basename(zp)}“ liegt nicht mehr dort")
+                    if os.path.lexists(z):
+                        raise ValueError("Am alten Platz liegt schon etwas mit diesem Namen")
+                    os.makedirs(os.path.dirname(z), exist_ok=True)
+                    shutil.move(a, z)
+                else:
+                    fern.append(((qr, qp.rpartition("/")[0]), {"root": zr, "path": zp}))
+            for ziel in dict.fromkeys(z for z, _i in fern):
+                self.move({"op": "move", "items": [i for z, i in fern if z == ziel], "dest": {"root": ziel[0], "path": ziel[1]}, "conflict": "rename", "still": True})
+            r = {"ok": True}
+        ZURUECK.pop(jid, None)
+        frisch()
+        return r
 
     def move(self, b):
         """Kopieren und Verschieben. Wer Dateien aus einem anderen Programm bringt, nennt ihren echten Pfad („datei“)."""
@@ -313,12 +380,45 @@ class Handler(httpd.Handler):
             conflict = "rename"
         d = {"op": b["op"], "items": items, "dest": dest, "conflict": conflict}
         if here or localfs.is_local(dest["root"]):
+            paare = self.paare(items, dest, conflict) if not b.get("still") else []
             r = localfs.transfer(A.server, d)
+            if r.get("local") and paare:
+                melde({"op": b["op"], "paare": paare}, r["local"])
+                r["zurueck"] = r["local"]
         else:
             r = A.server.json("POST", "/api/fm/transfer", d)
+            if r.get("job") and not b.get("still"):
+                melde({"op": "server"}, r["job"])
+                r["zurueck"] = r["job"]
         NEU.set()
         STATE.bump()
         return r
+
+
+    def paare(self, items, dest, conflict):
+        """Woher und wohin, zum Zurücknehmen. Was etwas ersetzt, lässt sich nicht zurücknehmen und fehlt darum."""
+        out, neu = [], set()
+        hier = localfs.is_local(dest["root"])
+        d = localfs.resolve(dest["root"], dest["path"])[1] if hier else ""
+        da = set(os.listdir(d)) if hier else set(taken(self.A.server, dest, [base(i) for i in items])) if conflict != "ask" else set()
+        for i in items:
+            n = base(i)
+            if n in da | neu:
+                if conflict != "rename" or not hier:
+                    continue
+                n = os.path.basename(localfs.unique(os.path.join(d, n)))
+                if n in neu:
+                    continue
+            neu.add(n)
+            out.append(((i["root"], i["path"]), (dest["root"], f"{dest['path']}/{n}".strip("/"))))
+        return out
+
+
+def gruppen(l):
+    g = {}
+    for root, path in l:
+        g.setdefault((root,), []).append(path)
+    return g
 
 
 class App(httpd.App):
@@ -330,7 +430,7 @@ class App(httpd.App):
         srv = ThreadingHTTPServer(("127.0.0.1", port), H)
         srv.daemon_threads = True
         self.port = srv.server_address[1]
-        self.ui, self.seen, self.far, self.was = Ui(), {}, [], {}
+        self.ui, self.seen, self.far, self.was, self.verlauf = Ui(), {}, [], {}, {}
         self.host = Host(self, self.ui)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         return self
@@ -349,7 +449,13 @@ class App(httpd.App):
                     self.server.failed()
 
     def all_jobs(self):
-        return [{**j, "wo": "laptop"} for j in jobs.snapshot()] + self.far
+        l = [{**j, "wo": "laptop"} for j in jobs.snapshot()] + self.far
+        for j in l:   # Fertiges verschwindet nach ein paar Sekunden, im Verlauf bleibt es stehen
+            if j["state"] in DONE and j["kind"] != "open":
+                self.verlauf.setdefault(j["id"], {**j, "speed": 0, "t": time.time()})
+        for k in list(self.verlauf)[:-30]:
+            del self.verlauf[k]
+        return l
 
     def watch(self):
         """Aufträge des Servers holen und fertige melden, damit die Ordner sich auffrischen."""

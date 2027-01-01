@@ -106,7 +106,8 @@ void Dienst::warte() {
         m_server = o["server"].toString();
         if (anders) { emit stand(); ladeOrte(); }
         const auto l = o["jobs"].toArray().toVariantList();
-        if (l != m_auftraege) { m_auftraege = l; emit auftraegeNeu(); }
+        const auto v = o["verlauf"].toArray().toVariantList();
+        if (l != m_auftraege || v != m_verlauf) { m_auftraege = l; m_verlauf = v; emit auftraegeNeu(); }
         const int d = o["dateien"].toInt();
         if (d != m_dateien) { const bool erst = !m_dateien; m_dateien = d; if (!erst) { emit dateienNeu(); ladeOrte(); } }
         for (const auto &x : o["meldungen"].toArray()) {

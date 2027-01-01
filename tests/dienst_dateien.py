@@ -99,6 +99,63 @@ try:
     call("/x/entpacken", {"root": "local:documents", "path": "boese.zip"})
     time.sleep(1)
     is_("Archiv schreibt nie nach außen", not (H / "raus.txt").exists() and not (T / "raus.txt").exists())
+    # Zurücknehmen
+    D = H / "Dokumente"
+    (D / "r").mkdir()
+    (D / "x.txt").write_text("x")
+    (D / "r/x.txt").write_text("schon da")
+    t = {"items": [{"root": "local:documents", "path": "x.txt"}], "dest": {"root": "local:documents", "path": "r"}, "conflict": "rename"}
+    r = call("/x/uebertragen", {**t, "op": "move"})
+    is_("Verschoben unter neuem Namen", soon((D / "r/x (2).txt").exists))
+    is_("Verschieben zurückgenommen, alter Name", soon(lambda: "error" not in call("/x/zuruecknehmen", {"id": r["zurueck"]})) and (D / "x.txt").read_text() == "x" and not (D / "r/x (2).txt").exists())
+    is_("Nur einmal", call("/x/zuruecknehmen", {"id": r["zurueck"]}).get("code") == 400)
+    r = call("/x/uebertragen", {**t, "op": "copy"})
+    soon((D / "r/x (2).txt").exists)
+    time.sleep(.3)
+    call("/x/zuruecknehmen", {"id": r["zurueck"]})
+    is_("Kopieren zurückgenommen", not (D / "r/x (2).txt").exists() and (D / "r/x.txt").exists() and (D / "x.txt").exists())
+    r = call("/x/uebertragen", {**t, "op": "move", "dest": {"root": "pool:p1", "path": "Medien"}})
+    is_("Auf den Server verschoben", soon(lambda: (S / "Medien/x.txt").exists() and not (D / "x.txt").exists()))
+    time.sleep(.3)
+    call("/x/zuruecknehmen", {"id": r["zurueck"]})
+    is_("und zurück auf den Laptop", soon(lambda: (D / "x.txt").exists() and not (S / "Medien/x.txt").exists()))
+    is_("Verlauf kennt Fertiges", any(x["name"] == "x.txt" for x in call("/x/warten")["verlauf"]))
+    # Archive mit Kennwort
+    for fmt, pw in (("7z", "sesam öffne"), ("zip", "sesam 7")):
+        call("/x/packen", {"root": "local:documents", "path": "", "names": ["r"], "name": "geheim", "format": fmt, "password": pw})
+        is_(f"{fmt} mit Kennwort", soon((D / f"geheim.{fmt}").exists))
+        is_("fragt nach dem Kennwort", call("/x/entpacken", {"root": "local:documents", "path": f"geheim.{fmt}"}).get("kennwort"))
+        (D / fmt).mkdir()
+        call("/x/entpacken", {"root": "local:documents", "path": f"geheim.{fmt}", "password": "falsch", "mode": "to", "dest": {"root": "local:documents", "path": fmt}})
+        is_("falsches Kennwort wird gemeldet", soon(lambda: any(j["state"] == "fehler" and "Kennwort" in (j["error"] or "") for j in call("/x/warten")["jobs"])))
+        call("/x/aufraeumen", {})
+        call("/x/entpacken", {"root": "local:documents", "path": f"geheim.{fmt}", "password": pw, "mode": "to", "dest": {"root": "local:documents", "path": fmt}})
+        is_("Entpacken nach …", soon((D / fmt / "r/x.txt").exists) and not [x for x in (D / fmt).iterdir() if x.name.startswith(".")])
+    call("/x/entpacken", {"root": "local:documents", "path": "Briefe.zip", "mode": "here"})
+    is_("Hier entpacken", soon((D / "Briefe (3)").exists))
+    # Anhalten
+    (H / "Bilder/gross.bin").write_bytes(os.urandom(1 << 20) * 300)
+    r = call("/x/packen", {"root": "local:pictures", "path": "", "names": ["gross.bin"], "name": "gross"})
+    call("/x/anhalten", {"id": r["local"], "an": True})
+    st = lambda: next((j for j in call("/x/warten")["jobs"] if j["id"] == r["local"]), {})  # noqa: E731
+    is_("Angehalten", soon(lambda: st().get("state") == "pausiert"))
+    b0 = st().get("bytes")
+    time.sleep(1)
+    is_("und steht", st().get("bytes") == b0)
+    call("/x/anhalten", {"alle": True, "an": False})
+    is_("Läuft weiter bis zum Ende", soon((H / "Bilder/gross.zip").exists, 60))
+    # Merkmale und Links
+    from PIL import Image
+    im = Image.new("RGB", (640, 480))
+    ex = im.getexif()
+    ex[0x0132], ex[0x0110] = "2026:07:14 10:30:00", "Kamera X"
+    im.save(H / "Bilder/foto.jpg", exif=ex)
+    call("/x/merkmale", root="local:pictures")
+    is_("Merkmale von Bildern", soon(lambda: call("/x/merkmale", root="local:pictures")["items"].get("foto.jpg", {}).get("camera") == "Kamera X"))
+    is_("Link anlegen", call("/x/link", {"pool": "p1", "path": "Medien", "name": "Medien", "mode": "public", "perm": "r"})["url"].startswith("https://"))
+    l = call("/x/links", root="pool:p1", path="Medien")["links"]
+    call("/x/link", {"weg": l[0]["id"]})
+    is_("und wieder löschen", len(l) == 1 and not call("/x/links", root="pool:p1", path="Medien")["links"])
     call("/x/offline", {"root": "pool:p1", "paths": ["Ablage"], "an": True})
     off = H / "RAIDPool offline/p1/Ablage/a.txt"
     is_("Serverordner offline verfügbar", soon(off.exists))

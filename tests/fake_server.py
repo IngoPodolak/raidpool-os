@@ -19,6 +19,9 @@ localfs.subprocess.run = lambda *a, _r=localfs.subprocess.run, **k: type("R", ()
 up = lambda r: "local:" + r.split(":", 1)[1] if r and r.startswith("pool:") else r  # noqa: E731
 
 
+LINKS = []
+
+
 class H(httpd.Handler):
     A = type("A", (), {"key": "x"})()
 
@@ -52,7 +55,17 @@ class H(httpd.Handler):
                 return self._json(200, {"n": localfs.trash_purge(b.get("ids"), bool(b.get("all")))})
             if sub == "transfer":
                 return self._json(200, localfs.transfer(None, {**b, "items": [{**i, "root": up(i["root"])} for i in b["items"]], "dest": {**b["dest"], "root": up(b["dest"]["root"])}}))
-            if sub in ("cancel", "clear_done"):
+            if u.path == "/api/links":
+                return self._json(200, {"links": LINKS, "cfg": {"default_days": 30}})
+            if u.path == "/api/links/create":
+                LINKS.append({**b, "id": f"l{len(LINKS)}", "url": f"https://nas.example.com/s/abc{len(LINKS)}"})
+                return self._json(200, LINKS[-1])
+            if u.path == "/api/links/delete":
+                LINKS[:] = [x for x in LINKS if x["id"] != b["id"]]
+                return self._json(200, {"ok": True})
+            if sub == "undo":
+                return self._json(200, {"ok": True, "done": 1, "failed": []})
+            if sub in ("cancel", "clear_done", "pause"):
                 return self._json(200, {"ok": True})
             return self._local(method, sub, q, b, q["root"] or b.get("root"))
         except (ValueError, OSError) as e:

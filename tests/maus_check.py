@@ -73,7 +73,7 @@ shot("d1_liste")
 W = win()["w"]
 X, Y0 = 22 + 232 + 12 + 10, 74 + 50 + 82   # erste Zeile der Liste
 
-from PIL import Image, ImageChops
+from PIL import Image
 
 
 def b(n, s):
@@ -81,15 +81,24 @@ def b(n, s):
     time.sleep(.04)
 
 
-def bild():
-    shot("maus")
-    x, y = at(0, 0)
-    return Image.open(OUT + "/maus.png").convert("RGB").crop((int(x), int(y), int(x) + 1280, int(y) + 820))
+PROBE = Path("/tmp/dateien.probe")
+env["RAIDPOOL_PROBE"] = str(PROBE)
 
 
-def menue(x, y):
-    """Liegt neben diesem Punkt ein Menü? Dort ist es dann deutlich anders als ohne."""
-    return sum(ImageChops.difference(bild().crop((x + 20, y - 40, x + 260, y + 20)), LEER.crop((x + 20, y - 40, x + 260, y + 20))).convert("L").histogram()[12:]) > 700
+def q(code):
+    """Im Fenster ausführen und das Ergebnis lesen."""
+    a = Path(str(PROBE) + ".aus")
+    a.unlink(missing_ok=True)
+    (t := Path("/tmp/dateien.probe.neu")).write_text(code)
+    t.rename(PROBE)
+    soon(a.exists, 8)
+    r = a.read_text() if a.exists() else "keine Antwort"
+    if r.startswith(("FEHLER", "keine")):
+        is_(r + " bei " + code[:80], False)
+    return r
+
+
+def offen(): return q("menue.visible") == "true"  # noqa: E704
 
 
 def zieh(a, z, n=12):
@@ -103,25 +112,30 @@ def zieh(a, z, n=12):
     time.sleep(1)
 
 
+p.kill()
+time.sleep(.5)
+p = subprocess.Popen([PROG, "dateien", str(H / "Dokumente")], env=env, stderr=err)
+soon(lambda: win())
+time.sleep(3)
 row, leer = (X + 200, Y0 + 20), (X + 300, Y0 + 400)
 move(*at(X + 700, Y0 + 400))
 time.sleep(.5)
-LEER = bild()
-for name, q in (("Datei", row), ("freie Fläche", leer)):
+for name, z in (("Datei", row), ("freie Fläche", leer)):
     for _ in range(3):
-        move(*at(*q))
+        move(*at(*z))
         time.sleep(.2)
         click()
         time.sleep(.5)
-        is_(f"Linksklick auf {name} öffnet kein Menü", not menue(q[0], q[1] + 80))
+        is_(f"Linksklick auf {name} öffnet kein Menü", not offen())
     click(3)
     time.sleep(.5)
-    is_(f"Rechtsklick auf {name} öffnet es", menue(q[0], q[1] + 80))
+    is_(f"Rechtsklick auf {name} öffnet es", offen())
     key("Escape")
     time.sleep(.3)
-    is_("Esc schließt es", not menue(q[0], q[1] + 80))
+    is_("Esc schließt es", not offen())
     click(3)
     time.sleep(.4)
+    key("Escape")
 move(*at(*leer))
 zieh(at(*row), at(X + 340, Y0 + 300))
 is_("In denselben Ordner gezogen: nichts passiert", p.poll() is None and (H / "Dokumente/Briefe").is_dir())

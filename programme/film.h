@@ -40,7 +40,7 @@ public:
     Q_INVOKABLE QVariantList nachbarn(const QString &was) const;   // Videos im selben Ordner
     Q_INVOKABLE void platz(double unten);
     Q_INVOKABLE void merken();   // Stelle sichern
-    Q_INVOKABLE void lade(const QString &was, double ab = 0);
+    Q_INVOKABLE void lade(const QString &was, double ab = 0);   // ab < 0: die Stelle, die mpv sich gemerkt hat
     Q_INVOKABLE void halt();
     Q_INVOKABLE void springe(double sekunden);
     Q_INVOKABLE void spur(const QString &art, int id);

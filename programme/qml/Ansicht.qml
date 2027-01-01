@@ -11,6 +11,9 @@ Rectangle {
     property var liste: []
     property int stelle: 0
     property bool gross: false
+    property bool mini: false                       // Film klein unten rechts, während man weiter durch die Ordner geht
+    property bool kino: false                       // Filme und Musik haben ihren eigenen Platz, damit daneben ein Bild aufgehen kann
+    readonly property var buehne: bl.item
     readonly property bool voll: haupt.visibility === Window.FullScreen
     readonly property bool fuellt: gross
     readonly property bool film: art === "video" || art === "audio"
@@ -25,9 +28,23 @@ Rectangle {
     property real zoom: 1
     visible: !!art
     color: "black"
-    radius: voll ? 0 : gross ? 24 : 22
+    radius: voll ? 0 : mini ? 18 : gross ? 24 : 22
     clip: true
+    function film_(d) { return {name: d.name.replace(/\.\w{2,4}$/, ""), pfad: d.echt || dienst.adresse("raw", {root: d.root, path: d.path}).toString(), merk: d.art === "video" ? d.root + "/" + d.path : ""}; }
+    /** Warteschlange füllen. Läuft noch nichts, fängt das Erste klein unten rechts an. */
+    function reihe(l, vorn) {
+        if (film) return buehne.reihe(l.map(film_), vorn);
+        mini = true;
+        art = l[0].art;
+        liste = [l[0]];
+        stelle = 0;
+        buehne.oeffne([film_(l[0])], 0);
+        if (l.length > 1) buehne.reihe(l.slice(1).map(film_), false);
+    }
+    function klein_() { if (voll) bildschirm(); gross = false; mini = true; haupt.tasten(); }
+    function gross_() { mini = false; forceActiveFocus(); buehne.zeig(); }
     function zeig(x, l, i) {
+        mini = false;
         art = x;
         liste = l;
         stelle = i;
@@ -43,7 +60,7 @@ Rectangle {
             dl.datei = "";
             return dienst.frage("x/seiten", {root: y.root, path: y.path, zeit: y.zeit + "-" + y.groesse}, (r, e) => { if (a.d !== y || a.art !== "doc") return; laedt = false; e ? fehler = e : dl.datei = r.pfad; });
         }
-        if (film) return buehne.oeffne(l.map(d => ({name: d.name.replace(/\.\w{2,4}$/, ""), pfad: d.echt || dienst.adresse("raw", {root: d.root, path: d.path}).toString(), merk: x === "video" ? d.root + "/" + d.path : ""})), i);
+        if (film) return buehne.oeffne(l.map(film_), i);
         if (x === "text") { text = ""; const d = l[i]; dienst.frage("read", {root: d.root, path: d.path}, (r, e) => { text = r.text || ""; if (e) fehler = e; te.text = text; te.cursorPosition = 0; roll.geh(0, true); }); }
     }
     function blaettern(n) { const i = stelle + n; if (i < 0 || i >= liste.length) return; zoom = 1; stelle = i; leiste.opacity = 1; weg.restart(); }
@@ -51,14 +68,14 @@ Rectangle {
     function bildschirm() { if (voll) { haupt.ausVoll(); gross = vorher; } else { vorher = gross; gross = true; haupt.inVoll(); } }
     property bool vorher: false
     function zurueck() { if (voll) bildschirm(); else if (gross) gross = false; else schliessen(); }
-    function schliessen(sicher) { if (schreibt && te.text !== text && !sicher) return frage.frage({t: "Änderungen speichern?", s: d.name, ja: "Speichern", f: () => speichern(() => schliessen(true)), mehr: [{t: "Verwerfen", f: () => schliessen(true)}]}); if (voll) bildschirm(); gross = false; if (film) buehne.aus(); art = ""; text = ""; dl.datei = ""; liste = []; haupt.tasten(); }
+    function schliessen(sicher) { if (schreibt && te.text !== text && !sicher) return frage.frage({t: "Änderungen speichern?", s: d.name, ja: "Speichern", f: () => speichern(() => schliessen(true)), mehr: [{t: "Verwerfen", f: () => schliessen(true)}]}); if (voll) bildschirm(); gross = mini = false; if (film) buehne.aus(); art = ""; text = ""; dl.datei = ""; liste = []; haupt.tasten(); }
     function speichern(danach) { const neu = te.text; dienst.tu("write", {root: d.root, path: d.path, text: neu}, (r, e) => { if (e) return haupt.sag(e); text = neu; haupt.sag("Gespeichert"); danach && danach(); }); }
     function bearbeiten() { if (art === "text") { schreibt = true; te.forceActiveFocus(); } else haupt.extern(d); }
     function oeffneIn(k) { const q = k.mapToItem(null, 0, k.height + 6), y = d; dienst.frage("x/programme", {name: y.name}, (r, e) => menue.zeig(q.x + k.width - 270, q.y, e || !r.programme.length ? [{t: "Kein Programm dafür installiert", n: "apps", aus: true}] : r.programme.map(x => ({t: x.name, n: x.craft ? "pencil" : "application-outline", f: () => haupt.extern(y, x.id)})))); }
     function minimieren() {}
     function schieben() {}
     Keys.onPressed: e => {
-        if (film) { if (buehne.taste(e)) e.accepted = true; return; }
+        if (film) { if (!mini && buehne.taste(e)) e.accepted = true; return; }
         const k = e.key, strg = e.modifiers & Qt.ControlModifier;
         if (strg && k === Qt.Key_S) { if (schreibt) speichern(); return e.accepted = true; }
         if (art === "doc" && seiten) {
@@ -86,7 +103,7 @@ Rectangle {
     }
     MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: {} onClicked: m => { if (m.button === Qt.BackButton) a.zurueck(); } }
 
-    Buehne { id: buehne; anchors.fill: parent; visible: a.film; eingebettet: true; wirt: a }
+    Loader { id: bl; active: a.kino; anchors.fill: parent; sourceComponent: Buehne { visible: a.film; eingebettet: true; mini: a.mini; wirt: a } }
 
     // ---------- Bilder
     Item {

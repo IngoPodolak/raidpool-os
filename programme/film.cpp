@@ -74,7 +74,7 @@ Film::Film(QQuickItem *parent) : QQuickFramebufferObject(parent) {
     std::setlocale(LC_NUMERIC, "C");
     mpv = mpv_create();
     for (auto [k, v] : std::initializer_list<std::pair<const char *, const char *>>{{"vo", "libmpv"}, {"hwdec", "auto-safe"}, {"config", "no"}, {"alang", "de,ger,deu"}, {"slang", "de,ger,deu"},
-             {"subs-with-matching-audio", "no"}, {"cache", "yes"}, {"demuxer-max-bytes", "300MiB"}, {"keep-open", "yes"}, {"ytdl", "no"}, {"vd-lavc-dr", "no"}, {"linear-downscaling", "no"}, {"sigmoid-upscaling", "no"}, {"correct-downscaling", "no"}, {"sub-auto", "fuzzy"}, {"save-position-on-quit", "yes"}, {"watch-later-options", "start,aid,sid"}})
+             {"subs-with-matching-audio", "no"}, {"cache", "yes"}, {"demuxer-max-bytes", "300MiB"}, {"keep-open", "yes"}, {"ytdl", "no"}, {"vd-lavc-dr", "no"}, {"linear-downscaling", "no"}, {"sigmoid-upscaling", "no"}, {"correct-downscaling", "no"}, {"sub-auto", "fuzzy"}, {"save-position-on-quit", "no"}, {"watch-later-options", "start,aid,sid"}})
         mpv_set_option_string(mpv, k, v);
     const QByteArray merk = (QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/raidpool-os/player").toUtf8();
     mpv_set_option_string(mpv, "watch-later-directory", merk.constData());
@@ -213,7 +213,8 @@ void Film::wach(bool an) {
 
 void Film::platz(double u) { double p = 100 - std::min(40., u * 100); mpv_set_property_async(mpv, 0, "sub-pos", MPV_FORMAT_DOUBLE, &p); }
 
-void Film::merken() { if (m_bereit && !m_ende && mpv) { const char *c[] = {"write-watch-later-config", nullptr}; mpv_command_async(mpv, 0, c); } }
+// Nur mittendrin. Sonst spränge ein zu Ende gesehenes Video beim nächsten Mal sofort zum folgenden
+void Film::merken() { if (m_bereit && !m_ende && mpv && m_pos > 20 && m_pos < m_dauer * .96) { const char *c[] = {"write-watch-later-config", nullptr}; mpv_command_async(mpv, 0, c); } }
 
 void Film::lade(const QString &was, double ab) {
     m_bereit = false;
@@ -223,7 +224,7 @@ void Film::lade(const QString &was, double ab) {
     emit wartetChanged();
     if (m_quelle != was) { m_quelle = was; emit quelleChanged(); }
     if (!m_flaeche) { m_offen = was; m_ab = ab; return; }   // ohne Zeichenfläche lehnt mpv jedes Video ab
-    const QByteArray start = ab > 0 ? "start=" + QByteArray::number(ab) : "", w = was.toUtf8();
+    const QByteArray start = ab >= 0 ? "start=" + QByteArray::number(ab) : "", w = was.toUtf8();
     const char *c[] = {"loadfile", w.constData(), "replace", start.isEmpty() ? nullptr : start.constData(), nullptr};
     mpv_command_async(mpv, 0, c);
 }

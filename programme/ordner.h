@@ -6,7 +6,9 @@
 #include <QTimer>
 #include <QVariant>
 
-struct Datei { QString name, pfad, art, dev, wo, id, ort; qint64 groesse = -1, zeit = 0; bool ordner = false, versteckt = false; };
+#include <QJsonObject>
+
+struct Datei { QString name, pfad, art, dev, wo, id, ort, gruppe; qint64 groesse = -1, zeit = 0, erstellt = 0, zugriff = 0; bool ordner = false, versteckt = false; QJsonObject mehr; double rang = 0; };
 
 class Ordner : public QAbstractListModel {
     Q_OBJECT
@@ -22,6 +24,11 @@ class Ordner : public QAbstractListModel {
     Q_PROPERTY(QString nach MEMBER m_nach WRITE setNach NOTIFY ordnungNeu)
     Q_PROPERTY(bool abwaerts MEMBER m_ab WRITE setAb NOTIFY ordnungNeu)
     Q_PROPERTY(bool versteckte MEMBER m_versteckte WRITE setVersteckte NOTIFY ordnungNeu)
+    Q_PROPERTY(QString gruppe MEMBER m_gruppe WRITE setGruppe NOTIFY ordnungNeu)
+    Q_PROPERTY(QStringList spalten MEMBER m_spalten WRITE setSpalten NOTIFY spaltenNeu)
+    Q_PROPERTY(QString sammlung MEMBER m_sammlung WRITE setSammlung NOTIFY sammlungNeu)   // „image,video“: alles aus diesem Ordner und darunter
+    Q_PROPERTY(bool endungen MEMBER m_endungen WRITE setEndungen NOTIFY ordnungNeu)
+    Q_PROPERTY(bool verstreut READ verstreut NOTIFY zustand)   // Treffer aus mehreren Ordnern
     Q_PROPERTY(int anzahl READ rowCount NOTIFY inhaltNeu)
     Q_PROPERTY(int gewaehlt READ gewaehlt NOTIFY wahlNeu)
     Q_PROPERTY(int zeiger MEMBER m_zeiger NOTIFY wahlNeu)
@@ -39,6 +46,12 @@ public:
     void setNach(const QString &n);
     void setAb(bool a);
     void setVersteckte(bool v);
+    void setGruppe(const QString &g);
+    void setSpalten(const QStringList &s);
+    void setSammlung(const QString &s);
+    void setEndungen(bool e);
+    bool verstreut() const { return m_suche.size() >= 2 || !m_sammlung.isEmpty(); }
+    const Datei &bei(int i) const { return m_da[i]; }
     int gewaehlt() const { return m_wahl.size(); }
     QString summe() const;
     Q_INVOKABLE void geh(const QString &root, const QString &pfad, const QString &wahl = {});
@@ -53,21 +66,58 @@ public:
     Q_INVOKABLE QVariantList auswahl() const;
     Q_INVOKABLE QVariantList vonArt(const QString &art) const;   // alle Bilder oder Videos zum Blättern
     Q_INVOKABLE bool istGewaehlt(int i) const { return i >= 0 && i < m_da.size() && m_wahl.contains(m_da[i].pfad); }
+    // Überschriften der Gruppen zählen beim Rollen und beim Auswahlrahmen mit
+    Q_INVOKABLE int koepfe(int i) const;
+    Q_INVOKABLE QVariantList zwischen(double y1, double y2, double zeile, double kopf) const;
+    Q_INVOKABLE static QString titel(const QString &spalte);
     Q_INVOKABLE static QString menge(double n);
     Q_INVOKABLE static QString wann(double t);
 signals:
-    void ortNeu(); void zustand(); void sucheNeu(); void ordnungNeu(); void inhaltNeu(); void wahlNeu(); void aktivNeu(); void sprung(int i);
+    void ortNeu(); void zustand(); void sucheNeu(); void ordnungNeu(); void inhaltNeu(); void wahlNeu(); void aktivNeu(); void spaltenNeu(); void sammlungNeu(); void sprung(int i);
 private:
     void lies(bool still);
     void nimmListe(const QList<Datei> &l);
     void ordne();
+    void gruppiere(Datei &d) const;
+    void holeMehr();
+    QString wert(const Datei &d, const QString &spalte) const;
+    double zahl(const Datei &d, const QString &spalte) const;
     void wacheUeber();
     void wahlGeaendert();
-    QString m_root, m_pfad, m_echt, m_suche, m_nach = "name", m_fehler, m_ziel;
-    bool m_ab = false, m_versteckte = false, m_laedt = false, m_schreibbar = false, m_aktiv = true;
+    QString m_root, m_pfad, m_echt, m_suche, m_nach = "name", m_fehler, m_ziel, m_gruppe, m_sammlung;
+    QStringList m_spalten{"zeit", "groesse"};
+    QHash<QString, QJsonObject> m_mehr;
+    QList<int> m_koepfe;
+    bool m_ab = false, m_versteckte = false, m_laedt = false, m_schreibbar = false, m_aktiv = true, m_endungen = true;
     int m_lauf = 0, m_zeiger = -1, m_anker = -1;
     QList<Datei> m_alle, m_da;
     QSet<QString> m_wahl;
     QFileSystemWatcher m_wache;
-    QTimer m_ruhe, m_takt, m_tippen;
+    QTimer m_ruhe, m_takt, m_tippen, m_nachholen;
+};
+
+// Zeilen für Kacheln und Fotos: entweder die Überschrift einer Gruppe oder bis zu n Dateien nebeneinander
+class Reihen : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(Ordner *ordner MEMBER m_o WRITE setOrdner NOTIFY neu)
+    Q_PROPERTY(int breit MEMBER m_n WRITE setBreit NOTIFY neu)
+    Q_PROPERTY(int stand MEMBER m_stand NOTIFY neu)
+public:
+    using QAbstractListModel::QAbstractListModel;
+    int rowCount(const QModelIndex & = {}) const override { return m_z.size(); }
+    QVariant data(const QModelIndex &i, int r) const override;
+    QHash<int, QByteArray> roleNames() const override { return {{Qt::UserRole + 1, "kopf"}, {Qt::UserRole + 2, "ab"}, {Qt::UserRole + 3, "zahl"}}; }
+    void setOrdner(Ordner *o);
+    void setBreit(int n);
+    Q_INVOKABLE double oben(int datei, double zelle, double kopf) const;
+    Q_INVOKABLE QVariantList zwischen(double x1, double y1, double x2, double y2, double breite, double zelle, double kopf) const;
+    Q_INVOKABLE int nachbar(int datei, int zeilen) const;   // darüber oder darunter
+signals:
+    void neu();
+private:
+    struct Zeile { QString kopf; int ab, n; bool operator==(const Zeile &) const = default; };
+    void baue();
+    Ordner *m_o = nullptr;
+    int m_n = 1, m_stand = 0;
+    QList<Zeile> m_z;
 };

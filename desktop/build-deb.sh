@@ -84,6 +84,11 @@ X
 cp -r extension "$B/usr/share/gnome-shell/extensions/raidpool-shell@raidpool"
 install -m 644 data/pam-raidpool "$B/usr/share/pam-configs/raidpool"
 install -m 644 data/pam-face "$B/usr/share/pam-configs/raidpool-face"
+# Schlüsselbund nach Gesicht oder Finger. Ohne den übersetzten Baustein auch kein Eintrag bei der Anmeldung
+if [ -f ../programme/bau/pam_raidpool.so ]; then
+  install -D -s -m 644 ../programme/bau/pam_raidpool.so "$B/usr/lib/x86_64-linux-gnu/security/pam_raidpool.so"
+  install -m 644 data/pam-schluessel "$B/usr/share/pam-configs/raidpool-schluessel"
+fi
 install -D -m 755 data/initramfs-stand "$B/usr/share/initramfs-tools/scripts/local-premount/raidpool-stand"
 install -D -m 755 data/initramfs-hook "$B/usr/share/initramfs-tools/hooks/raidpool-stand"
 install -m 644 "$START/web/icon.svg" "$B/usr/share/icons/hicolor/scalable/apps/raidpool-os.svg"
@@ -267,7 +272,7 @@ Version: $V
 Section: gnome
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg
+Depends: python3 (>= 3.12), python3-aiohttp, python3-cryptography, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1, gir1.2-soup-3.0, gnome-shell (>= 46), gnome-shell (<< 47), gnome-session-bin, gnome-control-center, network-manager, wireplumber, libpam-runtime, polkitd, flatpak, vlc, xdg-user-dirs, xdg-utils, ffmpeg, 7zip, python3-pil
 Recommends: raidpool-linux, mpv, fonts-roboto, xorriso, python3-opencv, gstreamer1.0-pipewire, fprintd, libpam-fprintd, btrfs-progs, gstreamer1.0-libav, gstreamer1.0-plugins-bad, gstreamer1.0-plugins-good, gir1.2-gstreamer-1.0, va-driver-all, libmpv2, libqt6quick6, libqt6svg6, libqt6dbus6t64, qt6-wayland, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtqml, qml6-module-qtqml-workerscript, qml6-module-qtqml-models, libqt6network6t64, libqt6pdf6, qml6-module-qtquick-pdf, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-shapes
 Maintainer: RAIDPool <noreply@github.com>
 Description: RAIDPool OS – Startseite als Schreibtisch
@@ -301,7 +306,7 @@ cat > "$B/DEBIAN/prerm" <<'X'
 #!/bin/sh
 set -e
 if [ "$1" = remove ]; then dpkg-divert --package raidpool-os --rename --remove /etc/xdg/autostart/update-notifier.desktop >/dev/null 2>&1 || true; fi
-[ "$1" = remove ] && pam-auth-update --package --remove raidpool raidpool-face
+[ "$1" = remove ] && pam-auth-update --package --remove raidpool raidpool-face raidpool-schluessel
 exit 0
 X
 chmod 755 "$B/DEBIAN/postinst" "$B/DEBIAN/prerm"

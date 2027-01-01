@@ -37,5 +37,10 @@ Window {
         Keys.onPressed: e => { if (e.key === Qt.Key_Q || e.key === Qt.Key_W && e.modifiers & Qt.ControlModifier) w.close(); else if (!taste(e)) return; e.accepted = true; }
         Component.onCompleted: { if (start) return w.oeffne(start); liste = film.nachbarn(filme); tafel = liste.length ? "liste" : ""; }
     }
-    DropArea { anchors.fill: parent; onDropped: d => { if (d.hasUrls) w.oeffne(decodeURIComponent(d.urls[0].toString().replace(/^file:\/\//, ""))); } }
+    DropArea { anchors.fill: parent; onDropped: d => {
+        if (!d.hasUrls) return;
+        const l = d.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, "")));
+        w.oeffne(l[0]);
+        if (l.length > 1) b.reihe(l.slice(1).map(p => ({name: p.split("/").pop().replace(/\.\w{2,4}$/, ""), pfad: p})), false);
+    } }
 }

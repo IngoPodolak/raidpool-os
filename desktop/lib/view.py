@@ -131,7 +131,9 @@ class View(Gtk.Application):
             ucm.add_script(WebKit2.UserScript.new(CODECS, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.START, ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"], None))
         ucm.connect("script-message-received::fenster", order)
         ucm.register_script_message_handler("fenster")
-        v = WebKit2.WebView(web_context=self.ctx, user_content_manager=ucm)
+        # Ohne diese Regel lässt WebKit nur stumme Videos von selbst laufen: YouTube startet dann nicht und steht nach jedem Sprung auf Pause
+        loud = WebKit2.WebsitePolicies(autoplay=WebKit2.AutoplayPolicy.ALLOW)
+        v = WebKit2.WebView(web_context=self.ctx, user_content_manager=ucm, website_policies=loud)
         s = v.get_settings()
         s.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.ALWAYS)
         s.set_enable_developer_extras("--debug" in sys.argv)
