@@ -1,11 +1,16 @@
 // Zusatz für RAIDPool OS: Linux-Programme, offene Fenster, Akku, WLAN, Lautstärke, Ausschalten und Windows
-import { $, $$, esc, ic, rb, tile, sep, chip, busy, empty, toast, ask, ha, bus, C, ago, app, rp, set, LS, springy, allOf, sup, supApps, change as keep } from "./core.js";
+import { $, $$, esc, ic, rb, tile, sep, chip, busy, empty, toast, ask, ha, bus, C, ago, app, rp, set, LS, springy, allOf, sup, supApps, change as keep, paper, credit, withPaper, screenFormat } from "./core.js";
 import { menu } from "./tube.js";
 import { grab, dockApps, sortDock, moveBy, canMove } from "./sortieren.js";
 import { view, VIEWS, act, slide, put, every, open, tools, win } from "./shell.js";
 import { vmOf, vmFace, vmStart } from "./vms.js";
 import { nativ } from "./nativ.js";
-import { search } from "./home.js";
+import { search, DOCK, CHIPS } from "./home.js";
+import { DESIGNS, PAPERS, land, share } from "./look.js";
+import { take } from "./settings.js";
+import { layList, layFlip, layOwn, layDrop, wideLay } from "./wm.js";
+import { show, setShow, skip, every as takte } from "./show.js";
+import { dashboards, board as brettJetzt } from "./dash.js";
 const link = document.createElement("link"); link.rel = "stylesheet"; link.href = "/os.css"; document.head.append(link);
 const api = async (p, d) => { const r = await fetch("/x/os/" + p, d ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || "Das hat nicht geklappt"), { code: r.status }); return j; };
 // Nach einem Update startet der Dienst dieses Laptops kurz neu. Beim Laden wird deshalb gewartet, bis er antwortet. Nur eine klare Absage (fremder Browser) gilt
@@ -130,8 +135,8 @@ act({ mto: (e) => { M.to = e.dataset.v; open("market", null, { to: M.to }); }, o
 // Am Fenster angemeldet, damit es vor der allgemeinen Meldung aus device.js drankommt
 // „Dateien“ ist auf dem Laptop ein eigenes Programm. Mediatheken (Paperless, Plex) zeigt weiter die Startseite
 // Fotos und Medien ebenso: {path: "Alben/…"} zeigt einen Ort in der Sammlung, {rk} einen Titel aus Plex
-window.rpNativ = (id, arg) => { const n = { files: "dateien", photos: "fotos", media: "medien", market: "markt", machines: "maschinen" }[id]; if (!n || arg?.web || arg?.srv || arg?.h || arg?.to === "srv" || ["paperless", "plex"].includes(arg?.root)) return false;
-  api("launch", { id: `raidpool-${n}.desktop`, arg: id === "photos" ? (arg?.path ? "rp:" + arg.path : "") : id === "market" ? (arg?.q ? "rp:suche:" + arg.q : "") : id === "machines" ? (arg?.id ? "rp:vm:" + arg.id : arg?.at ? "rp:" + arg.at : "") : id === "media" ? (arg?.rk ? "rp:titel:" + arg.rk : "") : arg?.root ? `rp:${arg.root}/${[arg.path, arg.sel].filter(Boolean).join("/")}` : "" }).catch((x) => toast(x.message, true)); return true; };
+window.rpNativ = (id, arg) => { if (id === "signin") return window.rpNativ("settings", { ...arg, tab: "hello" }); const n = { files: "dateien", photos: "fotos", media: "medien", market: "markt", machines: "maschinen", settings: "einstellungen" }[id]; if (!n || arg?.web || arg?.srv || arg?.h || arg?.to === "srv" || ["paperless", "plex"].includes(arg?.root)) return false;
+  api("launch", { id: `raidpool-${n}.desktop`, arg: id === "photos" ? (arg?.path ? "rp:" + arg.path : "") : id === "market" ? (arg?.q ? "rp:suche:" + arg.q : "") : id === "settings" ? (arg?.tab ? "rp:" + arg.tab : "") : id === "machines" ? (arg?.id ? "rp:vm:" + arg.id : arg?.at ? "rp:" + arg.at : "") : id === "media" ? (arg?.rk ? "rp:titel:" + arg.rk : "") : arg?.root ? `rp:${arg.root}/${[arg.path, arg.sel].filter(Boolean).join("/")}` : "" }).catch((x) => toast(x.message, true)); return true; };
 const GO = "osgo", need = async (id, n) => {
   if (ha.me.in) return toast(`${n}: Dein Server ist gerade nicht erreichbar`, true);
   if (!ha.me.ha) return linkup();
@@ -139,7 +144,7 @@ const GO = "osgo", need = async (id, n) => {
   if (!(await ask({ t: `Für ${n} anmelden?`, s: `${n} kommt von deinem Server. Du bist dort gerade abgemeldet.`, ok: "Anmelden" }))) return;
   sessionStorage.setItem(GO, id); await signon(); };
 window.addEventListener("click", (e) => { const g = e.target.closest?.("[data-go]"), id = g?.dataset.go, v = g && VIEWS[id]; if (!v || ha.ok || v.free || g.closest(".menu") || document.body.classList.contains("locked")) return; e.preventDefault(); e.stopImmediatePropagation();
-  if (["files", "photos", "media", "market", "machines"].includes(id)) return void window.rpNativ(id);
+  if (["files", "photos", "media", "market", "machines", "settings"].includes(id)) return void window.rpNativ(id);
   need(id, v.n).catch((x) => toast(x.message, true)); }, true);
 bus.addEventListener("ready", () => { const id = sessionStorage.getItem(GO); sessionStorage.removeItem(GO); if (id && VIEWS[id]) open(id, null, {}); });
 const link2 = () => document.body.classList.toggle("alone", !ha.ok); for (const n of ["net", "ready"]) bus.addEventListener(n, link2);
@@ -212,13 +217,40 @@ const work = async ({ w, id, on, verb }) => { try {
   if (w === "updates") { if (!S.net) throw new Error("Dafür braucht der Laptop Internet"); return await api("updates", { do: "run" }); }
   if (w === "srv") { const s = id.slice(4); await supApps(`/${s}/${verb}`, "post", null, 300); if (app.by[s]) app.by[s].state = verb === "stop" ? "stopped" : "started"; bus.dispatchEvent(new Event("apps")); }
  } catch (e) { toast(e.message, true); } };
+// ---------- Einstellungen als eigenes Programm (programme/qml/Einstellungen.qml). Gespeichert und angewendet wird weiter hier, das Programm
+// liest den Stand über den Dienst dieses Laptops und schickt Wünsche zurück
+const DARF = new Set(["design", "alpha", "blur", "back", "shape", "accent", "move", "speed", "anim", "home", "house", "board", "google", "skip", "chips", "dock", "sync"]);
+const klein = async (src, w, h) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement("canvas"), g = c.getContext("2d"), k = Math.max(w / i.naturalWidth, h / i.naturalHeight); c.width = w; c.height = h; g.imageSmoothingQuality = "high"; g.drawImage(i, (w - i.naturalWidth * k) / 2, (h - i.naturalHeight * k) / 2, i.naturalWidth * k, i.naturalHeight * k); return c.toDataURL("image/jpeg", 0.82); };
+const FO = { q: "", l: [], f: screenFormat(), src: "wallhaven", p: 0, busy: 0, err: "", end: 0, col: 0 }; let brett = [], alben = null, gemalt = null, jetztVon = "", jetzt = "", stT = 0;
+const stand = async () => { if (window.rpFenster !== undefined) return; if (!gemalt) { gemalt = {}; for (const k of Object.keys(PAPERS)) gemalt[k] = await klein("data:image/svg+xml;charset=utf-8," + encodeURIComponent(land(k, 320, 200)), 320, 200).catch(() => ""); await api("stand", { bilder: gemalt }); }
+  const u = $$("#wp img").pop()?.src || "", p = paper(); if (p.endsWith(".jpg") ? u !== jetztVon : jetztVon) { jetztVon = p.endsWith(".jpg") ? u : ""; jetzt = jetztVon ? await klein(u, 480, 300).catch(() => "") : ""; await api("stand", { jetzt }); }
+  const s = Object.fromEntries([...DARF].map((k) => [k, set[k]])), c = credit();
+  await api("stand", { s, designs: Object.entries(DESIGNS), papers: Object.entries(PAPERS), paper: p, credit: c || null, chips: Object.entries(CHIPS), dock: Object.entries(DOCK).map(([k, d]) => [k, d[1], d[0], d[2]]), lays: layList().map((x) => ({ ...x, on: x.on ? 1 : 0, own: x.own ? 1 : 0 })), breit: wideLay() ? 1 : 0, format: screenFormat(), show: show(), takte: takte.filter(([v]) => v > 1 || show().src !== "web"), alben, boards: brett, board: brettJetzt(), ich: { in: ha.me.in ? 1 : 0, ha: ha.me.ha ? 1 : 0, ok: ha.ok ? 1 : 0, n: ha.user?.name || "", admin: ha.user?.is_admin ? 1 : 0, v: ha.me.version || "" }, tisch: localStorage.getItem("rpTischWeb") ? 0 : 1, fotos: { ...FO, l: FO.l.map((x) => ({ t: x.t, by: x.by, lic: x.lic, thumb: x.thumb, w: x.w, h: x.h, on: c?.page === x.page ? 1 : 0, mein: show().l.some((y) => y.c?.page === x.page) ? 1 : 0 })) } }); };
+const melde = () => { clearTimeout(stT); stT = setTimeout(() => stand().catch(() => {}), 60); };
+const glas = (d) => (["dark", "light", "oled", "mirror"].includes(set.design) ? { ...d, design: "frosted" } : d);
+const suchFoto = async (mehr) => { const t = FO.turn = (FO.turn || 0) + 1; if (!mehr) Object.assign(FO, { l: [], p: 0, end: 0 }); else FO.p++; FO.busy = 1; FO.err = ""; melde(); try { const r = await api(`fotos?s=${FO.src === "wallhaven" ? FO.src : ""}&p=${FO.p}&f=${encodeURIComponent(FO.f)}&q=${encodeURIComponent(FO.q)}`); if (t !== FO.turn) return; const have = new Set(FO.l.map((x) => x.page)), neu = r.l.filter((x) => !have.has(x.page)); FO.l.push(...neu); FO.end = neu.length ? 0 : 1; } catch (e) { if (t === FO.turn) FO.err = e.message; } if (t === FO.turn) { FO.busy = 0; melde(); } };
+const setz = async (a) => { try {
+  if (a.do === "setze") { const d = Object.fromEntries(Object.entries(a.d).filter(([k]) => DARF.has(k))); if (d.sync) await share(); keep(d); }
+  if (a.do === "bild") keep(glas(withPaper(a.v)));
+  if (a.do === "suche") { Object.assign(FO, { q: a.q ?? FO.q, f: a.f ?? FO.f, src: a.src ?? FO.src }); return suchFoto(false); } if (a.do === "mehr") return suchFoto(true);
+  if (a.do === "foto") { const x = FO.l[a.i]; if (x) { const id = await take(x), c = { t: x.t, by: x.by, lic: x.lic, page: x.page }; keep(glas(withPaper(id, c))); } }
+  if (a.do === "sammeln") { const x = FO.l[a.i], l = show().l; if (x) { if (l.some((y) => y.c?.page === x.page)) await setShow({ src: "own", l: l.filter((y) => y.c?.page !== x.page) }); else if (l.length >= 60) throw new Error("Mehr als 60 Bilder passen nicht in die Auswahl"); else await setShow({ src: "own", l: [...l, { p: await take(x), c: { t: x.t, by: x.by, lic: x.lic, page: x.page } }] }); } }
+  if (a.do === "schau") { if (a.d.on && glas({}).design) keep({ design: "frosted" }); await setShow({ ...a.d, ...(a.d.src === "web" && show().every < 5 ? { every: 5 } : {}) }); } if (a.do === "weiter") await skip();
+  if (a.do === "alben") { const l = (await rp("fm/list?root=immich&path=Alben").catch(() => ({ items: [] }))).items.filter((x) => x.dir).sort((x, y) => (y.mtime || 0) - (x.mtime || 0)); alben = l.length ? [["Favoriten", "Favoriten"], ...l.map((x) => ["Alben/" + x.name, x.count != null ? `${x.name} (${x.count})` : x.name])] : []; }
+  if (a.do === "bretter") brett = ha.ok ? await dashboards() : [];
+  if (a.do === "lay") keep(a.own ? layDrop(a.id) : a.c ? layOwn(a.c) : layFlip(a.id));
+  if (a.do === "tisch") { a.an ? localStorage.removeItem("rpTischWeb") : localStorage.setItem("rpTischWeb", "1"); say2({ dock: { hello: 1 } }); }
+  if (a.do === "anmelden") { await signon(); } if (a.do === "abmelden") { await fetch("/auth/logout", { method: "POST" }); LS.set("last", null); LS.set("shownow", null); try { localStorage.removeItem("hassTokens"); } catch { /* gesperrt */ } location.href = "/"; return; }
+ } catch (e) { await api("stand", { fehler: { t: e.message, n: Date.now() } }); } melde(); };
+const say2 = (d) => window.webkit?.messageHandlers?.fenster?.postMessage(JSON.stringify({ token: window.__rp, iw: innerWidth, ...d }));
+for (const x of ["set", "paper", "ready", "net"]) bus.addEventListener(x, melde); setTimeout(melde, 2500);
 // Die Leiste zeichnet der Schreibtisch selbst, diese hier liefert ihm den Inhalt. Meldet er sich nicht, bleibt sie sichtbar
 nativ({ state: () => S, fresh: async () => { W = (await api("windows")).filter((w) => !w.own); dock(); }, launch: (id) => api("launch", { id }), pin: (id, on) => (on ? pinTo(id) : unpin(id)), screen: (i, p) => resize(i, p),
   more: async () => { S = await api("state"); G = await api("screen").catch(() => G); return { tiles: extra(), flip: !["oled", "mirror"].includes(set.design), screens: G.map((m) => ({ id: m.id, inside: m.inside, steps: m.steps, now: near(m), t: G.length > 1 ? "Größe " + (m.inside ? "am Laptop" : m.n) : "Größe der Anzeige" })) }; },
   level: (u) => (even.has(u) ? Promise.resolve(even.get(u)) : new Promise((yes, no) => { const i = new Image(); i.onload = () => { try { yes(level(i) || u); } catch { yes(u); } }; i.onerror = no; i.src = u; })),
   apps: async () => { [A, V] = await Promise.all([api("apps"), api("vm").catch(() => V)]); const on = { none: "install", ready: "start", running: "start" }[V.state], vm = V.state === "off" ? [] : [{ id: "vm", n: "Windows 11", s: "", g: "System", i: "microsoft-windows", c: "#3f9ae0", t: { none: "Installieren", running: "Läuft", load: `Lädt, ${V.pct} %`, need: "Abbild fehlt" }[V.state] || "", act: on ? { a: "osvm", v: on } : { a: "osup" } }];
     return { pins: pins(), groups: ["ArtCraft", "Büro", "Medien", "Internet", "Grafik", "Spiele", "Zubehör", "System", "Entwicklung", "Weitere"], l: [...vm, ...A.map((a) => ({ id: a.id, n: a.n, s: a.s || "", g: /craft/i.test(a.n) ? "ArtCraft" : T[a.k] || "Weitere", img: a.i ? "" : "/x/os/icon?id=" + encodeURIComponent(a.id), i: a.i, c: a.c, q: a.q || "" }))], srv: distant(), upd: (S.updates || 0) + late().length }; },
-  area: (id, arg) => VIEWS[id] && open(id, null, { ...arg, web: 1 }), seek, shop: wares, work, dock, search });
+  area: (id, arg) => id === "_setz" ? setz(arg || {}) : VIEWS[id] && open(id, null, { ...arg, web: 1 }), seek, shop: wares, work, dock, search });
 
 // ---------- Status unten rechts, neben der Leiste
 document.body.insertAdjacentHTML("beforeend", `<button id="oss" class="g ice" data-a="osmenu" aria-label="Status und Ausschalten"></button><div id="osm" class="g ice" hidden></div>`);

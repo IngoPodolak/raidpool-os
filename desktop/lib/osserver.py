@@ -4,6 +4,7 @@ Sie läuft als Dienst des angemeldeten Benutzers und ist nur von diesem Gerät a
 import asyncio
 import functools
 import getpass
+import hashlib
 import hmac
 import json
 import logging
@@ -309,7 +310,7 @@ class OsStart(server.Start):
         secret(server.DATA / "options.json", json.dumps({"public_url": BASE, "ha_url": url, "ha_internal_url": url or "http://127.0.0.1:9"}))
         super().__init__()
         self.desk, self.store, self.pc = Desk(), Store(), Pc()
-        self.asked = False
+        self.asked, self.stand = False, {"rev": 0}
         self.version = built()
         key = HOME / "key"
         if not key.exists():
@@ -442,6 +443,21 @@ class OsStart(server.Start):
                 return web.json_response(claude.state())
             if path == "hello":
                 return web.json_response(await hello())
+            if path == "stand":   # was die Startseite zuletzt über ihre Einstellungen gesagt hat
+                rev = self.stand.get("rev", 0)
+                return web.json_response({"rev": rev} if str(rev) == q.query.get("seit") else self.stand)
+            if path == "fotos":   # Bildersuche für den Hintergrund, auch ohne Anmeldung am Server
+                text, fmt, page = re.sub(r'[":|~*]', " ", q.query.get("q", "")).strip()[:80], q.query.get("f", ""), min(int(q.query.get("p", "0") or 0), 40)
+                fmt = fmt if fmt in server.PHOTO_FORMATS else ""
+                return web.json_response({"l": await (self.wallhaven(text, fmt, page) if q.query.get("s") == "wallhaven" else self.photo_list(text or "landscape", fmt=fmt, page=page))})
+            if path == "foto":
+                d = server.DATA / "photos"
+                f = d / (hashlib.sha256(q.query.get("u", "").encode()).hexdigest()[:32] + ".jpg")
+                if not f.is_file():
+                    raw = await self.fetch_photo(q.query.get("u", ""), 2 << 20)
+                    d.mkdir(exist_ok=True)
+                    f.write_bytes(raw)
+                return web.FileResponse(f, headers={"Cache-Control": "max-age=604800", "Content-Type": "image/jpeg"})
             if path == "windows":
                 return web.json_response(json.loads((await job(self.desk.shell, "List"))[0]))
             if path == "apps":
@@ -469,7 +485,11 @@ class OsStart(server.Start):
                 return web.json_response(json.loads((await sh("raidpool-windows", "status"))[1] or '{"state":"none"}'))
         else:
             d = await q.json()
-            if path == "launch":
+            if path == "stand":
+                neu = {**self.stand, **{k: d[k] for k in d if k != "rev"}}
+                if neu != self.stand:
+                    self.stand = {**neu, "rev": self.stand.get("rev", 0) + 1}
+            elif path == "launch":
                 await job(self.desk.launch, str(d["id"]), str(d.get("arg") or ""))
             elif path == "web":   # nur für die Google-Anmeldung
                 if not str(d["url"]).startswith("https://accounts.google.com/"):
@@ -552,7 +572,8 @@ class OsStart(server.Start):
                 secret(HOME / "own.json", json.dumps({"ha": f"{u.scheme}://{u.netloc}"}))
                 asyncio.get_running_loop().call_later(1, os.kill, os.getpid(), 15)
             elif path == "settings":
-                await asyncio.to_thread(start, "gnome-control-center", *([d["p"]] if d.get("p") in ("wifi", "power", "sound", "display", "bluetooth", "keyboard") else []))
+                p = d.get("p")
+                await asyncio.to_thread(start, "gnome-control-center", *(["system", p] if p in ("users", "datetime", "region") else [p] if p in ("wifi", "power", "sound", "display", "bluetooth", "keyboard", "printers", "mouse", "network", "privacy") else []))
             else:
                 raise web.HTTPNotFound()
             return web.json_response({"ok": True})

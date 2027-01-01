@@ -22,7 +22,7 @@ const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.ge
 // Programme, die ganz ohne Startseite laufen. Ihr Fenster ist ebenso rund und durchsichtig
 const NATIV = {"raidpool-dateien": {key: "files", nativ: true}, "raidpool-dokumente": {key: "dokumente", nativ: true}, "raidpool-wahl": {key: "wahl", nativ: true},
     "raidpool-fotos": {key: "photos", nativ: true}, "raidpool-medien": {key: "media", nativ: true},
-    "raidpool-markt": {key: "market", nativ: true}, "raidpool-maschinen": {key: "machines", nativ: true}};
+    "raidpool-markt": {key: "market", nativ: true}, "raidpool-maschinen": {key: "machines", nativ: true}, "raidpool-einstellungen": {key: "settings", nativ: true}};
 const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="List"><arg type="s" direction="out"/></method>
 <method name="Activate"><arg type="t" direction="in"/></method>
