@@ -41,6 +41,7 @@ def codecs():
 # Die Startseite hat eine eigene Bedienung. Der Player blendet trotzdem bei jedem Sprung für Sekunden sein großes Pausezeichen ins Bild.
 # Nur dieses Zeichen entfällt, und nur im Player ohne eigene Bedienung. Werbung, Hinweise und Rückfragen bleiben unberührt
 RUHIG = """if(top!==self&&/^\\/embed\\//.test(location.pathname)&&/[?&]controls=0(&|$)/.test(location.search)){const s=document.createElement('style');s.textContent='.player-control-play-pause-icon{opacity:0!important}';(document.head||document.documentElement).append(s)}"""
+WAHL = Path(__file__).resolve().parent.parent / "web/wahl.js"
 TUBE = ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/*"]
 ANMELDEN = "https://accounts.google.com/ServiceLogin?service=youtube&hl=de&continue=https%3A%2F%2Fwww.youtube.com%2F"
 os.environ.setdefault("GST_PLUGIN_FEATURE_RANK", ",".join(f"{x}:300" for x in ("vah264dec", "vah265dec", "vavp9dec", "vaav1dec")))   # Grafik vor Prozessor
@@ -137,6 +138,8 @@ class View(Gtk.Application):
         if CODECS:
             ucm.add_script(WebKit2.UserScript.new(CODECS, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.START, TUBE, None))
         ucm.add_script(WebKit2.UserScript.new(RUHIG, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.END, TUBE, None))
+        if WAHL.is_file():   # Auswahlfelder wie im übrigen System, auch in eingebetteten Apps
+            ucm.add_script(WebKit2.UserScript.new(WAHL.read_text(), WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.START, None, TUBE))
         ucm.connect("script-message-received::fenster", order)
         ucm.register_script_message_handler("fenster")
         # Ohne diese Regel lässt WebKit nur stumme Videos von selbst laufen: YouTube startet dann nicht und steht nach jedem Sprung auf Pause

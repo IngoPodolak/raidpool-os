@@ -1,6 +1,8 @@
 #include "ecken.h"
 #include <QCache>
 #include <QNetworkAccessManager>
+#include <QNetworkDiskCache>
+#include <QStandardPaths>
 #include <QNetworkReply>
 #include <QPainter>
 #include <QPainterPath>
@@ -19,8 +21,19 @@ void Ecken::setQuelle(const QUrl &u) {
     update();
     emit neu();
     if (u.isEmpty() || da()) return;
-    static auto *netz = new QNetworkAccessManager(qApp);
-    auto *r = netz->get(QNetworkRequest(u));
+    static auto *netz = [] {   // Bilder aus dem Internet bleiben auf der Platte, dann stehen sie beim nächsten Öffnen sofort da
+        auto *n = new QNetworkAccessManager(qApp);
+        auto *c = new QNetworkDiskCache(n);
+        c->setCacheDirectory(QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/raidpool-os/netzbilder");
+        c->setMaximumCacheSize(200ll << 20);
+        n->setCache(c);
+        return n;
+    }();
+    QNetworkRequest q(u);
+    const bool fern = u.scheme() == "https";
+    q.setAttribute(QNetworkRequest::CacheLoadControlAttribute, fern ? QNetworkRequest::PreferCache : QNetworkRequest::AlwaysNetwork);
+    q.setAttribute(QNetworkRequest::CacheSaveControlAttribute, fern);
+    auto *r = netz->get(q);
     connect(r, &QNetworkReply::finished, this, [this, r, u] {
         r->deleteLater();
         if (u != m_quelle || r->error()) return;

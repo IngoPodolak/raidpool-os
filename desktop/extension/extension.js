@@ -23,7 +23,8 @@ const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.ge
 // Programme, die ganz ohne Startseite laufen. Ihr Fenster ist ebenso rund und durchsichtig
 const NATIV = {"raidpool-dateien": {key: "files", nativ: true}, "raidpool-dokumente": {key: "dokumente", nativ: true}, "raidpool-wahl": {key: "wahl", nativ: true},
     "raidpool-fotos": {key: "photos", nativ: true}, "raidpool-medien": {key: "media", nativ: true},
-    "raidpool-markt": {key: "market", nativ: true}, "raidpool-maschinen": {key: "machines", nativ: true}, "raidpool-einstellungen": {key: "settings", nativ: true}, "raidpool-youtube": {key: "youtube", nativ: true}};
+    "raidpool-markt": {key: "market", nativ: true}, "raidpool-maschinen": {key: "machines", nativ: true}, "raidpool-einstellungen": {key: "settings", nativ: true}, "raidpool-youtube": {key: "youtube", nativ: true},
+    "raidpool-kalender": {key: "cal", nativ: true}, "raidpool-mail": {key: "mail", nativ: true}, "raidpool-papiere": {key: "office", nativ: true}};
 const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="List"><arg type="s" direction="out"/></method>
 <method name="Activate"><arg type="t" direction="in"/></method>
@@ -450,7 +451,7 @@ export default class RaidpoolShell extends Extension {
 
     /** Platz des Symbols in der Leiste, dorthin legen sich Fenster ab. */
     spot(w) {
-        return this._dock?.spot(this.own(w)?.key, Shell.WindowTracker.get_default().get_window_app(w)?.get_id());
+        return this._dock?.spot(this.own(w)?.key, this._programm(w, Shell.WindowTracker.get_default())?.get_id());
     }
 
     repane() {
@@ -756,7 +757,25 @@ export default class RaidpoolShell extends Extension {
     _windows() {
         const t = Shell.WindowTracker.get_default();
         return global.get_window_actors().map(a => a.meta_window).filter(w => w !== this._start && !istBild(w) && !w.skip_taskbar && (!this._isStart(w) || this.own(w)))
-            .map(w => ({w, app: t.get_window_app(w)}));
+            .map(w => ({w, app: this._programm(w, t)}));
+    }
+
+    /** Zu welchem Programm gehört das Fenster? Alle Fenster eines Programms bekommen dieselbe Antwort und stehen so unter einem Symbol. */
+    _programm(w, t) {
+        const S = Shell.AppSystem.get_default(), k = w.get_wm_class() ?? "";
+        if (k === "raidpool-dokumente")   // eine geöffnete Datei gehört zu Dateien
+            return S.lookup_app("raidpool-dateien.desktop") ?? t.get_window_app(w);
+        const a = t.get_window_app(w);
+        if (a && !a.is_window_backed())
+            return a;
+        const s = k && (S.lookup_startup_wmclass(k) ?? S.lookup_desktop_wmclass(k));
+        if (s)
+            return s;
+        const n = global.get_window_actors().map(x => x.meta_window).filter(x => x !== w && x.get_pid() === w.get_pid()).map(x => t.get_window_app(x)).find(x => x && !x.is_window_backed());
+        if (n)
+            return n;
+        const name = w.get_wm_class() || a?.get_name() || "";   // ohne Eintrag im System: nach dem Namen der Fensterklasse
+        return name ? {get_id: () => `klasse:${name}`, get_name: () => a?.get_name() || name} : a;
     }
 
     _find(id) {

@@ -183,7 +183,7 @@ Rectangle {
             Knopf { visible: parent.da; n: "magnify"; an: a.sucht; onKlick: { a.sucht = !a.sucht; a.sucht ? sf.forceActiveFocus() : (sf.text = "", a.forceActiveFocus()); } }
             Knopf { visible: parent.da && a.width > 720; n: "minus"; onKlick: a.seiten.zoom(1 / 1.2) }
             Knopf { visible: parent.da && a.width > 720; n: "plus"; onKlick: a.seiten.zoom(1.2) }
-            Knopf { visible: !a.schreibt; text: a.width > 820 ? "Bearbeiten" : ""; n: "pencil"; onKlick: a.bearbeiten() }
+            Knopf { visible: !a.schreibt && (!a.d || a.d.root !== "paperless"); text: a.width > 820 ? "Bearbeiten" : ""; n: "pencil"; onKlick: a.bearbeiten() }
             Knopf { visible: a.schreibt; text: "Speichern"; n: "check"; an: te.text !== a.text; onKlick: a.speichern() }
             Knopf { id: oi; text: a.width > 820 ? "Öffnen in" : ""; n: "open-in-new"; onKlick: a.oeffneIn(oi) }
             Knopf { n: a.gross ? "arrow-collapse-all" : "fit-to-page-outline"; visible: !a.haupt.allein; onKlick: a.fenster() }

@@ -13,7 +13,8 @@ os.environ["XDG_DATA_HOME"] = os.environ["HOME"] + "/daten"
 os.environ["XDG_CACHE_HOME"] = os.environ["HOME"] + "/cache"
 sys.path.insert(0, os.environ["RPOS_CLIENT"])
 sys.path.insert(1, os.path.dirname(os.path.abspath(__file__)))
-import fake_medien  # noqa: E402
+import fake_medien
+import fake_papier  # noqa: E402
 from raidpool_linux import httpd, jobs, localfs  # noqa: E402
 
 localfs.roots = lambda: [{"id": "local:p1", "name": "Pool", "icon": "pool", "path": D, "kind": "local"}]
@@ -43,6 +44,8 @@ class H(httpd.Handler):
         q["root"] = up(q.get("root"))
         try:
             b = json.loads(self._body() or b"{}") if method == "POST" else {}
+            if fake_papier.antwort(self, method, u.path, sub, q, b, D):
+                return None
             if fake_medien.antwort(self, method, u, q, b, D):
                 return None
             if "root" in b:

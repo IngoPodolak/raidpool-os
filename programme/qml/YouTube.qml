@@ -103,9 +103,11 @@ Programm {
         fehler = "";
         if (blick.p === "queue" && !blick.q) { laedt = false; d = {items: []}; return; }
         laedt = true;
+        if (!frisch && !blick.q && !d) dienst.frage("os/mit/tube", Object.assign({alt: 1}, q), (r, e) => { if (n !== turn || !laedt || e || r.leer) return; d = r; ich = r.me || null; if (r.channels) kanaele = r.channels; if (y) Qt.callLater(() => rolle.geh(y, true)); });   // sofort zeigen, was zuletzt da war
         dienst.frage("os/mit/tube", q, (r, e) => {
             if (n !== turn) return;
             laedt = false;
+            if (!e && d && JSON.stringify(d) === JSON.stringify(r)) return;
             if (e) { fehler = e; spaeter.restart(); return; }
             d = r; ich = r.me || null;
             if (r.channels) kanaele = r.channels; else if (ich && !kanaele.length) dienst.frage("os/mit/tube", {p: "subs"}, (x, f) => { if (!f) kanaele = x.channels || []; });

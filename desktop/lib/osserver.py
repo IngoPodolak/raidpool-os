@@ -408,7 +408,25 @@ class OsStart(server.Start):
         if not s and self.sessions.all:
             return web.json_response({"error": "Die Startseite meldet sich gerade erst an. Gleich noch einmal versuchen", "gleich": True}, status=503)
         q["mit"] = s or self.allein
+        if path == "tube" and q.method == "GET":
+            return await self.seite(q, f)
         return await f(q)
+
+    async def seite(self, q, f):
+        """Seiten von YouTube: mit alt=1 sofort, was zuletzt da war. Das Zusammenstellen der Abos dauert sonst ein paar Sekunden."""
+        k = {x: v for x, v in q.query.items() if x not in ("alt", "new")}
+        o = HOME / "youtube-seiten"
+        d = o / (hashlib.sha256(json.dumps([q["mit"].get("tube", "") or read(o / "wer.json", ""), sorted(k.items())]).encode()).hexdigest()[:32] + ".json")
+        if q.query.get("alt"):
+            return web.json_response(read(d, {"leer": True}), headers={"Cache-Control": "no-store"})
+        r = await f(q)
+        if k.get("p", "home") in ("home", "subs", "shorts", "liked", "lists", "list", "chan") and json.loads(r.body).get("key"):
+            o.mkdir(exist_ok=True, mode=0o700)
+            secret(o / "wer.json", json.dumps(q["mit"].get("tube", "")))
+            secret(d, r.body.decode())
+            for x in sorted(o.glob("*.json"), key=lambda x: -x.stat().st_mtime)[60:]:
+                x.unlink(missing_ok=True)
+        return r
 
     async def avatar(self, q):
         """Das Avatar-Programm desselben Benutzers nutzt die Anmeldung der Startseite mit. Es liest den Schlüssel selbst aus dessen

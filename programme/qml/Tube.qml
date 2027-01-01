@@ -78,7 +78,7 @@ Item {
         s = -2; bereit = ende = gesehen = seltsam = gestellt = gezielt = false; wartet = true; geladen = 0;
         t0 = mv = seit = jetzt();
         ziel = !direkt && pos >= 4 ? pos : 0;
-        nb.sende({r: 16 / 9, frei: wahl, v: quelle, ab: ziel ? 0 : Math.floor(pos), stumm: ziel > 0, cc: cc === "off" ? "" : cc, zahnrad: wahl});
+        nb.sende({r: 16 / 9, frei: wahl, v: quelle, ab: ziel ? 0 : Math.floor(pos), ziel: Math.floor(pos), neu: stufe > 0, stumm: ziel > 0, cc: cc === "off" ? "" : cc, zahnrad: wahl});
     }
     /** Hängt der Start, erst anstoßen, dann neu laden, zuletzt den Player selbst zeigen. Das Gleiche bei einem Stocken mittendrin. */
     function helfe() {
@@ -121,6 +121,7 @@ Item {
             if (d.weg) return f.neu();
             if (d.da) { nb.sende({ecke: f.rund ? 18 : 0}); return f.melde(); }
             if (d.v !== f.quelle) return;
+            if (d.direkt) { f.ziel = 0; f.laut(); return; }   // der Player war schon da und beginnt gleich an der richtigen Stelle
             if (d.fehler !== undefined) { f.wartet = false; f.gesperrt(d.fehler); return f.fehler(d.fehler === 100 ? "Dieses Video gibt es nicht mehr" : d.fehler === 101 || d.fehler === 150 ? "Dieses Video darf nur bei YouTube selbst laufen" : "YouTube spielt dieses Video gerade nicht ab"); }
             const n = f.jetzt();
             if (d.d) f.dauer = d.d;

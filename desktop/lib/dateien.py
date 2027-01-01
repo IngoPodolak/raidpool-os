@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import archiv  # noqa: E402
 import betrachter  # noqa: E402
 import medien  # noqa: E402
+import papiere  # noqa: E402
 import merkmale  # noqa: E402
 
 # Öffnen mit dem gewählten Programm statt immer mit dem Standard
@@ -248,6 +249,10 @@ class Handler(httpd.Handler):
             A.fresh()
             return {"rev": rev, "dateien": STATE.files, "online": bool(S.resolve()), "gekoppelt": A.s.paired, "server": A.s.get("server") or "Server", "jobs": A.all_jobs(), "verlauf": [{**x, "zurueck": i in ZURUECK and x["state"] == "fertig"} for i, x in reversed(list(A.verlauf.items()))], "meldungen": [m for m in A.ui.notes if time.time() - m[0] < 30]}
         M = A.medien
+        if p == "papiere" and method == "GET":
+            return A.papiere.frage(q)
+        if p == "papieretu" and method == "POST":
+            return A.papiere.tu(b)
         if method == "GET" and p in ("fotos", "alben", "plex", "mitgenommen"):
             return M.liste(q.get("path") or "alle", q.get("stand", "")) if p == "fotos" else M.alben(q["path"]) if p == "alben" else M.plex(q) if p == "plex" else M.da()
         if p == "bereich" and method == "POST":   # einen Bereich zeigen, den es nur auf der Startseite gibt, etwa die Apps des Servers
@@ -530,6 +535,7 @@ class App(httpd.App):
         self.ui, self.seen, self.far, self.was, self.verlauf = Ui(), {}, [], {}, {}
         self.host = Wirt(self, self.ui)
         self.medien = medien.Medien(self, lambda *_: STATE.bump(files=True))
+        self.papiere = papiere.Papiere(self.server, lambda: [(r["id"], r["path"]) for r in localfs.roots() if r["id"] in ("local:documents", "local:desktop", "local:downloads")])
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         return self
 

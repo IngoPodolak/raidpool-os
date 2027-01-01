@@ -21,6 +21,9 @@ import {FORM} from "./zeichen.js";
 const B = 58, GAP = 12, PAD = 13, HIGH = 84, LOW = 16, UP = 34, REACH = 176, SIDE = 90, OVER = 110, SMALL = .68, MORE = "+mehr";
 const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${(c[3] ?? 1) * a})`;
 
+/** Bereiche der Startseite, die eigene Programme sind */
+const NATIV = {files: "raidpool-dateien.desktop", photos: "raidpool-fotos.desktop", media: "raidpool-medien.desktop", market: "raidpool-markt.desktop", machines: "raidpool-maschinen.desktop", settings: "raidpool-einstellungen.desktop", youtube: "raidpool-youtube.desktop", cal: "raidpool-kalender.desktop", mail: "raidpool-mail.desktop", office: "raidpool-papiere.desktop"};
+
 export class Leiste {
     constructor(shell) {
         this._shell = shell;
@@ -209,7 +212,11 @@ export class Leiste {
             this._items.set(MORE, was.get(MORE));
             was.delete(MORE);
         }
-        for (const e of this._data.l) {
+        // Eigene Programme haben schon ihr Symbol unter den Bereichen. Ihre Fenster bekommen nicht noch ein zweites
+        const da = new Set(this._data.l.map(e => NATIV[e.k]).filter(Boolean)), l = this._data.l.filter(e => !(e.app && !NATIV[e.k] && da.has(e.app)));
+        while (l.at(-1)?.hr)
+            l.pop();
+        for (const e of l) {
             if (e.hr) {
                 row.push({hr: true, a: null});
                 continue;
@@ -219,7 +226,7 @@ export class Leiste {
                 was.delete(e.k);
             else
                 i = this._item(e.k);
-            const nativ = {files: "raidpool-dateien.desktop", photos: "raidpool-fotos.desktop", media: "raidpool-medien.desktop", market: "raidpool-markt.desktop", machines: "raidpool-maschinen.desktop", settings: "raidpool-einstellungen.desktop", youtube: "raidpool-youtube.desktop", cal: "raidpool-kalender.desktop", mail: "raidpool-mail.desktop"}[e.k];
+            const nativ = NATIV[e.k];
             if (nativ && Shell.AppSystem.get_default().lookup_app(nativ))
                 e.app = nativ;   // ein echtes Programm: startet und zeigt seine Fenster ohne die Startseite
             Object.assign(i, {e});
