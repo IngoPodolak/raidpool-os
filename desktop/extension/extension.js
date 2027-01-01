@@ -11,9 +11,10 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
 import {Aufnahme} from "./aufnahme.js";
 import {Fenster} from "./fenster.js";
+import {behind, forget, scenery} from "./glas.js";
 import {Leiste} from "./leiste.js";
 
-const START = "raidpool-start", BAR = 116;
+const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.get_user_cache_dir(), "raidpool-os", "leiste.json"]);
 const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="List"><arg type="s" direction="out"/></method>
 <method name="Activate"><arg type="t" direction="in"/></method>
@@ -59,6 +60,21 @@ export default class RaidpoolShell extends Extension {
         this._on(global.display, "notify::focus-window", () => this._changed());
         this._on(global.window_manager, "destroy", () => this._changed());
         this._on(global.window_manager, "minimize", () => this._changed());
+        scenery.desk = () => {
+            const a = this.actor(), [x, y] = a?.get_transformed_position() ?? [];
+            return a && Number.isFinite(x) ? {a, x, y} : null;
+        };
+        scenery.hit = (x, y, w, h) => global.get_window_actors().some(a => {
+            const q = a.meta_window;
+            if (!a.visible || !q || q === this._start || q.minimized)
+                return false;
+            const b = q.get_frame_rect();
+            return b.x < x + w && b.x + b.width > x && b.y < y + h && b.y + b.height > y;
+        });
+        scenery.busy = false;
+        for (const s of ["minimize", "unminimize", "map", "destroy"])
+            this._on(global.window_manager, s, () => this._stir());
+        this._on(global.display, "restacked", () => behind());
         this._wins = new Fenster(this);
         if (keep)
             this._wins.recall(keep.wins);
@@ -83,12 +99,16 @@ export default class RaidpoolShell extends Extension {
             };
         if (!keep)
             this._keys();
+        if (!keep && !this._last)
+            this._recall();
         this._on(global.display, "gl-video-memory-purged", () => this._woke());
         this._on(LoginManager.getLoginManager(), "prepare-for-sleep", (_m, down) => down || this._woke());
         this._place();
         if (keep) {
             if (this._last)
                 this._feed({...this._last, pics: this._pics});
+            if (this._apps)
+                this._feed({apps: this._apps});
             this._wins.run({cut: keep.wins.cut}, () => null);
             let n = 0;   // und die Startseite schickt alles noch einmal frisch, sobald sie wieder zuhört
             this._back = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
@@ -130,19 +150,84 @@ export default class RaidpoolShell extends Extension {
         }
     }
 
+    // Während ein Fenster wächst oder ins Dock gleitet, soll es durch das Glas zu sehen sein. Danach reicht wieder das gespeicherte Bild
+    _stir() {
+        scenery.busy = true;
+        behind();
+        if (this._rest)
+            GLib.source_remove(this._rest);
+        this._rest = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 650, () => {
+            this._rest = 0;
+            scenery.busy = false;
+            behind();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // Die Leiste steht beim Anmelden sofort da, auch bevor die Startseite läuft oder falls sie gar nicht startet
+    _recall() {
+        try {
+            const d = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(STORE)[1]));
+            if (d.v !== 1 || !d.l?.length)
+                return;
+            const {apps, ...rest} = d;
+            this._early = true;
+            this._feed(rest, true);
+            if (apps)
+                this._feed({apps}, true);
+        } catch {   // beim allerersten Mal gibt es noch nichts
+        }
+    }
+
+    _store() {
+        if (this._save || !this._last)
+            return;
+        this._save = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 5, () => {
+            this._save = 0;
+            try {
+                const d = this._last, a = this._apps, want = new Set([d.dots, ...d.l.map(e => e.p), ...Object.values(d.glyphs ?? {}), ...a?.l?.map(e => e.p) ?? []]);
+                if (d.hide)
+                    return GLib.SOURCE_REMOVE;
+                const t = JSON.stringify({v: 1, ...d, l: d.l.filter(e => !e.gap && (e.hr || e.p)).map(e => e.hr ? e : {...e, n: "", act: 0, open: 0}), extra: {}, apps: a, pics: Object.fromEntries(Object.entries(this._pics).filter(([k]) => want.has(k)))});
+                if (t === this._stored)
+                    return GLib.SOURCE_REMOVE;
+                this._stored = t;
+                GLib.mkdir_with_parents(GLib.path_get_dirname(STORE), 0o700);
+                Gio.File.new_for_path(STORE).replace_contents_bytes_async(new GLib.Bytes(new TextEncoder().encode(t)), null, false, Gio.FileCreateFlags.PRIVATE, null, (f, q) => {
+                    try {
+                        f.replace_contents_finish(q);
+                    } catch (e) {
+                        logError(e, "Leiste merken");
+                    }
+                });
+            } catch (e) {
+                logError(e, "Leiste merken");
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     // Was die Startseite zuletzt geschickt hat, reicht für eine neue Leiste, auch wenn die Startseite selbst gerade nicht antwortet
-    _feed(d) {
+    _feed(d, old) {
         Object.assign(this._pics ??= {}, d.pics);
-        if (d.l)
-            this._last = d;
-        this._dock?.take(d, this._wins?.scale ?? 1);
+        if (d.apps)
+            this._apps = d.apps;
+        if (d.l) {
+            const {pics: _p, apps: _a, ...rest} = d;
+            this._last = {...rest, k: d.k ?? this._wins?.scale ?? 1};
+        }
+        this._dock?.take(d, old ? d.k : this._wins?.scale ?? 1);
+        if (!old && (d.l || d.apps))
+            this._store();
     }
 
     // Nach dem Ruhezustand kann der Speicher der Grafikkarte leer sein. GNOME erneuert dann nur seine eigenen Bilder, unsere Symbole blieben weg
     _fresh() {
+        forget();
         if (this._last)
             this._feed({...this._last, pics: this._pics});
         this._feed({hello: 1});
+        this.repane();
         global.stage.queue_redraw();
     }
 
@@ -172,7 +257,9 @@ export default class RaidpoolShell extends Extension {
                     this._dock = new Leiste(this);
                     if (this._last) {
                         this._dock.take({...this._last, pics: this._pics}, this._wins?.scale ?? 1);
-                        this._ready && this._dock?.show();
+                        if (this._apps)
+                            this._dock?.take({apps: this._apps});
+                        this.ready && this._dock?.show();
                     }
                 } catch (e) {
                     logError(e, "Leiste neu");
@@ -191,7 +278,12 @@ export default class RaidpoolShell extends Extension {
     }
 
     get ready() {
-        return this._ready;
+        return this._ready || this._early;
+    }
+
+    /** Auftrag an die Startseite. Läuft sie noch nicht, bekommt sie ihn, sobald sie da ist. */
+    wish(d) {
+        this._ready ? this.tell(d) : this._wish = d;
     }
 
     /** Platz des Symbols in der Leiste, dorthin legen sich Fenster ab. */
@@ -234,6 +326,14 @@ export default class RaidpoolShell extends Extension {
         if (this._back)
             GLib.source_remove(this._back);
         this._back = 0;
+        for (const n of ["_rest", "_save"]) {
+            if (this[n])
+                GLib.source_remove(this[n]);
+            this[n] = 0;
+        }
+        scenery.busy = false;
+        scenery.desk = () => null;
+        scenery.hit = () => true;
         this._keep = {ready: this._ready, wins: this._wins.keep()};
         this._dock?.destroy();
         this._dock = null;
@@ -280,6 +380,7 @@ export default class RaidpoolShell extends Extension {
             this._soon = 0;
             this.tell({k: "list", list: this._list()});
             this._dock?.mark();
+            behind();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -410,6 +511,9 @@ export default class RaidpoolShell extends Extension {
         if (this._ready)
             return;
         this._ready = true;
+        if (this._wish)
+            this.tell(this._wish);
+        this._wish = null;
         this._place();
         this._dock?.show();
         this._start?.get_compositor_private()?.ease({opacity: 255, duration: 900, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD});

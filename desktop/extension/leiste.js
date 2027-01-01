@@ -110,7 +110,7 @@ export class Leiste {
     // Auftrag für die Startseite: Ihr Fenster bekommt dazu die Tastatur
     page(what, key) {
         this._shell.focusStart();
-        this.tell({do: what, key});
+        this._shell.wish({k: "dock", do: what, key});
     }
 
     // ---------- Inhalt von der Startseite

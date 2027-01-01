@@ -10,7 +10,7 @@ import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import {Glas, shadow} from "./glas.js";
+import {behind, Glas, shadow} from "./glas.js";
 
 const MAX = 20, TILER = /tiling|tilingshell|gtile/i;
 const KEYS = {"<Super>Left": "left", "<Super>Right": "right", "<Super>Up": "up", "<Super>Down": "down"};
@@ -225,6 +225,7 @@ export class Fenster {
         for (const o of this._skins.keys())   // auch die Ecken der Fenster darüber zeigen dieses hier
             this._fit(o);
         this.panes();
+        behind();
     }
 
     // Zeiger in den Maßen der Startseite
