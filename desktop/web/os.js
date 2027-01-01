@@ -155,8 +155,8 @@ act({ ossignin: (e) => { $("#osm").hidden = true; open("signin", e); }, oshello:
 
 // ---------- Leiste: Programme und offene Fenster stehen neben den Bereichen der Startseite
 // Angeheftete Programme (set.ospins) stehen immer da, übrige offene Fenster dahinter
-// Der Avatar sitzt im Statusfeld und deshalb nicht auch noch in der Leiste
-const BUTLER = "avatar-desktop.desktop", up = (id) => id === BUTLER && window.rpAvatar;
+// Avatar und QuadCastSync sitzen im Statusfeld und deshalb nicht auch noch in der Leiste
+const BUTLER = "avatar-desktop.desktop", up = (id) => id === BUTLER && window.rpAvatar || id === "quadcast-sync.desktop" && window.rpQuad;
 const pins = () => set.ospins || [], pinTo = (id, at = pins().length) => { const l = pins(), was = l.indexOf(id), n = l.filter((x) => x !== id); n.splice(was >= 0 && was < at ? at - 1 : at, 0, id); keep({ ospins: n }); dock(); }, unpin = (id) => { keep({ ospins: pins().filter((x) => x !== id) }); dock(); };
 const known = (id, w) => (id.startsWith("vm:") ? vmFace(id) : null) || A?.find((a) => a.id === id) || { id, n: w?.name || w?.title || id.replace(/\.desktop$/, "") };
 /** Fenster ohne bekanntes Programm stehen für sich */

@@ -11,6 +11,7 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
 import {Aufnahme} from "./aufnahme.js";
 import {belongs} from "./avatar.js";
+import {belongs as quad} from "./quadcast.js";
 import {Fenster} from "./fenster.js";
 import {behind, forget, scenery} from "./glas.js";
 import {Leiste} from "./leiste.js";
@@ -569,7 +570,7 @@ export default class RaidpoolShell extends Extension {
         const f = global.display.focus_window;
         return this._windows().filter(({w}) => {
             this._wins?.add(w);
-            return !(this._dock?.avatar.there && belongs(w));
+            return !(this._dock?.avatar.there && belongs(w) || this._dock?.quad.there && quad(w));
         }).map(({w, app}) => {
             return {...this._wins?.info(w), own: this.own(w) && !this.own(w).nativ && {key: this.own(w).key, id: this.own(w).id}, pin: !!w._raidpoolPin, id: w.get_id(), title: w.get_title() ?? "", app: app?.get_id() ?? "", name: app?.get_name() ?? "", active: w === f, min: w.minimized};
         });
