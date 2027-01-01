@@ -1,6 +1,9 @@
 // Zustand des Geräts, direkt vom System: Akku, Ton, Netz, Bluetooth, Helligkeit, Nachtlicht, Ruhe und Energie.
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
+import {Bluetooth} from "./bluetooth.js";
+import {Netz} from "./netz.js";
+import {Ton} from "./ton.js";
 
 const MODES = {"power-saver": "Sparsam", "balanced": "Ausgewogen", "performance": "Leistung"};
 const POWER = {lock: ["loginctl", "lock-session"], sleep: ["systemctl", "suspend"], logout: ["gnome-session-quit", "--logout", "--no-prompt"], restart: ["systemctl", "reboot"], off: ["systemctl", "poweroff"]};
@@ -10,10 +13,16 @@ export class System {
     constructor(changed) {
         this._ids = [];
         this._say = () => this._dead || changed();
-        Object.assign(this, {bat: null, plug: false, vol: null, mute: false, net: "wifi-off", netName: "", bt: null, btName: "", light: null, night: null, quiet: null, mode: null, modes: []});
+        Object.assign(this, {bat: null, plug: false, vol: null, mute: false, net: "wifi-off", netName: "", bt: null, light: null, night: null, quiet: null, mode: null, modes: []});
+        this.blue = new Bluetooth(this._say);
+        this.ton = new Ton(this._say);
+        this.lan = new Netz(() => {
+            this.net = this.lan.kind;
+            this.netName = this.lan.name;
+            this._say();
+        });
         this._battery();
         this._sound();
-        this._network();
         this._bus(Gio.BusType.SESSION, "org.gnome.SettingsDaemon.Rfkill", "/org/gnome/SettingsDaemon/Rfkill", "org.gnome.SettingsDaemon.Rfkill", "_rf", g => {
             this.bt = g("BluetoothHasAirplaneMode") ? !g("BluetoothAirplaneMode") : null;
         });
@@ -32,6 +41,9 @@ export class System {
 
     destroy() {
         this._dead = true;
+        this.blue.destroy();
+        this.ton.destroy();
+        this.lan.destroy();
         for (const [o, id] of this._ids)
             o.disconnect(id);
     }
@@ -123,38 +135,6 @@ export class System {
         }).catch(e => logError(e, "Ton"));
     }
 
-    _network() {
-        import("gi://NM").then(({default: N}) => N.Client.new_async(null, (_o, r) => {
-            if (this._dead)
-                return;
-            try {
-                const c = this._nm = N.Client.new_finish(r), f = () => {
-                    const a = c.primary_connection;
-                    this.net = !a ? "wifi-off" : /wireless/.test(a.type) ? "wifi" : "ethernet";
-                    this.netName = a?.id ?? "";
-                    this._say();
-                };
-                this._on(c, "notify::primary-connection", f);
-                f();
-            } catch (e) {
-                logError(e, "Netz");
-            }
-        })).catch(e => logError(e, "Netz"));
-    }
-
-    /** Name des verbundenen Geräts, nur auf Nachfrage. */
-    ask() {
-        if (!this.bt)
-            return;
-        Gio.DBus.system.call("org.bluez", "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects", null, null, Gio.DBusCallFlags.NO_AUTO_START, 3000, null, (o, r) => {
-            try {
-                const [all] = o.call_finish(r).deepUnpack(), d = Object.values(all).map(x => x["org.bluez.Device1"]).find(x => x?.Connected?.deepUnpack());
-                this.btName = d?.Alias?.deepUnpack() ?? "";
-                this._say();
-            } catch { /* ohne Bluetooth bleibt der Name leer */ }
-        });
-    }
-
     setVolume(p) {
         if (!this._sink)
             return;
@@ -162,6 +142,10 @@ export class System {
         this._sink.push_volume();
         if (this._sink.is_muted && p > 0)
             this._sink.change_is_muted(false);
+    }
+
+    setMute(v) {
+        this._sink?.change_is_muted(v);
     }
 
     setLight(p) {

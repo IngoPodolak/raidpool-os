@@ -5,6 +5,7 @@ import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Glas, shadow} from "./glas.js";
+import {wrong} from "./netz.js";
 
 const C = Clutter.ActorAlign.CENTER;
 const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${(c[3] ?? 1) * a})`;
@@ -176,7 +177,6 @@ export class Schnell extends Tafel {
     }
 
     shown() {
-        this.S.ask();
         this.d.tell({do: "more"});
         this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
             this.d.tell({do: "more"});
@@ -185,9 +185,9 @@ export class Schnell extends Tafel {
     }
 
     refresh() {
-        if (this._gone || this._drag)
+        if (this._gone || this._drag || this._form)   // in einer Eingabe nichts unter den Fingern austauschen
             return;
-        const S = this.S, sig = JSON.stringify([S.net, S.netName, S.bt, S.btName, S.mode, S.night, S.quiet, S.bat, S.plug, S.light === null, S.vol === null, this.d.more, this._sure, Main.layoutManager.monitors.length, this.d.look.wt]);
+        const S = this.S, sig = this._key();
         if (sig === this._sig) {   // nur die Regler nachziehen
             this._vol?.put(S.vol);
             this._light?.put(S.light);
@@ -198,24 +198,356 @@ export class Schnell extends Tafel {
         this.fit();
     }
 
+    _key() {
+        const S = this.S, B = S.blue, T = S.ton;
+        return JSON.stringify([this._page, S.net, S.netName, S.bt, B.mine, this._page === "_blue" && [B.near, B.ask, this._drop], this._page === "_netz" && [S.lan.on, S.lan.nets.map(x => [x.name, x.on, x.known, Math.round(x.power / 25)]), S.lan.ports, S.lan.busy, S.lan.note, this._drop], S.mode, S.night, S.quiet, S.bat, S.plug, S.light === null, S.vol === null, S.mute, T.auto, [T.outs, T.ins].map(l => l.map(x => [x.id, x.name, x.on])), this.d.more, this._sure, Main.layoutManager.monitors.length, this.d.look.wt]);
+    }
+
+    /** Zwischen Übersicht und Unterseite wechseln. */
+    go(page) {
+        this._page = page;
+        this._form = null;
+        this._drop = "";
+        this.S.blue.search(page === "_blue" && !!this.S.bt);
+        this.box.ease({opacity: 0, duration: this.L.still ? 0 : 80, onComplete: () => {
+            if (this._gone)
+                return;
+            this.fill();
+            this.fit();
+            this.box.ease({opacity: 255, duration: this.L.still ? 0 : 140});
+        }});
+    }
+
+    key(k, ev) {
+        if (this._page && k === Clutter.KEY_Escape) {
+            this.go(this._page === "_ip" ? "_netz" : "");
+            return Clutter.EVENT_STOP;
+        }
+        return super.key(k, ev);
+    }
+
+    close(...a) {
+        this.S.blue.search(false);
+        return super.close(...a);
+    }
+
+    _head(t, on, flip, back = "") {
+        const s = this.s, L = this.L, x = new St.BoxLayout({style: `spacing: ${10 * s}px;`});
+        x.add_child(this.press(`background-color: ${css(L.b)}; border-radius: ${20 * s}px;`, () => this.go(back), {width: 40 * s, height: 40 * s, y_align: C, accessible_name: "Zurück", child: this.d.glyph("chevron-left", 24)}));
+        x.add_child(this.text(t, 18, 700, L.ink, {x_expand: true}));
+        if (flip)
+            x.add_child(this._switch(on, flip, t));
+        this.box.add_child(x);
+    }
+
+    _switch(on, f, name) {
+        const s = this.s, L = this.L, w = new St.Widget({width: 52 * s, height: 30 * s, style: `background-color: ${css(on ? L.acc : L.b)}; border-radius: ${15 * s}px;`});
+        w.add_child(new St.Widget({x: (on ? 25 : 3) * s, y: 3 * s, width: 24 * s, height: 24 * s, style: `background-color: #fff; border-radius: ${12 * s}px;`}));
+        return this.press("", f, {y_align: C, accessible_name: name, child: w});
+    }
+
+    _small(t) {
+        this.box.add_child(this.text(t, 13, 600, this.L.soft, {style: `${this.font(13, 600, this.L.soft)} padding: ${6 * this.s}px ${8 * this.s}px 0;`}));
+    }
+
+    _row(sign, name, sub, on, f, more = []) {
+        const s = this.s, L = this.L, x = new St.BoxLayout({style: `spacing: ${12 * s}px;`});
+        x.add_child(this._disc(sign, on, 42, on ? L.acc : L.b, L.square ? 14 : 21));
+        x.add_child(this._lines(name, sub));
+        for (const m of more)
+            x.add_child(m);
+        return this.press(`background-color: ${css(on ? mix(L.acc, L.inn, .3) : L.inn)}; border-radius: ${(L.square ? 18 : 28) * s}px; padding: ${7 * s}px ${12 * s}px ${7 * s}px ${7 * s}px;`, f, {child: x, height: 56 * s, x_align: Clutter.ActorAlign.FILL});
+    }
+
+    _list(rows, name = "") {
+        const s = this.s, l = new St.BoxLayout({vertical: true, style: `spacing: ${8 * s}px;`}), v = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true});
+        for (const r of rows)
+            l.add_child(r);
+        v.set_child ? v.set_child(l) : v.add_child(l);
+        v.style = `max-height: ${Math.round(Math.min(5.5, Math.max(1, rows.length)) * 64 * s)}px;`;
+        // Nach dem Auffrischen steht die Liste noch an derselben Stelle
+        const a = v.vadjustment ?? v.vscroll.adjustment, was = (this._at ??= {})[name] ?? 0;
+        a.connect("notify::value", () => (this._at[name] = a.value));
+        if (was)
+            a.connect("notify::upper", () => (a.value = was));
+        this.box.add_child(v);
+    }
+
+    _text(t) {
+        const x = this.text(t, 14, 400, this.L.soft, {style: `${this.font(14, 400, this.L.soft)} padding: ${8 * this.s}px;`});
+        x.clutter_text.line_wrap = true;
+        this.box.add_child(x);
+    }
+
+    _rest(page) {
+        const s = this.s, L = this.L, x = new St.BoxLayout({x_align: C, style: `spacing: ${8 * s}px;`});
+        x.add_child(this.d.glyph("open-in-new", 17));
+        x.add_child(this.text("Weitere Einstellungen", 14, 400, L.ink));
+        this.box.add_child(this.press(`background-color: ${css(L.inn)}; border-radius: ${20 * s}px;`, () => this.done(() => this.S.settings(page)), {height: 40 * s, child: x}));
+    }
+
+    _blue() {
+        const S = this.S, B = S.blue, s = this.s, L = this.L;
+        this._head("Bluetooth", S.bt, () => {
+            S.toggle("bt");
+            B.search(!S.bt);
+        });
+        if (!S.bt) {
+            this._text("Schalte Bluetooth ein, um Kopfhörer, Maus oder Tastatur zu verbinden.");
+            return this._rest("bluetooth");
+        }
+        B.search(true);
+        if (B.ask) {
+            const a = B.ask, x = new St.BoxLayout({vertical: true, style: `spacing: ${8 * s}px; background-color: ${css(L.inn)}; border-radius: ${26 * s}px; padding: ${16 * s}px;`});
+            x.add_child(this.text(a.name, 14, 600));
+            x.add_child(this.text(a.code, 30, 700, L.ink, {x_align: C}));
+            x.add_child(this.text(a.text, 13, 400, L.soft));
+            if (a.done) {
+                const r = new St.BoxLayout({style: `spacing: ${8 * s}px;`, x_align: Clutter.ActorAlign.END});
+                for (const [t, v] of [["Nein", false], ["Ja", true]])
+                    r.add_child(this.press(`background-color: ${css(v ? L.acc : L.b)}; border-radius: ${20 * s}px; padding: 0 ${22 * s}px;`, () => B.answer(v), {height: 40 * s, child: this.text(t, 14, 600, v ? L.on : L.ink)}));
+                x.add_child(r);
+            }
+            this.box.add_child(x);
+        }
+        const mine = B.mine, near = B.near;
+        if (mine.length)
+            this._list(mine.map(d => {
+                const out = this._drop === d.path, bin = this.press(`background-color: ${out ? "#e5484d" : css(L.b)}; border-radius: ${18 * s}px; ${out ? `padding: 0 ${12 * s}px;` : ""}`, () => {
+                    if (out)
+                        B.forget(d.path);
+                    this._drop = out ? "" : d.path;
+                    this.refresh();
+                }, {height: 36 * s, ...out ? {} : {width: 36 * s}, y_align: C, accessible_name: "Gerät entfernen", child: out ? this.text("Entfernen", 13, 600, [255, 255, 255]) : this.d.glyph("trash-can-outline", 19)});
+                return this._row(d.sign, d.name, d.busy || d.err || (d.on ? `Verbunden${d.bat === null ? "" : `, Akku ${d.bat} %`}` : "Nicht verbunden"), d.on, () => B.click(d.path), [bin]);
+            }), "mine");
+        else
+            this._text("Noch kein Gerät gekoppelt.");
+        this._small("In der Nähe");
+        if (near.length)
+            this._list(near.map(d => this._row(d.sign, d.name, d.busy || d.err || "Antippen zum Koppeln", false, () => B.click(d.path))), "near");
+        else
+            this._text("Sucht … Versetze das Gerät in den Kopplungsmodus.");
+        this._rest("bluetooth");
+    }
+
+    _ton() {
+        const S = this.S, T = S.ton, s = this.s, L = this.L;
+        this._head("Ton");
+        this._vol = S.vol === null ? null : this._slider(S.mute ? "volume-off" : "volume-high", "Lautstärke", L.blue, Math.min(100, S.vol), v => S.setVolume(v), () => S.setMute(!S.mute));
+        const group = (t, l) => {
+            if (!l.length)
+                return;
+            this._small(t);
+            this._list(l.map(x => this._row(x.sign, x.name, x.sub, x.on, () => T.use(x.id))), t);
+        };
+        group("Ausgabe", T.outs);
+        group("Mikrofon", T.ins);
+        const r = new St.BoxLayout({style: `spacing: ${12 * s}px; padding: ${4 * s}px ${8 * s}px;`});
+        r.add_child(this._lines("Kopfhörer automatisch benutzen", "Beim Trennen geht es zurück zum vorigen Ausgang", 500));
+        r.add_child(this._switch(T.auto, () => T.setAuto(!T.auto), "Kopfhörer automatisch benutzen"));
+        this.box.add_child(r);
+        this._rest("sound");
+    }
+
+    _entry(hint, text, o = {}) {
+        const s = this.s, L = this.L, e = new St.Entry({hint_text: hint, text, can_focus: true, x_expand: true, height: 46 * s, style: `${this.font(15)} background-color: ${css(L.b)}; border: none; box-shadow: none; border-radius: ${23 * s}px; padding: 0 ${16 * s}px; selection-background-color: ${css(L.acc)}; caret-color: ${css(L.ink)};`, ...o});
+        return e;
+    }
+
+    _go(t, f, main = true) {
+        const s = this.s, L = this.L;
+        return this.press(`background-color: ${css(main ? L.acc : L.b)}; border-radius: ${21 * s}px; padding: 0 ${20 * s}px;`, f, {height: 42 * s, y_align: C, child: this.text(t, 14, 600, main ? L.on : L.ink)});
+    }
+
+    _netz() {
+        const S = this.S, W = S.lan, s = this.s, L = this.L;
+        this._form = null;
+        this._head("Netzwerk", W.on, W.hasWifi ? () => W.flip() : null);
+        if (this._scan !== this._page) {
+            this._scan = this._page;
+            W.scan();
+        }
+        const ports = W.ports;
+        for (const p of ports)
+            this.box.add_child(this._row(p.wifi ? "wifi" : "ethernet", p.name, p.on ? p.ip || "Verbindet …" : "Nicht verbunden", p.on, () => {
+                this._port = p.id;
+                this.go("_ip");
+            }, [this.d.glyph("chevron-right", 22)]));
+        if (!W.hasWifi) {
+            if (!ports.length)
+                this._text("Kein Netzwerkanschluss gefunden.");
+            return this._rest("network");
+        }
+        this._small("WLAN");
+        const nets = W.nets;
+        if (!W.on)
+            this._text("WLAN ist ausgeschaltet.");
+        else if (!nets.length)
+            this._text("Sucht …");
+        if (W.note)
+            this._text(`${W.bad}: ${W.note}`);
+        if (nets.length)
+            this._list(nets.map(x => {
+                const out = this._drop === x.name, more = [];
+                if (x.known)
+                    more.push(this.press(`background-color: ${out ? "#e5484d" : css(L.b)}; border-radius: ${18 * s}px; ${out ? `padding: 0 ${12 * s}px;` : ""}`, () => {
+                        if (out)
+                            W.forget(x.name);
+                        this._drop = out ? "" : x.name;
+                        this.refresh();
+                    }, {height: 36 * s, ...out ? {} : {width: 36 * s}, y_align: C, accessible_name: "Netz vergessen", child: out ? this.text("Vergessen", 13, 600, [255, 255, 255]) : this.d.glyph("trash-can-outline", 19)}));
+                else if (x.lock)
+                    more.push(this.d.glyph("lock", 18));
+                return this._row(`wifi-strength-${Math.max(1, Math.min(4, Math.ceil(x.power / 25)))}`, x.name, W.busy === x.name ? "Verbindet …" : x.on ? "Verbunden, antippen zum Trennen" : x.known ? "Gespeichert" : x.lock ? "Gesichert" : "Offen", x.on, () => this._join(x), more);
+            }), "nets");
+        this._rest("wifi");
+    }
+
+    _join(x, again) {
+        const W = this.S.lan, s = this.s, L = this.L;
+        if (x.on)
+            return W.leave();
+        const need = W.bad === x.name && x.lock ? "passwort" : W.join(x);
+        if (need === "firma")
+            return this.done(() => this.S.settings("wifi"));
+        if (need !== "passwort")
+            return;
+        // Passwort gleich hier eingeben
+        this.box.destroy_all_children();
+        this._head(x.name, false, null, "_netz");
+        this._form = true;
+        const e = this._entry("WLAN-Passwort", ""), eye = this.press(`background-color: ${css(L.b)}; border-radius: ${23 * s}px;`, () => (e.clutter_text.password_char = e.clutter_text.password_char ? "" : "●"), {width: 46 * s, height: 46 * s, accessible_name: "Passwort zeigen", child: this.d.glyph("eye", 20)}), r = new St.BoxLayout({style: `spacing: ${8 * s}px;`});
+        e.clutter_text.password_char = "●";
+        const go = () => {
+            const p = e.text;
+            if (p.length < 8)
+                return msg.set_text("Das Passwort hat mindestens 8 Zeichen");
+            W.bad = "";
+            W.join(x, p);
+            this.go("_netz");
+        };
+        e.clutter_text.connect("activate", () => this.d._safe(go));
+        r.add_child(e);
+        r.add_child(eye);
+        this.box.add_child(r);
+        const msg = this.text(W.bad === x.name ? W.note : "", 13, 400, this.L.soft), f = new St.BoxLayout({style: `spacing: ${8 * s}px;`});
+        msg.x_expand = true;
+        f.add_child(msg);
+        f.add_child(this._go("Verbinden", go));
+        this.box.add_child(f);
+        this.fit();
+        global.stage.set_key_focus(e.clutter_text);
+    }
+
+    // IP-Einstellungen eines Anschlusses
+    _ip() {
+        const W = this.S.lan, s = this.s, L = this.L, p = W.ports.find(x => x.id === this._port), now = p && W.setup(p.id);
+        if (!p || !now) {
+            this._page = "_netz";
+            return this.fill();
+        }
+        const d = this._form = this._form?.ip !== undefined ? this._form : {...now};
+        this._head(p.name, false, null, "_netz");
+        const info = [["IP-Adresse", p.ip && `${p.ip} / ${p.mask}`], ["Gateway", p.gate], ["DNS", p.dns], ["MAC-Adresse", p.mac], ["Anschluss", `${p.id}${p.speed ? `, ${p.speed} MBit/s` : ""}`]].filter(x => x[1]), g = new St.BoxLayout({vertical: true, style: `spacing: ${5 * s}px; background-color: ${css(L.inn)}; border-radius: ${24 * s}px; padding: ${14 * s}px ${18 * s}px;`});
+        for (const [a, b] of info) {
+            const r = new St.BoxLayout();
+            r.add_child(this.text(a, 13, 400, L.soft, {width: 110 * s}));
+            r.add_child(this.press("", () => {
+                St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, b.split(" / ")[0]);
+                msg.set_text(`${a} kopiert`);
+            }, {child: this.text(b, 14, 600)}));
+            g.add_child(r);
+        }
+        this.box.add_child(g);
+        const two = new St.BoxLayout({style: `spacing: ${8 * s}px;`});
+        for (const [t, v] of [["Automatisch", false], ["Feste IP", true]]) {
+            const b = this._go(t, () => {
+                if (d.man === v)
+                    return;
+                d.man = v;
+                this.fill();
+                this.fit();
+            }, d.man === v);
+            b.x_expand = true;
+            two.add_child(b);
+        }
+        this.box.add_child(two);
+        const all = [], msg = this.text("", 13, 400, L.soft);
+        if (d.man) {
+            for (const [k, t] of [["ip", "IP-Adresse"], ["mask", "Subnetz"], ["gate", "Gateway"], ["dns", "DNS"]]) {
+                const r = new St.BoxLayout({style: `spacing: ${8 * s}px;`}), e = this._entry(k === "gate" || k === "dns" ? "freiwillig" : "", d[k]);
+                e.clutter_text.connect("text-changed", () => (d[k] = e.text.trim()));
+                e.clutter_text.connect("activate", () => this.d._safe(save));
+                e.clutter_text.connect("key-press-event", (_a, ev) => {   // Tabulator springt ins nächste Feld
+                    if (![Clutter.KEY_Tab, Clutter.KEY_ISO_Left_Tab].includes(ev.get_key_symbol()))
+                        return Clutter.EVENT_PROPAGATE;
+                    const n = all[(all.indexOf(e) + (ev.get_key_symbol() === Clutter.KEY_Tab ? 1 : all.length - 1)) % all.length];
+                    global.stage.set_key_focus(n.clutter_text);
+                    n.clutter_text.set_selection(0, -1);
+                    return Clutter.EVENT_STOP;
+                });
+                r.add_child(this.text(t, 14, 400, L.soft, {width: 92 * s}));
+                r.add_child(e);
+                all.push(e);
+                this.box.add_child(r);
+            }
+        }
+        const save = () => {
+            const bad = d.man ? wrong(d) : "";
+            if (bad)
+                return msg.set_text(bad);
+            msg.set_text("Wird übernommen …");
+            W.apply(p.id, d.man ? d : null, err => {
+                if (this._gone)
+                    return;
+                if (err)
+                    return msg.set_text(err);
+                this.go("_netz");
+            });
+        }, f = new St.BoxLayout({style: `spacing: ${8 * s}px;`});
+        msg.x_expand = true;
+        msg.clutter_text.line_wrap = true;
+        f.add_child(msg);
+        f.add_child(this._go("Übernehmen", save));
+        this.box.add_child(f);
+        if (all.length)
+            global.stage.set_key_focus(all[0].clutter_text);
+        this._rest("network");
+    }
+
+    _schirme() {
+        const M = this.d.more ?? {};
+        this._head("Bildschirme");
+        for (const m of M.screens ?? [])
+            this._screen(m);
+        this._rest("display");
+    }
+
     fill() {
         const S = this.S, s = this.s, L = this.L, M = this.d.more ?? {}, b = this.box;
-        this._sig = JSON.stringify([S.net, S.netName, S.bt, S.btName, S.mode, S.night, S.quiet, S.bat, S.plug, S.light === null, S.vol === null, this.d.more, this._sure, Main.layoutManager.monitors.length, L.wt]);
+        this._sig = this._key();
+        this._vol = this._light = null;
         b.destroy_all_children();
         b.style = `padding: ${16 * s}px; spacing: ${10 * s}px;`;
+        if (this._page)
+            return this[this._page]();
         const act = a => this.done(() => this.d.page("act", a));
         for (const t of M.tiles ?? [])
             b.add_child(this._tile(t, act));
         const two = [], pill = (...a) => two.push(this._pill(...a)), n = Main.layoutManager.monitors.length;
-        pill(S.net, S.net === "ethernet" ? "Kabel" : "WLAN", S.netName || "Nicht verbunden", S.net !== "wifi-off", () => this.done(() => S.settings("wifi")));
+        pill(S.net, S.net === "ethernet" ? "Kabel" : "WLAN", S.netName || "Nicht verbunden", S.net !== "wifi-off", () => this.go("_netz"), S.lan.hasWifi ? () => S.lan.flip() : null);
         if (S.bt !== null)
-            pill("bluetooth", "Bluetooth", S.bt ? S.btName || "An" : "Aus", S.bt, () => S.toggle("bt"));
-        pill("monitor", "Bildschirme", `${n} verbunden`, n > 1, () => this.done(() => S.settings("display")));
+            {
+            const on = S.blue.mine.filter(d => d.on);
+            pill("bluetooth", "Bluetooth", S.bt ? on.length > 1 ? `${on.length} verbunden` : on[0]?.name ?? "An" : "Aus", S.bt, () => this.go("_blue"), () => S.toggle("bt"));
+        }
+        pill("monitor", "Bildschirme", `${n} verbunden`, n > 1, () => this.go("_schirme"));
         if (S.mode)
             pill(S.mode === "performance" ? "speedometer" : "leaf", "Energie", S.modeName, S.mode !== "balanced", () => S.toggle("mode"));
         this._grid(two, 2);
         this._light = S.light === null ? null : this._slider("white-balance-sunny", "Helligkeit", L.sun, S.light, v => S.setLight(v));
-        this._vol = S.vol === null ? null : this._slider(S.mute ? "volume-off" : "volume-high", "Lautstärke", L.blue, Math.min(100, S.vol), v => S.setVolume(v));
+        this._vol = S.vol === null ? null : this._slider(S.mute ? "volume-off" : "volume-high", "Lautstärke", L.blue, Math.min(100, S.vol), v => S.setVolume(v), () => S.setMute(!S.mute), [S.ton.current?.sign ?? "speaker", "Tonausgang wählen", () => this.go("_ton")]);
         const four = [], sq = (...a) => four.push(this._square(...a)), dark = L.ink[0] > 128;
         if (S.quiet !== null)
             sq(S.quiet ? "bell-off" : "bell-outline", "Ruhe", S.quiet, () => S.toggle("quiet"));
@@ -235,8 +567,6 @@ export class Schnell extends Tafel {
         sq("update", "Updates", false, () => act({a: "osup"}));
         sq("cog", "Gerät", false, () => this.done(() => S.settings()));
         this._grid(four, 4);
-        for (const m of M.screens ?? [])
-            this._screen(m);
         this._foot();
     }
 
@@ -266,9 +596,10 @@ export class Schnell extends Tafel {
         return x;
     }
 
-    _pill(i, a, b, on, f) {
+    _pill(i, a, b, on, f, flip) {
         const s = this.s, L = this.L, r = L.square ? 20 : 31, x = new St.BoxLayout({style: `spacing: ${11 * s}px;`});
-        x.add_child(this._disc(i, on, 48, on ? L.acc : L.b, L.square ? 15 : 24));
+        const disc = this._disc(i, on, 48, on ? L.acc : L.b, L.square ? 15 : 24);
+        x.add_child(flip ? this.press("", flip, {child: disc, y_align: C, accessible_name: `${a} ein oder aus`}) : disc);
         x.add_child(this._lines(a, b));
         return this.press(`background-color: ${css(on ? mix(L.acc, L.inn, .3) : L.inn)}; border-radius: ${r * s}px; padding: ${7 * s}px ${14 * s}px ${7 * s}px ${7 * s}px;`, f, {child: x, height: 62 * s, x_align: Clutter.ActorAlign.FILL});
     }
@@ -292,14 +623,22 @@ export class Schnell extends Tafel {
     }
 
     // Regler: ziehen oder tippen, die Fläche füllt sich
-    _slider(i, name, c, v, f) {
+    _slider(i, name, c, v, f, tap, more) {
         const s = this.s, L = this.L, H = 56 * s, W = Math.min(420 * s, this.monitor.width - 24 * s) - 32 * s, r = 28 * s;
         const a = new St.Widget({reactive: true, height: H, width: W, style: `background-color: ${css(L.inn)}; border-radius: ${r}px;`, accessible_name: name}), fill = new St.Widget({height: H}), row = new St.BoxLayout({width: W, height: H, style: `spacing: ${12 * s}px; padding: 0 ${14 * s}px 0 ${7 * s}px;`}), num = this.text("", 15, 600);
-        row.add_child(this._disc(i, false, 42, [...c.slice(0, 3), .24]));
+        const disc = this._disc(i, false, 42, [...c.slice(0, 3), .24]);
+        row.add_child(tap ? this.press("", tap, {child: disc, y_align: C, accessible_name: `${name} stumm`}) : disc);
         const t = this.text(name, 15, 600);
         t.x_expand = true;
         row.add_child(t);
         row.add_child(num);
+        if (more)
+            row.add_child(this.press(`background-color: ${css(L.b)}; border-radius: ${20 * s}px; padding: 0 ${4 * s}px 0 ${9 * s}px;`, more[2], {height: 40 * s, y_align: C, accessible_name: more[1], child: (() => {
+                const q = new St.BoxLayout({y_align: C});
+                q.add_child(this.d.glyph(more[0], 20));
+                q.add_child(this.d.glyph("chevron-right", 18));
+                return q;
+            })()}));
         a.add_child(fill);
         a.add_child(row);
         const put = p => {

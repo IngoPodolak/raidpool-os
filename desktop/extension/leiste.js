@@ -12,6 +12,7 @@ import {Glas, shadow} from "./glas.js";
 import {System} from "./system.js";
 import {Menue, Programme, Schnell} from "./tafel.js";
 import {Vorschau} from "./vorschau.js";
+import {FORM} from "./zeichen.js";
 
 const B = 58, GAP = 12, PAD = 13, HIGH = 84, LOW = 16, UP = 34, REACH = 176, SIDE = 90, OVER = 110, SMALL = .68, MORE = "+mehr";
 const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${(c[3] ?? 1) * a})`;
@@ -155,7 +156,11 @@ export class Leiste {
         const l = GdkPixbuf.PixbufLoader.new();
         l.write(GLib.base64_decode(b64));
         l.close();
-        const p = l.get_pixbuf(), c = St.ImageContent.new_with_preferred_size(p.width, p.height);
+        return this._content(l.get_pixbuf());
+    }
+
+    _content(p) {
+        const c = St.ImageContent.new_with_preferred_size(p.width, p.height);
         c.set_bytes(p.read_pixel_bytes(), p.has_alpha ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888, p.width, p.height, p.rowstride);
         return c;
     }
@@ -690,7 +695,32 @@ export class Leiste {
 
     /** Kleines Zeichen, on = in der Farbe für eingeschaltete Flächen. */
     glyph(n, size = 22, on = false) {
-        const g = this._data?.glyphs, c = this._pics.get(g?.[on ? `${n}:on` : n] ?? n), s = Math.round(size * this._scale);
+        const s = Math.round(size * this._scale), form = FORM[n];
+        if (form) {
+            const L = this._data.look, c = n === "update" ? [255, 166, 77] : n === "download" ? [90, 162, 255] : on ? L.on : L.ink;
+            const w = new St.DrawingArea({width: s, height: s, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+            w.connect("repaint", () => {
+                const x = w.get_context(), f = w.get_surface_size()[0] / 24, t = form.split(" ");
+                x.scale(f, f);
+                x.setSourceRGBA(c[0] / 255, c[1] / 255, c[2] / 255, 1);
+                const q = (i, m) => t.slice(i + 1, i + 1 + m).map(Number);
+                for (let i = 0; i < t.length;) {
+                    if (t[i] === "M")
+                        x.moveTo(...q(i, 2));
+                    else if (t[i] === "L")
+                        x.lineTo(...q(i, 2));
+                    else if (t[i] === "C")
+                        x.curveTo(...q(i, 6));
+                    else
+                        x.closePath();
+                    i += {M: 3, L: 3, C: 7}[t[i]] ?? 1;
+                }
+                x.fill();
+                x.$dispose();
+            });
+            return w;
+        }
+        const g = this._data?.glyphs, c = this._pics.get(g?.[on ? `${n}:on` : n] ?? n);
         return new St.Widget({content: c ?? null, width: s, height: s, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
     }
 
@@ -757,8 +787,7 @@ export class Leiste {
 
     // ---------- Status: Netz, Ton, Akku und Uhr kommen direkt vom System
     _icon(n) {
-        const c = this._pics.get(this._data.glyphs?.[n]), s = Math.round(21 * this._scale);
-        return c ? new St.Widget({content: c, width: s, height: s, y_align: Clutter.ActorAlign.CENTER}) : null;
+        return this.glyph(n, 21);
     }
 
     _status(all) {
