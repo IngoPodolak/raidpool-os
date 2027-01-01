@@ -20,6 +20,10 @@ for i in range(1, 6):
 (H / "Videos/Familie/Garten.mp4").write_bytes(bytes(90000))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop/lib"))
 import osserver as o  # noqa: E402
+if os.environ.get("KAL"):
+    sys.path.insert(0, str(Path(__file__).parent))
+    import fake_kal
+    fake_kal.faelsche(o.Kalender)
 A = [("Google Chrome", "Network", "google-chrome", "#5aa2ff"), ("VLC", "AudioVideo", "vlc", "#ff8a3c"), ("ArtCraft", "Graphics", "palette", "#ff7eb0"), ("WordCraft", "Office", "file-document-outline", "#5aa2ff"), ("LibreOffice Calc", "Office", "table-large", "#5fd08a"), ("Netflix", "AudioVideo", "netflix", "#f0605e"), ("YouTube", "AudioVideo", "youtube", "#f0605e"), ("RAIDPool Dateien", "Utility", "folder", "#ffb060"), ("Rechner", "Utility", "calculator", "#a98bff"), ("Steam", "Game", "steam", "#8d919b"), ("Spotify", "AudioVideo", "spotify", "#5fd08a"), ("Terminal", "System", "console", "#5a6274")]
 CALLS = []
 exec((Path(__file__).parent / "fake_flathub.py").read_text(), {})

@@ -425,6 +425,72 @@ def test_store_and_updates(tmp_path, monkeypatch):
     assert x == [{"k": "sys", "id": "libc6", "n": "libc6", "from": "2.39-0ubuntu8.13", "to": "2.39-0ubuntu8.14"}]
 
 
+def test_kalender(tmp_path, monkeypatch):
+    """Serien auf dem Laptop, Ändern auf dem Server, und ohne Verbindung bleibt der letzte Stand."""
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace as N
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    sys.path[:0] = [str(ROOT / "desktop/lib"), str(ROOT / "tests")]
+    import importlib
+    import fake_kal, kalender  # noqa: E401
+    fake_kal, kalender = importlib.reload(fake_kal), importlib.reload(kalender)
+    fake_kal.faelsche(kalender.Kalender)
+    k = kalender.Kalender(N(stand={}), tmp_path / "kalender.json")
+    h = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    a, z = kalender.ms((h - timedelta(days=40)).astimezone()), kalender.ms((h + timedelta(days=90)).astimezone())
+
+    class Q(dict):
+        query, d = {}, None
+        async def json(self): return self.d  # noqa: E704
+
+    def zeige(**q):
+        r = Q(mit={"refresh": "x"})
+        r.query = {"a": str(q.pop("a", a)), "z": str(q.pop("z", z)), **q}
+        return json.loads(asyncio.run(k.zeige(r)).body)
+
+    def tu(**d):
+        r = Q(mit={"refresh": "x"})
+        r.d = d
+        asyncio.run(k.tu(r))
+    iso = lambda d: d.strftime("%Y-%m-%dT%H:%M")  # noqa: E731
+    r = zeige()
+    assert [c["id"] for c in r["cals"]][0] == "lokal" and len(r["cals"]) == 5 and not r["off"]
+    u = next(e for e in r["l"] if e["n"] == "Urlaub")
+    assert u["voll"] and datetime.fromtimestamp(u["s"] / 1000).hour == 0
+    # Auf dem Laptop: monatlich am 31. fällt in kurzen Monaten aus; einzelne und alle folgenden lassen sich löschen
+    t = datetime(2026, 1, 31, 9)
+    tu(cal="lokal", neu={"n": "Ablesen", "s": iso(t), "e": iso(t + timedelta(hours=1)), "rule": "FREQ=MONTHLY"})
+    jahr = {"a": kalender.ms(datetime(2026, 1, 1).astimezone()), "z": kalender.ms(datetime(2027, 1, 1).astimezone())}
+    nur = lambda: [e for e in zeige(**jahr)["l"] if e["cal"] == "lokal"]  # noqa: E731
+    assert [datetime.fromtimestamp(e["s"] / 1000).month for e in nur()] == [1, 3, 5, 7, 8, 10, 12]
+    x = nur()
+    tu(alt={"cal": "lokal", "uid": x[1]["uid"], "rid": x[1]["rid"], "was": "nur"})
+    tu(alt={"cal": "lokal", "uid": x[4]["uid"], "rid": x[4]["rid"], "was": "ab"})
+    assert [datetime.fromtimestamp(e["s"] / 1000).month for e in nur()] == [1, 5, 7]
+    # Server: in der Serie nur einer, ein anderer Kalender heißt neu anlegen und dann löschen
+    s = [e for e in zeige()["l"] if e["uid"] == "serie"]
+    tu(alt={**{f: s[3][f] for f in ("cal", "uid", "rid")}, "was": "nur"})
+    assert len([e for e in zeige()["l"] if e["uid"] == "serie"]) == len(s) - 1
+    zahn = {"cal": "calendar.familie", "uid": "zahn", "rid": "", "was": "alle"}
+    fake_kal.LOG.clear()
+    tu(cal="calendar.arbeit", alt=zahn, neu={"n": "Zahnarzt", "s": iso(h), "e": iso(h + timedelta(hours=1))})
+    assert [x[0] for x in fake_kal.LOG] == ["calendar/event/create", "calendar/event/delete"]
+    with pytest.raises(ValueError):
+        tu(cal="calendar.feiertage", neu={"n": "x", "s": iso(h), "e": iso(h + timedelta(hours=1))})
+    with pytest.raises(ValueError):
+        tu(cal="lokal", neu={"n": "x", "s": iso(h), "e": iso(h)})
+    # Ohne Verbindung: derselbe Stand, der eigene Kalender geht weiter, der Server nicht
+    voll = {(e["n"], e["s"]) for e in zeige()["l"]}
+    fake_kal.AUS.touch()
+    k2, k = k, kalender.Kalender(N(stand={}), tmp_path / "kalender.json")
+    r = zeige()
+    assert r["off"] and {(e["n"], e["s"]) for e in r["l"]} == voll
+    with pytest.raises(ValueError):
+        tu(cal="calendar.familie", neu={"n": "x", "s": iso(h), "e": iso(h + timedelta(hours=1))})
+    tu(cal="lokal", neu={"n": "Unterwegs", "s": iso(h), "e": iso(h + timedelta(days=1)), "voll": True})
+    assert [e["n"] for e in zeige(q="unterw")["l"]] == ["Unterwegs"]
+
+
 def test_claude(tmp_path, monkeypatch):
     """Zugang für Claude: aus heißt aus, fremde Einträge bleiben, Zugangsdaten erscheinen nicht, nichts lässt sich ausführen."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
