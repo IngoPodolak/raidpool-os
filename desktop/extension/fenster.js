@@ -599,7 +599,8 @@ export class Fenster {
                 const b = q.get_frame_rect();
                 return b.x < f.x + f.width && b.x + b.width > f.x && b.y < f.y + h && b.y + b.height > f.y;
             }).map(q => [q.get_compositor_private()?.get_first_child(), q.get_buffer_rect()]).filter(([x]) => x).map(([x, b]) => [x, b.x, b.y]);
-            p.glass.scene([[start, sx, sy], ...under], f.x, f.y);
+            const tisch = this._shell.tisch?.da ? [[this._shell.tisch.layer, 0, 0]] : [];   // Uhr und Suche scheinen durch das Glas wie der Hintergrund
+            p.glass.scene([[start, sx, sy], ...tisch, ...under], f.x, f.y);
             p.glass.form([0, 0, f.width, h], r);
             p.shade.visible = !this._cuts.get(w)?.cut;   // sonst läge der Schatten auch über dem, was durch das Loch zu sehen ist
             const over = this._cuts.get(w)?.cut ? this._cuts.get(w).over : null;

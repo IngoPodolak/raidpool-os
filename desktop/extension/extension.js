@@ -15,6 +15,7 @@ import {belongs} from "./avatar.js";
 import {belongs as quad} from "./quadcast.js";
 import {Fenster} from "./fenster.js";
 import {behind, forget, scenery} from "./glas.js";
+import {Schreibtisch, Suche} from "./schreibtisch.js";
 import {Leiste} from "./leiste.js";
 
 const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.get_user_cache_dir(), "raidpool-os", "leiste.json"]);
@@ -99,6 +100,7 @@ export default class RaidpoolShell extends Extension {
             logError(e, "Leiste");
             this._dock = null;
         }
+        this._tischAn();
         for (const a of global.get_window_actors())
             this._adopt(a.meta_window);
         this._bus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
@@ -267,9 +269,11 @@ export default class RaidpoolShell extends Extension {
             const d = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(STORE)[1]));
             if (d.v !== 1 || !d.l?.length)
                 return;
-            const {apps, ...rest} = d;
+            const {apps, desk, ...rest} = d;
             this._early = true;
             this._feed(rest, true);
+            if (desk)
+                this._feed({desk}, true);
             if (apps)
                 this._feed({apps}, true);
         } catch {   // beim allerersten Mal gibt es noch nichts
@@ -285,7 +289,7 @@ export default class RaidpoolShell extends Extension {
                 const d = this._last, a = this._apps, want = new Set([d.dots, ...d.l.map(e => e.p), ...Object.values(d.glyphs ?? {}), ...a?.l?.map(e => e.p) ?? []]);
                 if (d.hide)
                     return GLib.SOURCE_REMOVE;
-                const t = JSON.stringify({v: 1, ...d, l: d.l.filter(e => !e.gap && (e.hr || e.p)).map(e => e.hr ? e : {...e, n: "", act: 0, open: 0}), extra: {}, apps: a, pics: Object.fromEntries(Object.entries(this._pics).filter(([k]) => want.has(k)))});
+                const t = JSON.stringify({v: 1, ...d, l: d.l.filter(e => !e.gap && (e.hr || e.p)).map(e => e.hr ? e : {...e, n: "", act: 0, open: 0}), extra: {}, apps: a, desk: this._desk && {...this._desk, weg: 0, chips: []}, pics: Object.fromEntries(Object.entries(this._pics).filter(([k]) => want.has(k)))});
                 if (t === this._stored)
                     return GLib.SOURCE_REMOVE;
                 this._stored = t;
@@ -313,8 +317,10 @@ export default class RaidpoolShell extends Extension {
             const {pics: _p, apps: _a, ...rest} = d;
             this._last = {...rest, k: d.k ?? this._wins?.scale ?? 1};
         }
+        if (d.desk?.an)
+            this._desk = d.desk;
         this._dock?.take(d, old ? d.k : this._wins?.scale ?? 1);
-        if (!old && (d.l || d.apps))
+        if (!old && (d.l || d.apps || d.desk?.an))
             this._store();
     }
 
@@ -372,6 +378,63 @@ export default class RaidpoolShell extends Extension {
         }
         if (!this._again)
             this.tell({k: "dock", do: "gone"});
+    }
+
+    // ---------- Uhr, Suche und Hinweise auf dem Schreibtisch
+    _tischAn() {
+        this.tisch = null;
+        if (this._tischFalls >= 2)
+            return;
+        try {
+            this.tisch = new Schreibtisch(this);
+            if (this._desk)
+                this.tisch.nimm(this._desk, n => this._dock?.picture(n));
+        } catch (e) {
+            logError(e, "Schreibtisch");
+            this.tischWeg();
+        }
+    }
+
+    /** Ein Fehler beim Zeichnen: Dann zeigt die Startseite wieder ihre eigene Uhr und Suche, es fehlt also nie etwas. */
+    tischWeg() {
+        const t = this.tisch;
+        this.tisch = null;
+        this._tischFalls = (this._tischFalls ?? 0) + 1;
+        this.tell({k: "dock", do: "tisch", tisch: 0});
+        try {
+            t?.destroy();
+        } catch (e) {
+            logError(e, "Schreibtisch");
+        }
+    }
+
+    sucheAuf(von) {
+        if (!this._dock?.look || !this.tisch)
+            return;
+        this.verdeckt = true;
+        this.tisch.zeige();
+        this._dock.toggle(Suche, von ?? this.tisch._feld);
+    }
+
+    sucheZu() {
+        this.verdeckt = false;
+        this.tisch?.zeige();
+    }
+
+    get suchtext() {
+        return this._desk?.hint;
+    }
+
+    get massstab() {
+        return this._dock?.scale ?? this._wins?.scale ?? 1;
+    }
+
+    glyph(n, g) {
+        return this._dock?.look ? this._dock.glyph(n, g) : null;
+    }
+
+    startActor() {
+        return this._start?.get_compositor_private() ?? null;
     }
 
     get ready() {
@@ -444,6 +507,8 @@ export default class RaidpoolShell extends Extension {
             GLib.source_remove(this._note);
         this._note = 0;
         sure("Direktausgabe", () => this._direct(true));
+        sure("Schreibtisch", () => this.tisch?.destroy());
+        this.tisch = null;
         sure("Leiste", () => this._dock?.destroy());
         this._dock = null;
         sure("Fenster", () => this._wins.destroy());
@@ -538,6 +603,7 @@ export default class RaidpoolShell extends Extension {
             if (this._start || !this._isStart(w) || this.own(w))   // weitere Fenster derselben Anwendung sind eigene Programme
                 return;
             this._start = w;
+            this.tisch?.ordne();
             this._wins?.drop(w);
             this._veil();
             w.stick();

@@ -14,6 +14,7 @@ import {Glas, shadow} from "./glas.js";
 import {System} from "./system.js";
 import {Apps, Merk} from "./apps.js";
 import {Menue, Schnell} from "./tafel.js";
+import {Suche} from "./schreibtisch.js";
 import {Vorschau} from "./vorschau.js";
 import {FORM} from "./zeichen.js";
 
@@ -136,11 +137,18 @@ export class Leiste {
     take(d, k) {
         this._safe(() => {
             if (d.hello)
-                return this.tell({do: "here", neu: 3, avatar: 1, quad: 1});
+                return this.tell({do: "here", neu: 3, avatar: 1, quad: 1, tisch: this._shell.tisch ? 1 : 0});
             for (const [n, b] of Object.entries(d.pics ?? {}))
                 this._pics.set(n, this._picture(b));
             if (Object.keys(d.pics ?? {}).length)
                 this._skey = "";   // neue Bilder, also auch das Statusfeld neu zeichnen
+            if (d.desk)
+                return this._shell.tisch?.nimm(d.desk, n => this._pics.get(n));
+            if (d.suche) {
+                if (d.suche.auf)
+                    return this._shell.sucheAuf();
+                return this._panel instanceof Suche ? this._panel.nimm(d.suche) : undefined;
+            }
             if (d.apps)
                 this.apps = d.apps;
             if (d.more)
@@ -161,6 +169,7 @@ export class Leiste {
             this.place();
             this.show();
             this._shell.repane();
+            this._shell.tisch?.lege();
         });
     }
 
@@ -717,6 +726,10 @@ export class Leiste {
 
     get scale() {
         return this._scale;
+    }
+
+    picture(n) {
+        return this._pics.get(n);
     }
 
     get shell() {

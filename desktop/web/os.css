@@ -40,3 +40,6 @@
 .up[open] summary .sub{transform:none}.up summary .sub>:last-child{transition:transform .25s}.up[open] summary .sub>:last-child{transform:rotate(180deg)}
 
 .fsw{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px;padding:12px;border-radius:28px;background:var(--in);margin-top:-4px}.fsw .mut{margin:0;padding:0 14px;align-self:center;color:var(--m)}.mk .sub .chip svg{margin-right:-6px}
+
+/* Uhr, Suche und Hinweise zeichnet GNOME. Ihr Platz bleibt frei, zu sehen ist hier nichts davon */
+.fern :is(#mid,#chips,#find),.fern :is(#mid,#chips,#find) *{visibility:hidden!important;animation:none!important}.fern.find :is(#mid,#chips,#note,#widgets){transform:none}.fern.find :is(#note,#widgets){opacity:1}.fern #veil{display:none!important}

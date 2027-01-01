@@ -5,6 +5,7 @@ import { grab, dockApps, sortDock, moveBy, canMove } from "./sortieren.js";
 import { view, VIEWS, act, slide, put, every, open, tools, win } from "./shell.js";
 import { vmOf, vmFace, vmStart } from "./vms.js";
 import { nativ } from "./nativ.js";
+import { search } from "./home.js";
 const link = document.createElement("link"); link.rel = "stylesheet"; link.href = "/os.css"; document.head.append(link);
 const api = async (p, d) => { const r = await fetch("/x/os/" + p, d ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || "Das hat nicht geklappt"), { code: r.status }); return j; };
 // Nach einem Update startet der Dienst dieses Laptops kurz neu. Beim Laden wird deshalb gewartet, bis er antwortet. Nur eine klare Absage (fremder Browser) gilt
@@ -217,7 +218,7 @@ nativ({ state: () => S, fresh: async () => { W = (await api("windows")).filter((
   level: (u) => (even.has(u) ? Promise.resolve(even.get(u)) : new Promise((yes, no) => { const i = new Image(); i.onload = () => { try { yes(level(i) || u); } catch { yes(u); } }; i.onerror = no; i.src = u; })),
   apps: async () => { [A, V] = await Promise.all([api("apps"), api("vm").catch(() => V)]); const on = { none: "install", ready: "start", running: "start" }[V.state], vm = V.state === "off" ? [] : [{ id: "vm", n: "Windows 11", s: "", g: "System", i: "microsoft-windows", c: "#3f9ae0", t: { none: "Installieren", running: "Läuft", load: `Lädt, ${V.pct} %`, need: "Abbild fehlt" }[V.state] || "", act: on ? { a: "osvm", v: on } : { a: "osup" } }];
     return { pins: pins(), groups: ["ArtCraft", "Büro", "Medien", "Internet", "Grafik", "Spiele", "Zubehör", "System", "Entwicklung", "Weitere"], l: [...vm, ...A.map((a) => ({ id: a.id, n: a.n, s: a.s || "", g: /craft/i.test(a.n) ? "ArtCraft" : T[a.k] || "Weitere", img: a.i ? "" : "/x/os/icon?id=" + encodeURIComponent(a.id), i: a.i, c: a.c, q: a.q || "" }))], srv: distant(), upd: (S.updates || 0) + late().length }; },
-  area: (id, arg) => VIEWS[id] && open(id, null, { ...arg, web: 1 }), seek, shop: wares, work, dock });
+  area: (id, arg) => VIEWS[id] && open(id, null, { ...arg, web: 1 }), seek, shop: wares, work, dock, search });
 
 // ---------- Status unten rechts, neben der Leiste
 document.body.insertAdjacentHTML("beforeend", `<button id="oss" class="g ice" data-a="osmenu" aria-label="Status und Ausschalten"></button><div id="osm" class="g ice" hidden></div>`);
