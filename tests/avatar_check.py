@@ -33,9 +33,18 @@ def pick(t):
 
 
 time.sleep(5)
+if k := os.environ.get("SKAL"):   # Größe der Anzeige in Prozent, wie auf dem Laptop eingestellt
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop/lib"))
+    import screen
+    from gi.repository import Gio, GLib
+    g = lambda: (Gio, GLib, None)  # noqa: E731
+    for m in screen.show(g):
+        print("Größe", m)
+        screen.change(g, m["id"], int(k))
+    time.sleep(4)
 is_("Ohne Avatar kein Symbol", js("String(L._face.get_parent())") == "null")
 run = Path(T, "avatar.sh")
-run.write_text(f"#!/bin/sh\ncd {AV}\nexport GDK_BACKEND=x11 AVATAR_TEST_STAY=1 XDG_CURRENT_DESKTOP=raidpool:GNOME\nexec node test/fake.js {T}/av node_modules/electron/dist/electron . --no-sandbox --hidden --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --lang=de \"$@\" >{T}/av.log 2>&1\n")
+run.write_text(f"#!/bin/sh\ncd {AV}\nexport GDK_BACKEND=x11 AVATAR_TEST_STAY=1 XDG_CURRENT_DESKTOP=raidpool:GNOME\nexec node test/fake.js {T}/av node_modules/electron/dist/electron . --no-sandbox --hidden --lang=de \"$@\" >{T}/av.log 2>&1\n")
 run.chmod(0o755)
 d = Path(os.environ["XDG_DATA_HOME"], "applications")
 d.mkdir(parents=True, exist_ok=True)
@@ -95,5 +104,10 @@ tap(*face(), 3)
 time.sleep(1)
 pick("Beenden")
 is_("Beenden beendet ihn, das Symbol bleibt", soon(lambda: js("String(!A.state&&!!L._face.get_parent())") == "true", 10))
+b = Path(T, "av/bericht.log")
+soon(b.exists, 5)
+print(b.read_text() if b.exists() else "kein Bericht")
+is_("Er meldet einmal, dass seine Fenster zu sehen sind", b.exists() and "in Ordnung" in b.read_text())
+is_("Die Figur kann gezeichnet werden", "WebGL" not in Path(T, "av/page.log").read_text())
 os.system(f"cp {T}/av.log /tmp/av.log; cp {T}/av/page.log /tmp/page.log 2>/dev/null")
 raise SystemExit(bool(BAD))

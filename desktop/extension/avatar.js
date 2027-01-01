@@ -28,6 +28,8 @@ export class Avatar {
     destroy() {
         this._dead = true;
         GLib.source_remove(this._timer);
+        if (this._late)
+            GLib.source_remove(this._late);
         this._stop.cancel();
         this._hang(true);
         global.display.disconnect(this._press);
@@ -86,6 +88,8 @@ export class Avatar {
     }
 
     _take(d) {
+        if (d.open && !this._state?.open)
+            this._check();
         this._state = d;
         if (this._want && d.link === "up" || this._want && d.link === "auth") {
             if (GLib.get_monotonic_time() < this._until)
@@ -94,6 +98,30 @@ export class Avatar {
         }
         this._bind(d.keys);
         this._tell();
+    }
+
+    /** Dem Programm sagen, was von seinen Fenstern auf dem Bildschirm angekommen ist. */
+    _check() {
+        if (this._late)
+            GLib.source_remove(this._late);
+        this._late = GLib.timeout_add(GLib.PRIORITY_LOW, 2500, () => {
+            this._late = 0;
+            const list = global.get_window_actors().filter(a => belongs(a.meta_window)).map(a => {
+                const r = a.meta_window.get_frame_rect();
+                return {art: a.meta_window.window_type, mapped: a.mapped, visible: a.visible, opacity: a.get_paint_opacity(), rect: [r.x, r.y, r.width, r.height], bild: a.get_first_child()?.get_size() ?? null, schirm: a.meta_window.get_monitor()};
+            });
+            this._send({do: "seen", list});
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _send(d) {
+        try {
+            this._con?.get_output_stream().write_all(new TextEncoder().encode(JSON.stringify(d) + "\n"), null);
+        } catch (e) {
+            logError(e, "Avatar");
+            this._hang();
+        }
     }
 
     _hang(quiet) {
@@ -131,12 +159,9 @@ export class Avatar {
     /** Auftrag geben. Läuft der Avatar nicht, startet er und führt ihn aus, sobald er verbunden ist. */
     run(what) {
         if (this._con) {
-            try {
-                this._con.get_output_stream().write_all(new TextEncoder().encode(JSON.stringify({do: what}) + "\n"), null);
-            } catch (e) {
-                logError(e, "Avatar");
-                this._hang();
-            }
+            this._send({do: what});
+            if (what === "settings")
+                this._check();
             return;
         }
         if (this.starting)
