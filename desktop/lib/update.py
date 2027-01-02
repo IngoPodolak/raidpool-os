@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Updates auf dem Laptop: Grundsystem, Linux-Programme, RAIDPool OS samt Startseite, Dateimanager und Avatar.
+"""Updates auf dem Laptop: Grundsystem, Linux-Programme, RAIDPool OS samt Startseite, Dateimanager, Avatar, WhatsApp und QuadCastSync.
 Läuft als Dienst mit Systemrechten und ohne Eingaben von außen. „check“ sucht nur, „run“ installiert, „fresh“ gehört zur Erstinstallation."""
 import hashlib
 import json
@@ -20,7 +20,8 @@ APT = ["apt-get", "-y", "-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=
 OWN = [("raidpool-os", "RAIDPool OS und Startseite", "IngoPodolak/raidpool-os", r"raidpool-os_[\w.+~-]+_all\.deb"),
        ("raidpool-linux", "RAIDPool Dateimanager", "IngoPodolak/RAIDPool", r"raidpool-linux_[\w.+~-]+_all\.deb"),
        ("avatar-desktop", "Avatar", "IngoPodolak/Avatar", r"Avatar-[\w.]+-linux\.deb"),
-       ("whatsapp-linux", "WhatsApp", "IngoPodolak/Whatsapp-Linux", r"whatsapp-linux_(?:[\w.+~-]+_)?amd64\.deb")]
+       ("whatsapp-linux", "WhatsApp", "IngoPodolak/Whatsapp-Linux", r"whatsapp-linux_(?:[\w.+~-]+_)?amd64\.deb"),
+       ("quadcast-sync", "QuadCastSync", "IngoPodolak/quadcast-sync", r"quadcast-sync_[\w.+~-]+_all\.deb")]
 
 
 def out(*c, ok=False):
