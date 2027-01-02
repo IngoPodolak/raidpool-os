@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import RAIDPool 1.0
 import "."
+import "Typen.js" as Typen
 
 Fenster {
     id: w
@@ -12,6 +13,8 @@ Fenster {
     property string fotoGruppe: dienst.einstellung("fotoGruppe", "monat")
     property string fotoNach: dienst.einstellung("fotoNach", "neu")
     property bool tief: !!dienst.einstellung("tief", true)         // Fotos und Medien: mit Unterordnern
+    property bool nurHaupt: !!dienst.einstellung("nurHaupt", false)   // RAW, Untertitel und andere Begleitdateien eingeklappt
+    onNurHauptChanged: dienst.stelle("nurHaupt", nurHaupt)
     property string ziehen: dienst.einstellung("ziehen", "fragen")  // was beim Ablegen passiert: fragen, kopieren, verschieben
     property var spalten: String(dienst.einstellung("spalten", "zeit,groesse")).split(",").filter(Boolean)
     property var breiten: { try { return JSON.parse(dienst.einstellung("breiten", "{}")); } catch (e) { return {}; } }
@@ -28,7 +31,8 @@ Fenster {
     readonly property bool klein: eng ? !auf : schmal
     readonly property bool breit: width > 980     // Platz für die rechte Spalte mit Eigenschaften und Übertragungen
     property real spalteB: Number(dienst.einstellung("spalteB", 300))
-    readonly property bool spalteDa: breit && (info || auftraege.da)
+    readonly property bool zeigtInfo: info && breit && !(feld && feld.start)
+    readonly property bool spalteDa: breit && (zeigtInfo || auftraege.da)
     property int jetzt: 0
     // ---------- Dateidialog für andere Programme: gesucht = {art: "oeffnen"|"ordner"|"speichern", titel, ja, mehrere, name, pfad, app, filter: [{name, muster}], filterNr, wahlen}
     readonly property bool dialog: !!gesucht.art
@@ -76,7 +80,7 @@ Fenster {
     onEngChanged: auf = false
 
     // ---------- Helfer
-    function ortName(r) { if (r === "papierkorb") return "Papierkorb"; const x = dienst.orte.find(o => o.id === r); return x ? x.name : r ? r.replace(/^\w+:/, "") : ""; }
+    function ortName(r) { if (r === "papierkorb") return "Papierkorb"; if (r === "start") return "Übersicht"; const x = dienst.orte.find(o => o.id === r); return x ? x.name : r ? r.replace(/^\w+:/, "") : ""; }
     function sag(t, knopf, f) { zettel.text = t; zettel.knopf = knopf || ""; zettel.f = f || null; zettel.opacity = 1; ruhe.restart(); }
     function tasten() { mitte.forceActiveFocus(); }
     function ergebnis(text) { return (r, e) => { if (e) return frage.frage({t: "Das hat nicht geklappt", s: e, ja: "Gut"}); if (text) sag(text); }; }
@@ -85,12 +89,38 @@ Fenster {
     function inVoll() { ersatz = visibility === Window.Maximized ? "gross" : ""; showFullScreen(); }
     function stand() { const l = []; for (let i = 0; i < blaetter.count; i++) { const b = blaetter.itemAt(i); l.push({felder: b.felder, orte: b.alle().map(x => [x.o.root, x.o.pfad, "", x.sicht])}); } return {l, jetzt}; }
 
+    // ---------- Ordnertypen und Vorschaubilder
+    function ordnerTyp(root, pfad, name) { return Typen.von(dienst.typen, root, pfad, name); }
+    function ordnerZeichen(root, pfad, name) { return pfad ? Typen.alle[ordnerTyp(root, pfad, name)].z : symbol(root); }
+    function setzeTyp(root, pfad, t) { const x = Object.assign({}, dienst.typen); t ? x[root + "|" + pfad] = t : delete x[root + "|" + pfad]; dienst.tu("x/merken", {typen: x}, () => dienst.ladeOrte()); }
+    function typListe(root, pfad, name) { const jetzt = dienst.typen[root + "|" + pfad] || ""; return [{t: "Automatisch: " + Typen.alle[Typen.von({}, root, pfad, name)].n, n: "auto-fix", an: !jetzt, f: () => setzeTyp(root, pfad, "")}, {hr: 1}].concat(Object.keys(Typen.alle).map(k => ({t: Typen.alle[k].n, n: Typen.alle[k].z, an: jetzt === k, f: () => setzeTyp(root, pfad, k)}))); }
+    /** Adresse des Vorschaubilds. Mediatheken liefern Cover und Gesichter, sonst kommt es aus der Datei. */
+    function vorschau(d, g) {
+        if (!d || !d.root) return "";
+        const lib = (dienst.orte.find(x => x.id === d.root) || {}).kind === "lib";
+        if (d.thumb && lib) return dienst.adresse("libthumb", {root: d.root, key: d.thumb, size: g});
+        if (d.root === "immich" && d.ordner) return d.face || d.cover ? dienst.adresse("immthumb", d.face ? {person: d.face, size: g} : {id: d.cover, size: g}) : "";
+        if (d.ordner || d.online) return "";
+        return ["image", "video", "pdf"].includes(d.art) || /\.(docx|docm|dotx|xlsx|xlsm|pptx|pptm|ppsx|potx|odt|ods|odp|odg)$/i.test(d.name) ? dienst.adresse("thumb", {root: d.root, path: d.path, size: g, v: d.zeit}) : "";
+    }
+
+    // ---------- Zuletzt verwendet
+    property var zuletzt: { try { return JSON.parse(dienst.einstellung("zuletzt", "[]")); } catch (e) { return []; } }
+    property var zuletztOrdner: { try { return JSON.parse(dienst.einstellung("zuletztOrdner", "[]")); } catch (e) { return []; } }
+    function merkeDatei(d) { if (!d.root || dialog) return; zuletzt = [{root: d.root, path: d.path, name: d.name, art: d.art, t: Math.floor(Date.now() / 1000)}].concat(zuletzt.filter(x => x.root !== d.root || x.path !== d.path)).slice(0, 30); dienst.stelle("zuletzt", JSON.stringify(zuletzt)); }
+    function merkeOrdner(root, pfad) { if (!pfad || ["start", "papierkorb"].includes(root) || dialog) return; zuletztOrdner = [{root, path: pfad}].concat(zuletztOrdner.filter(x => x.root !== root || x.path !== pfad)).slice(0, 30); dienst.stelle("zuletztOrdner", JSON.stringify(zuletztOrdner)); }
+    function vergiss(d) { zuletzt = zuletzt.filter(x => x.root !== d.root || x.path !== d.path); dienst.stelle("zuletzt", JSON.stringify(zuletzt)); }
+    /** Eine Datei ohne ihren Ordner öffnen, etwa aus „Zuletzt verwendet“. */
+    function oeffneEins(b, d) { dienst.frage("info", {root: d.root, path: d.path}, (r, e) => { if (e) { vergiss(d); return sag("„" + d.name + "“ gibt es dort nicht mehr"); } const x = Object.assign({ordner: false, groesse: r.size || 0, zeit: r.mtime || 0, echt: ""}, d); oeffne({o: {vonArt: () => [x]}}, x); }); }
+    function zeigMenue(x, y, l) { menue.zeig(x, y, l); }
+    function zeigAuftraege() { auftraege.zu = false; auftraege.klein = false; }
+
     // ---------- Ansicht, Ordnung und Spalten
     readonly property var alleSpalten: [["Allgemein", ["art", "endung", "zeit", "erstellt", "zugriff", "groesse"]], ["Fotos, Videos, Musik", ["aufnahme", "masse", "laenge", "kamera"]], ["Nur auf dem Pool", ["kopien", "platten"]]]
     function breite(k) { return breiten[k] || ({groesse: 92, art: 120, endung: 104, masse: 124, laenge: 78, kopien: 78, kamera: 150, platten: 150})[k] || 168; }
     function stelleBreite(k, b) { const x = Object.assign({}, breiten); x[k] = Math.round(Math.max(60, Math.min(400, b))); breiten = x; }
     function ordne(k) { if (nach === k) ab = !ab; else { nach = k; ab = false; } }
-    function zeigeAls(x) { if (!feld) return; feld.sicht = x; if (!["fotos", "medien"].includes(x)) sicht = x; tasten(); }
+    function zeigeAls(x) { if (!feld || feld.start) return; feld.frei = ""; feld.sicht = x; if (!["fotos", "medien"].includes(x)) sicht = x; tasten(); }
     function menueSpalten(x, y) {
         const l = () => [].concat(...alleSpalten.map(g => [{kopf: g[0]}].concat(g[1].map(k => ({t: wahl ? wahl.titel(k) : k, an: spalten.includes(k), bleibt: true, f: () => { spalten = spalten.includes(k) ? spalten.filter(z => z !== k) : spalten.concat([k]); return l(); }}))))).concat([{hr: 1}, {t: "Zurücksetzen", n: "restore", f: () => { spalten = ["zeit", "groesse"]; breiten = {}; }}]);
         menue.zeig(x, y, l());
@@ -180,12 +210,14 @@ Fenster {
     }
     function oeffne(b, d) {
         if (dialog) { if (speichert) nf.text = d.name; return bestaetige(); }
-        const zeig = (x, l) => ansicht.zeig(x, l, Math.max(0, l.findIndex(y => y.path === d.path)));
+        if (d.online && d.croot) return d.ordner ? b.geh(d.croot, d.cpath) : oeffne(b, Object.assign({}, d, {online: false, root: d.croot, path: d.cpath}));
+        merkeDatei(d);
+        const roh = d.zu && d.marke === "RAW", zeig = (x, l) => { ansicht.zeig(x, l, Math.max(0, l.findIndex(y => y.path === (roh ? d.zu : d.path)))); if (roh) ansicht.roh = true; };
         if (d.art === "video" || d.art === "audio") { const l = b.o.vonArt(d.art); return kino.zeig(d.art, l, Math.max(0, l.findIndex(y => y.path === d.path && y.root === d.root))); }
         if (d.art === "image") return zeig("image", b.o.vonArt("image,video"));
         if (Stil.schrift(d.name) && d.groesse < 4e6) return zeig("text", [d]);
         if (Stil.dokument(d.name)) return zeig("doc", [d]);
-        if (d.art === "archive") return frage.frage({t: d.name, s: "In einen neuen Ordner daneben entpacken?", ja: "Entpacken", f: () => entpacke(d, "folder"), mehr: [{t: "Öffnen", f: () => extern(d)}]});
+        if (d.art === "archive") return frage.frage({t: d.name, s: "In einen neuen Ordner daneben entpacken?", ja: "Entpacken", f: () => entpacke(d, "folder"), mehr: [d.root.startsWith("local:") ? {t: "Öffnen", f: () => extern(d)} : {t: "Hineinsehen", f: () => b.geh(d.root, d.path)}]});
         extern(d);
     }
     function spieleAb(d) { ansicht.schliessen(); kino.zeig(d.art, [d], 0); }
@@ -196,9 +228,11 @@ Fenster {
     // ---------- Ändern
     readonly property var wahl: feld ? feld.o : null
     function dinge() { return feld ? feld.o.auswahl() : []; }
-    function kopieren(schneiden) { const l = dinge(); if (!l.length || feld.korb) return; dienst.ablegen(l, schneiden); sag((l.length === 1 ? "„" + l[0].name + "“" : l.length + " Elemente") + (schneiden ? " ausgeschnitten" : " kopiert")); }
+    function mit() { return feld ? feld.o.mitBegleitern() : []; }   // eingeklappte Begleitdateien gehen mit
+    function kopieren(schneiden) { const l = mit(); if (!l.length || feld.korb) return; dienst.ablegen(l, schneiden); sag((l.length === 1 ? "„" + l[0].name + "“" : l.length + " Elemente") + (schneiden ? " ausgeschnitten" : " kopiert")); }
     function einfuegen(root, pfad) { const a = dienst.abgelegt(); if (!a.dinge || !a.dinge.length) return; uebertrage(a.schneiden ? "move" : "copy", a.dinge, root, pfad); if (a.schneiden) dienst.ablegen([], false); }
     function uebertrage(op, l, root, pfad, wie) {
+        if ((dienst.orte.find(x => x.id === root) || {}).kind === "lib" && !wie) return inMediathek(l, root, pfad);
         const k = l.map(x => x.datei ? {datei: x.datei} : {root: x.root, path: x.path});
         dienst.tu("x/uebertragen", {op, items: k, dest: {root, path: pfad}, conflict: wie || "ask"}, (r, e) => {
             if (e) return ergebnis()(r, e);
@@ -206,10 +240,21 @@ Fenster {
             if (r.zurueck) { const t = op === "move" ? "Verschieben" : "Kopieren"; merkRueck(t, () => dienst.tu("x/zuruecknehmen", {id: r.zurueck}, ergebnis(t + " zurückgenommen"))); }
         });
     }
+    /** Ablegen in Plex, Siteloader oder Paperless heißt einsortieren lassen, nicht kopieren. */
+    function inMediathek(l, root, pfad, kennwort) {
+        if (l.some(x => x.datei || x.root.startsWith("local:"))) return frage.frage({t: "Erst auf den Server", s: "Dateien von diesem Laptop kopierst du zuerst auf den Server, zum Beispiel nach Downloads. Von dort lassen sie sich hierher ziehen.", ja: "Gut"});
+        const was = l.length === 1 ? "„" + l[0].path.split("/").pop() + "“" : l.length + " Elemente", ziel = pfad ? pfad.split("/").pop() : ortName(root), papier = root === "paperless";
+        const los = pw => dienst.tu("transfer", Object.assign({op: papier ? "copy" : "move", items: l.map(x => ({root: x.root, path: x.path})), dest: {root, path: pfad}}, pw ? {password: pw} : {}), (r, e) => {
+            if (e) return ergebnis()(r, e);
+            if (r.need_password) return frage.frage({t: r.wrong ? "Das Kennwort stimmt nicht" : "Kennwort", s: "Ein Archiv ist geschützt.", feld: "", geheim: true, ja: "Weiter", f: los});
+            sag(r.msg || "Erledigt"); feld.o.frisch();
+        });
+        frage.frage({t: papier ? "An Paperless übergeben?" : root === "siteloader" ? "An Siteloader übergeben?" : "In Plex einsortieren?", s: was + " nach „" + ziel + "“.\n" + (papier ? "Paperless nimmt eine Kopie auf und erkennt den Text. Die Dateien bleiben, wo sie sind." : root === "siteloader" ? "Die Dateien werden verschoben, verglichen und einsortiert. Doppelte werden gelöscht." : "Die Videos werden passend benannt und in den Ordner verschoben. Reste landen im Papierkorb."), ja: papier ? "Übergeben" : "Einsortieren", f: () => los("")});
+    }
     function merkRueck(t, f) { rueck = rueck.concat([{t, f}]).slice(-20); }
     function rueckgaengig() { const l = rueck.slice(), x = l.pop(); if (!x) return sag("Nichts zum Zurücknehmen"); rueck = l; x.f(); }
     function loeschen(ganz) {
-        const l = dinge();
+        const l = feld.korb ? dinge() : mit();
         if (!l.length) return;
         const was = l.length === 1 ? "„" + l[0].name + "“" : l.length + " Elemente";
         if (feld.korb) return frage.frage({t: was + " endgültig löschen?", s: "Das lässt sich nicht rückgängig machen.", ja: "Löschen", rot: true, f: () => dienst.tu("x/endgueltig", {items: l.map(x => ({wo: x.wo, id: x.id}))}, ergebnis())});
@@ -226,16 +271,22 @@ Fenster {
     function umbenennen(was) {
         const d = was || dinge()[0], b = feld;
         if (!d || b.korb) return;
+        const alle = b.o.mitBegleitern(), mitUm = alle.length > 1 && b.o.gewaehlt === 1 ? alle.slice(1) : [];
+        if (!was && b.nenne(d)) return;   // gleich an Ort und Stelle
         const punkt = d.ordner ? 0 : d.name.lastIndexOf(".");
-        frage.frage({t: "Umbenennen", feld: d.name, stamm: punkt > 0 ? punkt : 0, ja: "Umbenennen", pruefe: t => /\//.test(t) ? "Ein Schrägstrich geht im Namen nicht" : "", f: t => {
+        frage.frage({t: "Umbenennen", feld: d.name, stamm: punkt > 0 ? punkt : 0, ja: "Umbenennen", pruefe: t => /\//.test(t) ? "Ein Schrägstrich geht im Namen nicht" : "", f: t => benenne(b, d, t, mitUm)});
+    }
+    function benenne(b, d, t, mitUm) {
             if (t === d.name) return;
             dienst.tu("rename", {root: d.root, path: d.path, name: t}, (r, e) => {
                 if (e) return ergebnis()(r, e);
-                const p = d.path.split("/").slice(0, -1).concat([t]).join("/");
-                merkRueck("Umbenennen", () => dienst.tu("rename", {root: d.root, path: p, name: d.name}, (x, f) => { ergebnis("Umbenennen zurückgenommen")(x, f); b.o.frisch(); }));
+                const p = d.path.split("/").slice(0, -1).concat([t]).join("/"), st = x => x.lastIndexOf(".") > 0 ? x.slice(0, x.lastIndexOf(".")) : x;
+                // Eingeklappte Begleitdateien heißen danach wieder wie die Hauptdatei
+                if (!d.ordner && st(d.name) !== st(t) && mitUm.length) for (const y of mitUm) if (y.name.toLowerCase().startsWith(st(d.name).toLowerCase())) dienst.tu("rename", {root: y.root, path: y.path, name: st(t) + y.name.slice(st(d.name).length)}, () => b.o.frisch());
+                const neben = mitUm.filter(y => !d.ordner && y.name.toLowerCase().startsWith(st(d.name).toLowerCase()) && st(d.name) !== st(t));
+                merkRueck("Umbenennen", () => dienst.tu("rename", {root: d.root, path: p, name: d.name}, (x, f) => { for (const y of neben) dienst.tu("rename", {root: y.root, path: y.path.split("/").slice(0, -1).concat([st(t) + y.name.slice(st(d.name).length)]).join("/"), name: y.name}, () => b.o.frisch()); ergebnis("Umbenennen zurückgenommen")(x, f); b.o.frisch(); }));
                 b.o.geh(b.o.root, b.o.pfad, t);
             });
-        }});
     }
     function neu(ordner) {
         const b = feld;
@@ -281,7 +332,7 @@ Fenster {
 
     // ---------- Menüs
     function menueDinge(b, x, y) {
-        const l = b.o.auswahl(), d = l[0], eins = l.length === 1;
+        const l = b.o.auswahl(), ganz = b.o.mitBegleitern(), d = l[0], eins = l.length === 1;
         if (!d) return;
         if (b.korb) return menue.zeig(x, y, [{t: "Zurückholen", n: "restore", f: () => zurueckholen()}, {hr: 1}, {t: "Endgültig löschen", n: "trash-can-outline", rot: true, k: "Entf", f: () => loeschen()}]);
         const lokal = d.root.startsWith("local:"), darf = b.o.schreibbar || b.o.verstreut, pool = d.root.startsWith("pool:"), filme = l.every(z => z.art === "video" || z.art === "audio");
@@ -295,6 +346,7 @@ Fenster {
             filme && !eins && {t: "Alle abspielen", n: "play", f: () => spiele(l)},
             filme && {t: "Als Nächstes abspielen", n: "playlist-play", f: () => kino.reihe(l, true)},
             filme && {t: "Zur Warteschlange hinzufügen", n: "playlist-plus", f: () => kino.reihe(l, false)},
+            filme && {t: "Zu einer Playlist …", n: "playlist-star", f: () => zurPlaylist(l)},
             filme && {hr: 1},
             eins && !d.ordner && {t: "Bearbeiten", n: "pencil", f: () => extern(d)},
             eins && !d.ordner && {t: "Öffnen in …", n: "open-in-new", f: () => dienst.frage("x/programme", {name: d.name}, (r, e) => menue.zeig(x, y, e || !r.programme.length ? [{t: "Kein Programm dafür installiert", n: "apps", aus: true}] : r.programme.map(z => ({t: z.name, n: z.craft ? "pencil" : "application-outline", f: () => extern(d, z.id)}))))},
@@ -302,15 +354,22 @@ Fenster {
             {t: "Ausschneiden", n: "content-cut", k: "Strg X", aus: !darf, f: () => kopieren(true)},
             {t: "Kopieren", n: "content-copy", k: "Strg C", f: () => kopieren(false)},
             eins && d.ordner && {t: "Hier einfügen", n: "content-paste", aus: !dienst.ablageVoll, f: () => einfuegen(d.root, d.path)},
-            {t: "Kopieren nach …", n: "folder-plus", f: () => nachOrdner("copy", l)},
-            {t: "Verschieben nach …", n: "folder-move", aus: !darf, f: () => nachOrdner("move", l)},
-            felder > 1 && {t: "In das andere Feld", n: "view-parallel", unter: [{t: "Kopieren", n: "content-copy", f: () => daneben("copy", l)}, {t: "Verschieben", n: "file-move-outline", aus: !darf, f: () => daneben("move", l)}]},
+            {t: "Kopieren nach …", n: "folder-plus", f: () => nachOrdner("copy", ganz)},
+            !lokal && {t: "Auf den Laptop laden", n: "download", f: () => uebertrage("copy", ganz, "local:downloads", "")},
+            {t: "Verschieben nach …", n: "folder-move", aus: !darf, f: () => nachOrdner("move", ganz)},
+            felder > 1 && {t: "In das andere Feld", n: "view-parallel", unter: [{t: "Kopieren", n: "content-copy", f: () => daneben("copy", ganz)}, {t: "Verschieben", n: "file-move-outline", aus: !darf, f: () => daneben("move", ganz)}]},
             {hr: 1},
             eins && {t: "Umbenennen", n: "pencil", k: "F2", aus: !darf, f: () => umbenennen()},
             d.art === "archive" && eins && {t: "Entpacken", n: "folder-zip", unter: [{t: "In neuen Ordner „" + d.name.replace(/\.(tar\.\w+|\w+)$/i, "") + "“", n: "folder-plus", aus: !darf, f: () => entpacke(d, "folder")}, {t: "Direkt hierher", n: "folder-open", aus: !darf, f: () => entpacke(d, "here")}, {t: "Entpacken nach …", n: "folder-move", f: () => entpackenNach(d)}]},
             {t: "Packen …", n: "folder-zip", aus: !b.o.schreibbar, f: () => packe(l)},
             eins && pool && {t: "Link teilen …", n: "share-variant-outline", aus: !dienst.online, f: () => teile(d)},
             !lokal && (d.dev ? {t: "Nicht mehr offline behalten", n: "cloud-outline", f: () => offline(l, false)} : {t: "Offline verfügbar machen", n: "cloud-download", f: () => offline(l, true)}),
+            b.o.wolke && {t: "Cloud", n: "cloud-sync", unter: [
+                {t: "Auf den Server holen", n: "cloud-download", aus: !l.some(z => z.online), f: () => wolke("fetch", b, l.filter(z => z.online))},
+                {t: "Nur online behalten", n: "cloud-outline", aus: !darf || !l.some(z => !z.online), f: () => { const n = l.filter(z => !z.online); frage.frage({t: n.length === 1 ? "„" + n[0].name + "“ nur online behalten?" : n.length + " Elemente nur online behalten?", s: "Auf dem Server wird der Platz frei, in der Cloud bleibt alles. Plex, Immich und die Suche sehen es dann nicht mehr. Du kannst es jederzeit zurückholen.", ja: "Nur online", f: () => wolke("online", b, n)}); }},
+                {t: l.every(z => z.fest) ? "Nicht mehr fest auf dem Server" : "Immer auf dem Server behalten", n: l.every(z => z.fest) ? "pin-off" : "pin", aus: !l.some(z => !z.online), f: () => wolke(l.every(z => z.fest) ? "unpin" : "pin", b, l.filter(z => !z.online))},
+                {t: "Jetzt abgleichen", n: "cloud-sync", f: () => wolke("sync", b, [{path: b.o.pfad}])}]},
+            eins && d.ordner && {t: "Ordnertyp", n: "folder-star", unter: typListe(d.root, d.path, d.name)},
             eins && d.ordner && {t: istFavorit(d.root, d.path) ? "Aus Favoriten entfernen" : "Zu Favoriten", n: "star-outline", f: () => favorit(d.root, d.path, d.name)},
             d.echt && {t: eins ? "Pfad kopieren" : "Pfade kopieren", n: "link-variant", f: () => { dienst.text(l.map(z => z.echt).join("\n")); sag("Pfad kopiert"); }},
             {t: "Eigenschaften", n: "information-outline", k: "Alt Enter", f: () => info = true},
@@ -326,9 +385,11 @@ Fenster {
             {hr: 1},
             {t: "Neuer Ordner", n: "folder-plus", k: "Strg ⇧ N", aus: !sch, f: () => neu(true)},
             {t: "Neue Textdatei", n: "file-plus-outline", aus: !sch, f: () => neu(false)},
+            {t: "Dateien hierher holen …", n: "tray-arrow-down", aus: !sch, f: () => hole(b)},
             {t: "Einfügen", n: "content-paste", k: "Strg V", aus: !sch || !dienst.ablageVoll, f: () => einfuegen(o.root, o.pfad)},
             {hr: 1},
             {t: "Alles auswählen", n: "select-all", k: "Strg A", f: () => o.alle()},
+            {t: "Auswahl umkehren", n: "swap-horizontal", f: () => o.umkehren()},
             {t: "Ansicht", n: "view-grid", unter: ansichtListe()},
             {t: "Sortieren und gruppieren", n: "sort-variant", unter: ordnungListe()},
             {t: "Aktualisieren", n: "restore", k: "F5", f: () => o.frisch()},
@@ -336,13 +397,22 @@ Fenster {
             {t: "In neuem Fenster", n: "window-restore", f: () => fenster(o.root, o.pfad)},
             o.root.startsWith("pool:") && {t: "Link teilen …", n: "share-variant-outline", aus: !dienst.online, f: () => teile({root: o.root, path: o.pfad, name: b.name})},
             {t: istFavorit(o.root, o.pfad) ? "Aus Favoriten entfernen" : "Zu Favoriten", n: "star-outline", f: () => favorit(o.root, o.pfad, b.name)},
+            o.pfad && {t: "Ordnertyp", n: "folder-star", unter: typListe(o.root, o.pfad, b.name)},
+            {t: "Eigenschaften", n: "information-outline", f: () => { o.keine(); info = true; }},
             {hr: 1},
             o.echt && {t: "Terminal hier öffnen", n: "console", f: () => dienst.terminal(o.echt)},
             {t: "Im bisherigen Dateimanager öffnen", n: "web", f: () => dienst.starte("raidpool", o.echt ? [o.echt] : [])}
         ]);
     }
+    function wolke(was, b, l) { dienst.tu("api/mirror/" + was, {id: b.o.wolke, paths: l.map(x => x.path)}, (r, e) => { ergebnis(({fetch: "Wird auf den Server geholt", online: "Nur noch online", pin: "Bleibt auf dem Server", unpin: "Nicht mehr fest", sync: "Wird abgeglichen"})[was])(r, e); b.o.frisch(); }); }
+    function hole(b) { const o = b.o, root = o.root, pfad = o.pfad; dienst.waehle({art: "oeffnen", titel: "Hierher kopieren", ja: "Kopieren", mehrere: true, app: "holen"}, l => uebertrage("copy", l.map(x => ({datei: x})), root, pfad)); }
+    // ---------- Playlists
+    function zurPlaylist(l) { const neu = l.map(x => ({root: x.root, path: x.path, name: x.name})); dienst.frage("x/playlists", {}, (r, e) => { const q = Qt.point(menue.wo.x, menue.wo.y); menue.zeig(q.x, q.y, [{t: "Neue Playlist …", n: "playlist-plus", f: () => frage.frage({t: "Neue Playlist", feld: neu.length === 1 ? neu[0].name.replace(/\.[^.]+$/, "") : feld.name, ja: "Speichern", f: n => dienst.tu("x/playlist", {name: n, items: neu}, ergebnis("Playlist gespeichert"))})}, {hr: 1}].concat((e ? [] : r.playlists).map(p => ({t: p.name, n: "playlist-music", k: String(p.items.length), f: () => dienst.tu("x/playlist", {weg: p.id}, () => dienst.tu("x/playlist", {name: p.name, items: p.items.concat(neu)}, ergebnis("Zu „" + p.name + "“ hinzugefügt")))})))); }); }
+    function playlists(x, y) { dienst.frage("x/playlists", {}, (r, e) => { const l = e ? [] : r.playlists, als = z => z.items.map(i => ({root: i.root, path: i.path, name: i.name || i.path.split("/").pop(), art: /\.(mp3|flac|ogg|m4a|wav|aac|opus|wma)$/i.test(i.path) ? "audio" : "video", groesse: 0})); menue.zeig(x, y, [{kopf: "Playlists"}].concat(l.length ? l.map(z => ({t: z.name, n: "playlist-music", unter: [{t: "Abspielen", n: "play", f: () => { const q = als(z); kino.zeig(q[0].art, q, 0); }}, {t: "Zufällig", n: "shuffle-variant", f: () => { const q = als(z).sort(() => Math.random() - .5); kino.zeig(q[0].art, q, 0); }}, {hr: 1}, {t: "Löschen", n: "trash-can-outline", rot: true, f: () => dienst.tu("x/playlist", {weg: z.id}, ergebnis("Playlist gelöscht"))}]})) : [{t: "Noch keine", n: "playlist-music", aus: true}], [{hr: 1}, {t: feld.o.gewaehlt ? "Auswahl als Playlist speichern" : "Diesen Ordner als Playlist speichern", n: "playlist-plus", f: () => { menue.wo = Qt.point(x, y); zurPlaylist((feld.o.gewaehlt ? feld.o.auswahl() : feld.o.vonArt("video,audio")).filter(d => ["video", "audio"].includes(d.art))); }}])); }); }
+
     // Rechtsklick in der Seitenleiste
     function menueOrt(d, x, y) {
+        if (d.root === "start") return menue.zeig(x, y, [{t: "Öffnen", n: "home", f: () => feld.geh("start", "")}, {t: "In neuem Reiter", n: "tab-plus", f: () => neuerReiter("start", "")}]);
         if (d.root === "papierkorb") return menue.zeig(x, y, [{t: "Öffnen", n: "folder-open", f: () => feld.geh(d.root, "")}, {t: "Papierkorb leeren", n: "trash-can-outline", rot: true, f: () => leeren()}]);
         const ort = dienst.orte.find(o => o.id === d.root) || {}, sch = ort.writable !== false, fav = istFavorit(d.root, d.path), i = dienst.favoriten.findIndex(o => o.root === d.root && o.path === d.path), oben = d.path.split("/").slice(0, -1).join("/");
         const ruecke = n => { const l = dienst.favoriten.slice(); l.splice(i + n, 0, l.splice(i, 1)[0]); dienst.tu("x/merken", {favoriten: l}, () => dienst.ladeOrte()); };
@@ -372,7 +442,7 @@ Fenster {
     property var offen: ({})
     function klappe(root, pfad) { const k = root + "|" + pfad, x = Object.assign({}, offen); if (x[k]) { for (const z of Object.keys(x)) if (z === k || z.startsWith(pfad ? k + "/" : root + "|")) delete x[z]; offen = x; } else ladeAst(root, pfad); }
     function ladeAst(root, pfad) { dienst.frage("tree", {root, path: pfad}, (r, e) => { const x = Object.assign({}, offen), k = root + "|" + pfad; if (e) delete x[k]; else x[k] = r.dirs || []; if (JSON.stringify(x[k]) !== JSON.stringify(offen[k])) offen = x; }); }
-    function aeste(root, pfad, tief) { const l = offen[root + "|" + pfad]; return !l || klein || tief > 7 ? [] : l.length ? [].concat(...l.slice(0, 300).map(x => [{name: x.name, root, path: x.path, n: "folder", tief}].concat(aeste(root, x.path, tief + 1)))) : []; }
+    function aeste(root, pfad, tief) { const l = offen[root + "|" + pfad]; return !l || klein || tief > 7 ? [] : l.length ? [].concat(...l.slice(0, 300).map(x => [{name: x.name, root, path: x.path, n: w.ordnerZeichen(root, x.path, x.name), tief}].concat(aeste(root, x.path, tief + 1)))) : []; }
     Connections { target: dienst; function onDateienNeu() { for (const k of Object.keys(w.offen)) { const i = k.indexOf("|"); w.ladeAst(k.slice(0, i), k.slice(i + 1)); } } }
 
     function zurueckholen() { const l = dinge(); if (l.length) dienst.tu("x/zurueckholen", {items: l.map(x => ({wo: x.wo, id: x.id}))}, ergebnis("Zurückgeholt")); }
@@ -410,7 +480,9 @@ Fenster {
             else if (strg && k === Qt.Key_T) w.neuerReiter(b.o.root, b.o.pfad);
             else if (strg && k === Qt.Key_W) w.zu(w.jetzt);
             else if (strg && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) w.jetzt = (w.jetzt + (um ? reiter.count - 1 : 1)) % reiter.count;
-            else if (strg && (k === Qt.Key_F || k === Qt.Key_L)) b.suchen();
+            else if (strg && k === Qt.Key_F) b.suchen();
+            else if (strg && (k === Qt.Key_P || k === Qt.Key_L) && !w.dialog) sprung.auf();
+            else if (strg && k === Qt.Key_I) b.o.umkehren();
             else if (strg && k === Qt.Key_H) w.versteckte = !w.versteckte;
             else if (strg && k === Qt.Key_B) w.menueUm();
             else if (strg && k >= Qt.Key_1 && k <= Qt.Key_6) w.zeigeAls(w.sichten[k - Qt.Key_1][0]);
@@ -471,13 +543,15 @@ Fenster {
                 spacing: 6
                 Knopf { visible: !!w.feld && w.feld.korb; text: "Leeren"; n: "trash-can-outline"; enabled: !!w.feld && w.feld.o.anzahl > 0; onKlick: w.leeren() }
                 Knopf { visible: !!w.feld && w.feld.korb; text: "Zurückholen"; n: "restore"; enabled: !!w.feld && w.feld.o.gewaehlt > 0; onKlick: w.zurueckholen() }
-                Knopf { visible: !!w.feld && !w.feld.korb; text: w.width > 1000 ? "Neuer Ordner" : ""; n: "folder-plus"; enabled: !!w.feld && w.feld.o.schreibbar; onKlick: w.neu(true) }
+                Knopf { visible: !!w.feld && !w.feld.korb && w.dialog; n: "folder-plus"; text: "Neuer Ordner"; enabled: !!w.feld && w.feld.o.schreibbar; onKlick: w.neu(true) }
+                Knopf { id: nk; visible: !!w.feld && !w.feld.korb && !w.dialog; text: w.width > 1000 ? "Neu" : ""; n: "plus"; enabled: !!w.feld && w.feld.o.schreibbar; onKlick: { const q = nk.mapToItem(null, 0, nk.height + 6); menue.zeig(q.x, q.y, [{t: "Neuer Ordner", n: "folder-plus", k: "Strg ⇧ N", f: () => w.neu(true)}, {t: "Neue Textdatei", n: "file-plus-outline", f: () => w.neu(false)}, {hr: 1}, {t: "Dateien hierher holen …", n: "tray-arrow-down", f: () => w.hole(w.feld)}]); } }
                 Knopf { visible: !!w.feld && !w.feld.korb && !w.dialog; n: "trash-can-outline"; enabled: !!w.feld && w.feld.o.gewaehlt > 0 && w.feld.o.schreibbar; onKlick: w.loeschen() }
                 Item { width: 4; height: 1 }
                 Knopf { visible: !!w.feld && !w.feld.korb && !w.dialog && w.width > 900; n: "undo"; enabled: w.rueck.length > 0; onKlick: w.rueckgaengig() }
                 Item { width: 4; height: 1 }
                 Repeater { model: w.width > 1080 && !w.dialog ? w.sichten.filter(x => x[0] !== "medien") : w.sichten.filter(x => ["liste", "kacheln"].includes(x[0])); Knopf { n: modelData[2]; an: !!w.feld && w.feld.art === modelData[0]; onKlick: w.zeigeAls(modelData[0]) } }
                 Knopf { id: ak; n: "tune-variant"; text: w.width > 1240 ? "Ansicht" : ""; an: wahlfeld.visible; onKlick: { const q = ak.mapToItem(null, ak.width - 356, ak.height + 6); wahlfeld.zeig(q.x, q.y); } }
+                Knopf { visible: w.width > 1000 && !w.dialog; n: "magnify"; onKlick: sprung.auf() }
                 Knopf { visible: !w.eng && !w.dialog; n: "view-split-vertical"; an: w.felder > 1; onKlick: w.felder > 1 ? w.blatt.weniger() : w.blatt.mehr(w.feld.o.root, w.feld.o.pfad) }
                 Knopf { visible: !w.eng; n: "information-outline"; an: w.info; onKlick: w.info = !w.info }
             }
@@ -526,42 +600,12 @@ Fenster {
         }
 
         // ---------- Eigenschaften
-        Rectangle {
+        Eigenschaften {
             id: tafel
-            visible: w.info && w.breit
+            haupt: w
+            visible: w.zeigtInfo
             anchors { right: parent.right; top: inhalt.top; bottom: inhalt.bottom; bottomMargin: auftraege.da ? auftraege.height + 10 : 0 }
             width: w.spalteB
-            radius: 22
-            color: Stil.tief
-            property var d: null
-            property var mehr: null
-            Timer { id: spaeter; interval: 120; onTriggered: tafel.lade() }
-            Connections { target: w.feld ? w.feld.o : null; function onWahlNeu() { spaeter.restart(); } function onOrtNeu() { spaeter.restart(); } }
-            Connections { target: w; function onFeldChanged() { spaeter.restart(); } }
-            onVisibleChanged: if (visible) lade()
-            function lade() {
-                if (!visible || !w.feld) return;
-                const l = w.feld.o.auswahl();
-                mehr = null;
-                d = l.length === 1 ? l[0] : l.length ? {name: l.length + " Elemente", art: "file", viele: w.feld.o.summe} : w.feld.korb ? null : {root: w.feld.o.root, path: w.feld.o.pfad, name: w.feld.name, art: "folder", ordner: true, echt: w.feld.o.echt};
-                if (d && d.root && !w.feld.korb) { const x = d; dienst.frage("info", {root: d.root, path: d.path}, (r, e) => { if (d === x && !e) mehr = r; }); }
-            }
-            Column {
-                visible: !!tafel.d
-                x: 16; y: 18; width: parent.width - 32
-                spacing: 12
-                Rectangle {
-                    width: parent.width; height: 168; radius: 18; color: Stil.flaeche
-                    Bild { visible: tb.status !== Image.Ready; anchors.centerIn: parent; n: tafel.d ? Stil.zeichen(tafel.d.art, tafel.d.name) : ""; gr: 78; farbe: tafel.d ? Stil.farbe[tafel.d.art] || Stil.farbe.file : "white" }
-                    Image { id: tb; anchors { fill: parent; margins: 6 } asynchronous: true; fillMode: Image.PreserveAspectFit; source: tafel.d && tafel.d.root && !w.feld.korb && ["image", "video", "pdf"].includes(tafel.d.art) ? dienst.adresse("thumb", {root: tafel.d.root, path: tafel.d.path, size: 320}) : "" }
-                }
-                Wort { width: parent.width; text: tafel.d ? tafel.d.name : ""; font.pixelSize: 17; font.weight: 700; wrapMode: Text.WrapAnywhere; maximumLineCount: 4 }
-                Repeater {
-                    model: tafel.d ? [["Größe", tafel.mehr ? tafel.d.ordner && tafel.mehr.size === undefined ? "" : w.wahl.menge(tafel.mehr.size || 0) + (tafel.mehr.partial ? " oder mehr" : "") : tafel.d.viele || (tafel.d.groesse > 0 ? w.wahl.menge(tafel.d.groesse) : "")], ["Inhalt", tafel.mehr && tafel.d.ordner && tafel.mehr.files !== undefined ? tafel.mehr.files + " Dateien, " + tafel.mehr.dirs + " Ordner" : ""], ["Geändert", tafel.mehr ? w.wahl.wann(tafel.mehr.mtime || 0) : ""], ["Erstellt", tafel.mehr && tafel.mehr.ctime ? w.wahl.wann(tafel.mehr.ctime) : ""], ["Ort", tafel.d.root ? [w.ortName(tafel.d.root)].concat(tafel.d.path ? tafel.d.path.split("/").slice(0, -1) : []).join(" › ") : tafel.d.ort || ""]].filter(x => x[1]) : []
-                    Column { width: parent.width; Wort { text: modelData[0]; font.pixelSize: 12; color: Stil.matt } Wort { width: parent.width; text: modelData[1]; font.pixelSize: 14; wrapMode: Text.WrapAnywhere; maximumLineCount: 4 } }
-                }
-                Knopf { visible: !!tafel.d && !!tafel.d.root && !tafel.d.root.startsWith("local:") && !!tafel.d.path; text: tafel.d && tafel.d.dev ? "Offline verfügbar" : "Offline verfügbar machen"; n: tafel.d && tafel.d.dev ? "check-circle" : "cloud-download"; onKlick: w.offline([tafel.d], !tafel.d.dev) }
-            }
         }
 
         // ---------- Dateidialog: Name, Dateityp und Bestätigen
@@ -632,9 +676,9 @@ Fenster {
             color: w.eng && w.auf ? Qt.rgba(.10, .11, .14, .98) : Stil.tief
             z: 5
             readonly property var l: {
-                const f = dienst.favoriten.map(x => ({name: x.name, root: x.root, path: x.path, n: "star", fav: true})), m = x => [{name: x.name, root: x.id, path: "", n: w.symbol(x.id), frei: x.total ? w.menge(x.free) + " frei" : "", voll: x.total ? 1 - x.free / x.total : -1, aus: x.mounted === false, ast: x.mounted !== false}].concat(w.aeste(x.id, "", 1));
+                const f = dienst.favoriten.map(x => ({name: x.name, root: x.root, path: x.path, n: x.path ? w.ordnerZeichen(x.root, x.path, x.name) : w.symbol(x.root), fav: true})), m = x => [{name: x.name, root: x.id, path: "", n: w.symbol(x.id), frei: x.total ? w.menge(x.free) + " frei" : "", voll: x.total ? 1 - x.free / x.total : -1, aus: x.mounted === false, ast: x.mounted !== false}].concat(w.aeste(x.id, "", 1));
                 const hier = [].concat(...dienst.orte.filter(x => x.local).map(m)), da = [].concat(...dienst.orte.filter(x => !x.local).map(m));
-                return [{menue: true}].concat(f.length ? [{kopf: "Favoriten"}].concat(f) : [], [{kopf: "Dieser Laptop"}], hier, da.length ? [{kopf: dienst.server + (dienst.online ? "" : ", nicht verbunden")}].concat(da) : dienst.gekoppelt ? [] : [{koppeln: true, name: "Mit Server verbinden", n: "server-network"}], [{hr: true}, {name: "Übertragungen", liste: true, n: "file-move-outline"}, {name: "Papierkorb", root: "papierkorb", path: "", n: "trash-can-outline"}]);
+                return [{menue: true}, {name: "Übersicht", root: "start", path: "", n: "home"}].concat(f.length ? [{kopf: "Favoriten"}].concat(f) : [], [{kopf: "Dieser Laptop"}], hier, da.length ? [{kopf: dienst.server + (dienst.online ? "" : ", nicht verbunden")}].concat(da) : dienst.gekoppelt ? [] : [{koppeln: true, name: "Mit Server verbinden", n: "server-network"}], [{hr: true}, {name: "Übertragungen", liste: true, n: "file-move-outline"}, {name: "Papierkorb", root: "papierkorb", path: "", n: "trash-can-outline"}]);
             }
             ListView {
                 id: sl
@@ -696,7 +740,7 @@ Fenster {
     function rest(s) { return s < 60 ? "noch " + Math.ceil(s) + " s" : s < 3600 ? "noch " + Math.ceil(s / 60) + " min" : "noch " + (s / 3600).toFixed(1).replace(".", ",") + " h"; }
     function symbol(r) {
         const x = dienst.orte.find(o => o.id === r), k = x ? x.kind : "";
-        return ({"local:desktop": "monitor", "local:downloads": "download", "local:documents": "file-document", "local:pictures": "image", "local:music": "music-note", "local:videos": "movie-open", "local:home": "account", papierkorb: "trash-can-outline"})[r] || ({pool: "nas", share: "folder-network", ha: "home-assistant", immich: "image-multiple", plex: "plex", paperless: "file-document-multiple", usb: "usb-flash-drive", gdrive: "google-drive", disk: "harddisk"})[k] || "folder";
+        return ({"local:desktop": "monitor", "local:downloads": "download", "local:documents": "file-document", "local:pictures": "image", "local:music": "music-note", "local:videos": "movie-open", "local:home": "account", papierkorb: "trash-can-outline", start: "home", plex: "plex", siteloader: "download", paperless: "file-document-multiple"})[r] || ({pool: "nas", share: "folder-network", ha: "home-assistant", immich: "image-multiple", plex: "plex", paperless: "file-document-multiple", usb: "usb-flash-drive", gdrive: "google-drive", disk: "harddisk"})[k] || "folder";
     }
 
     darueber: [
@@ -734,17 +778,18 @@ Fenster {
         Auftraege {
             id: auftraege
             readonly property bool da: visible && w.breit
-            readonly property bool unten: w.breit && klein && !w.info   // dann reicht die schmale Zeile unter den Dateien
+            readonly property bool unten: w.breit && klein && !w.zeigtInfo   // dann reicht die schmale Zeile unter den Dateien
             haupt: w
             visible: !zu && !unten && !w.nurInhalt && !w.dialog
             width: w.breit ? w.spalteB : Math.min(460, w.width - 44)
-            height: w.breit && !w.info ? w.height - 74 - 50 - 22 : Math.min(hoch, w.height - 220)
+            height: w.breit && !w.zeigtInfo ? w.height - 74 - 50 - 22 : Math.min(hoch, w.height - 220)
             x: w.width - width - 22; y: w.height - height - 22 - (w.breit ? 0 : auftrag.height)
             color: w.breit ? Stil.tief : Qt.rgba(.10, .11, .14, .98)
             z: w.breit ? 0 : 60
             Behavior on height { NumberAnimation { duration: Stil.lang; easing.type: Easing.OutCubic } }
         },
         Ansichtswahl { id: wahlfeld; haupt: w },
+        Schnellsprung { id: sprung; haupt: w },
         // Breite der rechten Spalte
         MouseArea { visible: w.spalteDa && !w.nurInhalt; x: w.width - 22 - w.spalteB - 11; y: 130; width: 10; height: w.height - 160; cursorShape: Qt.SplitHCursor; property real g; onPressed: m => g = m.x; onPositionChanged: m => { if (pressed) w.spalteB = Math.round(Math.max(240, Math.min(520, w.width * .45, w.width - 22 - (x + m.x - g) - 11))); } onReleased: dienst.stelle("spalteB", w.spalteB); onDoubleClicked: { w.spalteB = 300; dienst.stelle("spalteB", 300); } },
         Rectangle {   // wohin es beim Loslassen ginge

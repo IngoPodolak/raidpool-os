@@ -155,6 +155,20 @@ class Wirt(Host):
             return self._watch(root, path, dest)
 
 
+def blick(root, path, n=3):
+    try:
+        with os.scandir(localfs.resolve(root, path)[1]) as it:
+            l = []
+            for k, e in enumerate(it):
+                if k > 300 or len(l) >= n:
+                    break
+                if not e.name.startswith(".") and localfs.kind_of(e.name) in ("image", "video") and e.is_file():
+                    l.append({"rel": f"{path}/{e.name}".strip("/"), "kind": localfs.kind_of(e.name)})
+            return l
+    except (OSError, ValueError):
+        return []
+
+
 def taken(server, dest, names):
     """Welche Namen gibt es im Ziel auf dem Server schon?"""
     j = server.json("GET", "/api/fm/list?" + urllib.parse.urlencode({"root": dest.get("root"), "path": dest.get("path") or "", "hidden": 1}))
@@ -380,10 +394,10 @@ class Handler(httpd.Handler):
         if method == "POST" and p in ("herz", "plextu", "mitnehmen", "fotosweg"):
             return {"fotosweg": M.loeschen, "herz": M.herz, "plextu": M.tu, "mitnehmen": M.mitnehmen}[p](b)
         if p == "orte":
-            return {**self._roots(), "favoriten": load_json(MINE, {}).get("favoriten", [])}
+            return {**self._roots(), **{k: load_json(MINE, {}).get(k, v) for k, v in (("favoriten", []), ("typen", {}))}}
         if p == "merken" and method == "POST":
             d = load_json(MINE, {})
-            d.update({k: b[k] for k in ("favoriten", "ansicht") if k in b})
+            d.update({k: b[k] for k in ("favoriten", "ansicht", "typen") if k in b})
             save_json(MINE, d)
             STATE.bump()
             return {"ok": True}
@@ -426,6 +440,24 @@ class Handler(httpd.Handler):
                 S.json("POST", "/api/fm/clear_done", {})
             STATE.bump()
             return {"ok": True}
+        if p == "angaben":   # Eigenschaften einer Datei oder eines Ordners
+            r, w = q["root"], q.get("path", "")
+            d = S.json("GET", "/api/fm/info?" + urllib.parse.urlencode({"root": r, "path": w})) if not localfs.is_local(r) else localfs.info(r, w)
+            if localfs.is_local(r) and not d.get("dir"):
+                try:
+                    d.update(merkmale.genau(localfs.resolve(r, w)[1], d.get("kind")))
+                except Exception:  # noqa: BLE001  – dann eben ohne
+                    pass
+            return d
+        if p == "blick" and method == "POST":   # die ersten Bilder in einem Ordner, für seine Kachel
+            if not localfs.is_local(b["root"]):
+                return {"peek": (S.json("POST", "/api/fm/peek", {"root": b["root"], "paths": b["paths"][:150]}).get("peek") or {}) if S.resolve() else {}}
+            return {"peek": {w: blick(b["root"], w) for w in b["paths"][:150]}}
+        if p == "playlists":
+            eigene = load_json(MINE, {}).get("playlists", [])
+            return {"playlists": eigene + [{**x, "server": True} for x in (S.json("GET", "/api/fm/playlists").get("playlists") or [] if S.resolve() else [])]}
+        if p == "playlist" and method == "POST":
+            return self.playlist(b)
         if p == "jobdateien":
             i = q["id"]
             if i.startswith("L"):
@@ -507,6 +539,24 @@ class Handler(httpd.Handler):
         if p == "link" and method == "POST":
             return S.json("POST", "/api/links/delete", {"id": b["weg"]}) if b.get("weg") else S.json("POST", "/api/links/create", b)
         raise ValueError("Das kennt der Dateidienst nicht")
+
+    def playlist(self, b):
+        """Speichern oder löschen. Liegt alles auf dem Server, kennt sie dort auch die Webseite, sonst bleibt sie auf diesem Laptop."""
+        S, d = self.A.server, load_json(MINE, {})
+        l = d.get("playlists", [])
+        if b.get("weg"):
+            if not any(x["id"] == b["weg"] for x in l):
+                return S.json("POST", "/api/fm/playlist_delete", {"id": b["weg"]})
+            d["playlists"] = [x for x in l if x["id"] != b["weg"]]
+        else:
+            name, items = str(b.get("name") or "").strip()[:80], [{k: str(x.get(k) or "") for k in ("root", "path", "name")} for x in b.get("items") or []][:2000]
+            if not name or not items:
+                raise ValueError("Die Playlist braucht einen Namen und mindestens einen Titel")
+            if S.resolve() and not any(localfs.is_local(x["root"]) for x in items):
+                return S.json("POST", "/api/fm/playlist", {"name": name, "items": items})
+            d["playlists"] = [*l, {"id": f"l{time.time_ns():x}", "name": name, "items": items}]
+        save_json(MINE, d)
+        return {"ok": True}
 
     def lang(self, kind, name, f):
         """Arbeit des Servers, die erst am Ende antwortet, als Auftrag zeigen."""

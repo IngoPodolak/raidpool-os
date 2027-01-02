@@ -7,7 +7,7 @@
 #include <QLocale>
 #include <malloc.h>
 
-enum { Name = Qt::UserRole + 1, Pfad, Art, Groesse, Zeit, IstOrdner, Gewaehlt, Dev, Ort, Schnitt, Werte, Gruppe, Anzeige };
+enum { Name = Qt::UserRole + 1, Pfad, Art, Groesse, Zeit, IstOrdner, Gewaehlt, Dev, Ort, Schnitt, Werte, Gruppe, Anzeige, Marke, Begleit, Offen, Fund, Fern };
 
 QString Ordner::menge(double n) { return n < 0 ? QString() : QLocale(QLocale::German).formattedDataSize(qint64(n), n < 1024 ? 0 : 1, QLocale::DataSizeTraditionalFormat).replace("kB", "KB"); }
 QString Ordner::wann(double t) {
@@ -38,7 +38,7 @@ Ordner::Ordner(QObject *p) : QAbstractListModel(p) {
 }
 
 QHash<int, QByteArray> Ordner::roleNames() const {
-    return {{Name, "name"}, {Pfad, "pfad"}, {Art, "art"}, {Groesse, "groesse"}, {Zeit, "zeit"}, {IstOrdner, "ordner"}, {Gewaehlt, "an"}, {Dev, "dev"}, {Ort, "ort"}, {Schnitt, "schnitt"}, {Werte, "werte"}, {Gruppe, "gruppe"}, {Anzeige, "anzeige"}};
+    return {{Name, "name"}, {Pfad, "pfad"}, {Art, "art"}, {Groesse, "groesse"}, {Zeit, "zeit"}, {IstOrdner, "ordner"}, {Gewaehlt, "an"}, {Dev, "dev"}, {Ort, "ort"}, {Schnitt, "schnitt"}, {Werte, "werte"}, {Gruppe, "gruppe"}, {Anzeige, "anzeige"}, {Marke, "marke"}, {Begleit, "begleit"}, {Offen, "offen"}, {Fund, "fund"}, {Fern, "fern"}};
 }
 QVariant Ordner::data(const QModelIndex &i, int r) const {
     if (!i.isValid() || i.row() >= m_da.size()) return {};
@@ -56,6 +56,11 @@ QVariant Ordner::data(const QModelIndex &i, int r) const {
     case Werte: { QStringList l; for (const QString &k : m_spalten) l << wert(d, k); return l; }
     case Gruppe: return d.gruppe;
     case Anzeige: { const int p = d.name.lastIndexOf('.'); return m_endungen || d.ordner || p < 1 ? d.name : d.name.left(p); }
+    case Marke: return d.marke;
+    case Begleit: return !d.zu.isEmpty();
+    case Offen: return m_dazu.contains(d.pfad) && m_nurHaupt == m_klapp.contains(d.pfad);
+    case Fund: return d.mehr["snippet"].toString().simplified().remove("[[").remove("]]");
+    case Fern: return d.mehr["online"].toBool() ? "online" : d.mehr["loc"].toObject()["s"].toString();
     case Schnitt: return Dienst::ich()->property("geschnitten").toStringList().contains(m_root + "/" + d.pfad);
     }
     return {};
@@ -73,6 +78,11 @@ void Ordner::geh(const QString &root, const QString &pfad, const QString &wahl) 
         m_echt.clear();
         if (!m_da.isEmpty()) { beginResetModel(); m_da.clear(); m_koepfe.clear(); endResetModel(); emit inhaltNeu(); }
         m_mehr.clear();
+        m_klapp.clear();
+        m_dazu.clear();
+        m_filter.clear();
+        m_lib.clear();
+        m_wolke.clear();
         if (!m_suche.isEmpty()) { m_suche.clear(); emit sucheNeu(); }
         emit ortNeu();
         emit wahlNeu();
@@ -121,6 +131,63 @@ void Ordner::setSammlung(const QString &s) {
 }
 
 void Ordner::setTief(bool t) { if (t == m_tief) return; m_tief = t; emit sammlungNeu(); if (!m_sammlung.isEmpty() && !m_root.isEmpty()) { m_alle.clear(); lies(false); } }
+
+void Ordner::setNurHaupt(bool n) { if (n == m_nurHaupt) return; m_nurHaupt = n; m_klapp.clear(); emit ordnungNeu(); ordne(); }
+void Ordner::setFilter(const QVariantMap &f) { if (f == m_filter) return; m_filter = f; emit ordnungNeu(); ordne(); }
+void Ordner::klappe(const QString &p) { if (!m_klapp.remove(p)) m_klapp << p; ordne(); }
+
+// ---------- Begleitdateien: RAW zum Bild, Untertitel und Vorschaubild zum Video, Live-Foto, Angaben der Kamera
+static QString stamm(const QString &p) { const int i = p.lastIndexOf('.'); return (i > p.lastIndexOf('/') ? p.left(i) : p).toLower(); }
+void Ordner::paare(QList<Datei> &l) {
+    static const auto menge = [](const char *t) { const auto x = QString(t).split(' '); return QSet<QString>(x.begin(), x.end()); };
+    static const QSet<QString> raw = menge("cr2 cr3 crw nef nrw arw srf sr2 dng orf rw2 raf pef srw 3fr erf kdc mrw x3f iiq rwl mef mos"), bild = menge("jpg jpeg heic heif png tif tiff webp"),
+        film = menge("mp4 mov m4v mkv avi mts m2ts wmv webm 3gp mpg mpeg ts flv insv 360"), neben = menge("xmp lrf lrv thm srt aae json pp3 dop on1 nfo ass vtt sub idx info ini txt xml dat mpl cpi ctg bdm sup");
+    static const QRegularExpression plakat("[-.](poster|fanart|thumb|landscape|banner|clearlogo|clearart|disc|logo|backdrop)$");
+    m_dazu.clear();
+    if (m_root == "papierkorb" || m_root == "fotos" || m_nach == "art" || m_nach == "endung" || m_gruppe == "art") return;
+    const int n = l.size();
+    QList<int> zu(n, -1);
+    QStringList st(n), en(n);
+    QHash<QString, int> bilder, filme, koepfe, ganz;
+    for (int i = 0; i < n; ++i) if (!l[i].ordner) { st[i] = stamm(l[i].pfad); en[i] = l[i].name.section('.', -1).toLower(); if (bild.contains(en[i])) bilder[st[i]] = i; }
+    QSet<int> hatRaw, kopf;
+    auto dran = [&](int k, int i, const QString &m) { zu[i] = k; l[i].marke = m; kopf << k; };
+    for (int i = 0; i < n; ++i) if (raw.contains(en[i])) if (const auto b = bilder.constFind(st[i]); b != bilder.cend() && !hatRaw.contains(*b)) { hatRaw << *b; dran(*b, i, "RAW"); }
+    for (int i = 0; i < n; ++i) if (zu[i] < 0 && film.contains(en[i])) filme[st[i]] = i;
+    for (auto f = filme.cbegin(); f != filme.cend(); ++f) {
+        const int b = bilder.value(f.key(), -1), v = f.value();
+        if (b < 0 || zu[b] >= 0) continue;
+        if ((en[v] == "mov" || en[v] == "mp4") && l[v].groesse < 25000000 && (en[b].startsWith("hei") || en[b].startsWith("jp"))) dran(b, v, "LIVE");   // kurzer Film zum Foto
+        else { for (int i = 0; i < n; ++i) if (zu[i] == b) zu[i] = v; kopf.remove(b); dran(v, b, "BILD"); }
+    }
+    for (int i = 0; i < n; ++i) if (zu[i] < 0 && !en[i].isEmpty() && (bild.contains(en[i]) || film.contains(en[i]) || raw.contains(en[i]))) { koepfe[st[i]] = i; ganz[l[i].pfad.toLower()] = i; }
+    if (koepfe.isEmpty()) return;
+    for (int i = 0; i < n; ++i) if (zu[i] < 0 && !kopf.contains(i) && bild.contains(en[i])) if (const auto m = plakat.match(st[i]); m.hasMatch()) if (const int h = koepfe.value(st[i].left(m.capturedStart()), -1); h >= 0 && h != i && film.contains(en[h])) { koepfe.remove(st[i]); dran(h, i, "BILD"); }
+    for (int i = 0; i < n; ++i) if (zu[i] < 0 && !kopf.contains(i) && neben.contains(en[i])) {
+        QString k = l[i].pfad.toLower();
+        int h = -1;
+        for (int z = 0; z < 3 && h < 0; ++z) { const QString s = stamm(k); if (s == k) break; k = s; h = koepfe.value(k, ganz.value(k, -1)); }
+        if (h < 0) {   // GoPro: GL010001.LRV gehört zu GX010001.MP4
+            static const QRegularExpression go("^g[lxh]\\d{6}$");
+            const int b = st[i].lastIndexOf('/') + 1;
+            if (const QString nm = st[i].mid(b); go.match(nm).hasMatch()) h = koepfe.value(st[i].left(b) + "gx" + nm.mid(2), koepfe.value(st[i].left(b) + "gh" + nm.mid(2), -1));
+        }
+        if (h >= 0 && h != i) dran(h, i, en[i].toUpper());
+    }
+    for (int i = 0; i < n; ++i) if (zu[i] >= 0) { l[i].zu = l[zu[i]].pfad; l[i].gruppe = l[zu[i]].gruppe; m_dazu[l[i].zu] << l[i]; }
+    if (m_dazu.isEmpty()) return;
+    QList<Datei> neu;
+    const bool immer = !m_sammlung.isEmpty();
+    for (Datei &d : l) {
+        if (!d.zu.isEmpty()) continue;
+        const auto k = m_dazu.constFind(d.pfad);
+        if (k == m_dazu.cend()) { neu << d; continue; }
+        d.marke = "+" + (k->size() == 1 ? k->first().marke : QString::number(k->size()));
+        neu << d;
+        if (!immer && m_nurHaupt == m_klapp.contains(d.pfad)) neu << *k;
+    }
+    l = neu;
+}
 
 // ---------- Spalten
 QString Ordner::titel(const QString &k) {
@@ -173,7 +240,11 @@ void Ordner::holeMehr() {
         const auto l = o["items"].toObject();
         for (auto i = l.begin(); i != l.end(); ++i) m_mehr[i.key()] = i.value().toObject();
         bool neu = false;
-        for (Datei &d : m_alle) if (const auto m = m_mehr.constFind(d.name); m != m_mehr.cend() && d.mehr != *m) { d.mehr = *m; neu = true; }
+        for (Datei &d : m_alle) if (const auto m = m_mehr.constFind(d.name); m != m_mehr.cend()) {
+            auto x = d.mehr;
+            for (auto i = m->begin(); i != m->end(); ++i) x[i.key()] = i.value();
+            if (x != d.mehr) { d.mehr = x; neu = true; }
+        }
         if (neu) ordne();
         if (o["pending"].toInt() > 0) m_nachholen.start();
     });
@@ -186,6 +257,7 @@ static QString art(const QJsonObject &x) {
 
 void Ordner::lies(bool still) {
     if (m_root.isEmpty()) return;
+    if (m_root == "start") { ++m_lauf; m_laedt = m_schreibbar = false; m_fehler.clear(); emit zustand(); return; }
     const int lauf = ++m_lauf;
     if (!still) { m_laedt = true; m_fehler.clear(); emit zustand(); }
     const bool suche = m_suche.size() >= 2 && m_root != "fotos", korb = m_root == "papierkorb";
@@ -202,6 +274,7 @@ void Ordner::lies(bool still) {
         m_schreibbar = !suche && !korb && !sammelt && o["writable"].toBool();
         if (fotos && o["gleich"].toBool()) { if (o["pending"].toInt() > 0) m_nachholen.start(); emit zustand(); return; }
         if (fotos) { m_stand = o["stand"].toString(); m_laedt = o["laedt"].toBool(); }
+        if (!suche && !sammelt) { m_lib = o["lib"].toObject().toVariantMap(); m_wolke = o["mirror"].toObject()["id"].toVariant().toString(); }
         QList<Datei> l;
         for (const auto &v : o[korb ? "items" : suche ? "results" : "items"].toArray()) {
             const auto x = v.toObject();
@@ -223,7 +296,10 @@ void Ordner::lies(bool still) {
                 if (fotos) { d.wo = x["root"].toString(); d.id = x["imm"].toString(); d.ort.clear(); d.pfad = d.wo + "|" + d.pfad; }
                 for (const char *k : {"taken", "w", "h", "camera", "duration", "fav", "echt", "hier", "immpfad"}) if (!x[k].isNull() && !x[k].isUndefined()) d.mehr[k] = x[k];
             } else d.pfad = m_pfad.isEmpty() ? d.name : m_pfad + "/" + d.name;
-            if (!sammelt && !suche && !korb) d.mehr = m_mehr.value(d.name);
+            if (!sammelt && !korb) {
+                if (!suche) d.mehr = m_mehr.value(d.name);
+                for (const char *k : {"online", "loc", "croot", "cpath", "thumb", "poster", "face", "cover", "count", "sub", "seen", "facets", "snippet", "hit", "doc", "label", "icon"}) if (!x[k].isNull() && !x[k].isUndefined()) d.mehr[k] = x[k];
+            } else if (sammelt && !x["thumb"].isUndefined()) d.mehr["thumb"] = x["thumb"];
             l << d;
         }
         if (sammelt && o["pending"].toInt() > 0) m_nachholen.start();
@@ -246,11 +322,17 @@ void Ordner::nimmListe(const QList<Datei> &l) {
 void Ordner::ordne() {
     QList<Datei> neu;
     for (const Datei &d : std::as_const(m_alle)) if ((m_versteckte || !d.versteckt) && (m_suche.size() != 1 || d.name.contains(m_suche, Qt::CaseInsensitive)) && (d.ordner || m_regeln.isEmpty() || std::any_of(m_regeln.cbegin(), m_regeln.cend(), [&d](const auto &r) { return r.match(d.name).hasMatch(); }))) neu << d;
+    if (!m_filter.isEmpty()) neu.removeIf([this](const Datei &d) {
+        const auto f = d.mehr["facets"].toObject();
+        for (auto i = m_filter.cbegin(); i != m_filter.cend(); ++i) { const auto w = i.value().toList(); if (w.isEmpty()) continue; const auto da = f[i.key()].toArray().toVariantList(); if (std::none_of(w.cbegin(), w.cend(), [&da](const QVariant &x) { return da.contains(x); })) return true; }
+        return false;
+    });
     for (Datei &d : neu) gruppiere(d);
     QCollator c(QLocale::German);
     c.setNumericMode(true);
     c.setCaseSensitivity(Qt::CaseInsensitive);
-    std::stable_sort(neu.begin(), neu.end(), [&](const Datei &a, const Datei &b) {
+    const bool eigen = !m_lib.isEmpty() && m_nach == "name" && !m_ab && m_gruppe.isEmpty() && m_suche.isEmpty();   // die Mediathek hat ihre eigene Reihenfolge
+    if (!eigen) std::stable_sort(neu.begin(), neu.end(), [&](const Datei &a, const Datei &b) {
         if (!m_gruppe.isEmpty() && a.gruppe != b.gruppe) return a.rang != b.rang ? a.rang < b.rang : c.compare(a.gruppe, b.gruppe) < 0;
         if (a.ordner != b.ordner) return a.ordner;
         int v = 0;
@@ -259,6 +341,7 @@ void Ordner::ordne() {
         if (!v) return m_nach == "name" && m_ab ? c.compare(a.name, b.name) > 0 : c.compare(a.name, b.name) < 0;
         return m_ab ? v > 0 : v < 0;
     });
+    paare(neu);
     const QString z = m_zeiger >= 0 && m_zeiger < m_da.size() ? m_da[m_zeiger].pfad : QString();
     // Gleiche Reihenfolge: nur Werte auffrischen, dann flackert nichts und die Liste bleibt stehen
     bool gleich = neu.size() == m_da.size();
@@ -426,15 +509,34 @@ int Ordner::finde(const QString &t) const {
     for (int k = 0; k < n; ++k) { const int i = (ab + k) % n; if (m_da[i].name.startsWith(t, Qt::CaseInsensitive)) return i; }
     return -1;
 }
-QVariantMap Ordner::nimm(int i) const {
-    if (i < 0 || i >= m_da.size()) return {};
-    const Datei &d = m_da[i];
+QVariantMap Ordner::nimm(int i) const { return i < 0 || i >= m_da.size() ? QVariantMap() : karte(m_da[i]); }
+QVariantMap Ordner::karte(const Datei &d) const {
     if (m_root == "fotos") return {{"root", d.wo}, {"path", d.pfad.section('|', 1)}, {"name", d.name}, {"art", d.art}, {"ordner", false}, {"groesse", double(d.groesse)}, {"zeit", double(d.zeit)}, {"aufnahme", d.mehr["taken"].toDouble(d.zeit)}, {"dev", d.dev}, {"imm", d.id}, {"fav", d.mehr["fav"].toBool()}, {"hier", d.mehr["hier"].toString()}, {"immpfad", d.mehr["immpfad"].toString()}, {"kamera", d.mehr["camera"].toString()}, {"masse", wert(d, "masse")}, {"dauer", dauer(d.mehr["duration"].toDouble())}, {"echt", d.mehr["echt"].toString()}};
-    return {{"root", m_root}, {"path", d.pfad}, {"name", d.name}, {"art", d.art}, {"ordner", d.ordner}, {"groesse", double(d.groesse)}, {"zeit", double(d.zeit)}, {"dev", d.dev}, {"wo", d.wo}, {"id", d.id}, {"ort", d.ort}, {"dauer", dauer(d.mehr["dur"].toDouble(d.mehr["duration"].toDouble()))},
-            {"echt", m_echt.isEmpty() ? QString() : verstreut() ? QDir(m_echt).filePath(m_pfad.isEmpty() ? d.pfad : d.pfad.mid(m_pfad.size() + 1)) : QDir(m_echt).filePath(d.name)}};
+    QVariantMap k{{"root", m_root}, {"path", d.pfad}, {"name", d.name}, {"art", d.art}, {"ordner", d.ordner}, {"groesse", double(d.groesse)}, {"zeit", double(d.zeit)}, {"dev", d.dev}, {"wo", d.wo}, {"id", d.id}, {"ort", d.ort}, {"marke", d.marke}, {"zu", d.zu}, {"dauer", dauer(d.mehr["dur"].toDouble(d.mehr["duration"].toDouble()))},
+            {"w", d.mehr["w"].toInt()}, {"echt", m_echt.isEmpty() ? QString() : verstreut() ? QDir(m_echt).filePath(m_pfad.isEmpty() ? d.pfad : d.pfad.mid(m_pfad.size() + 1)) : QDir(m_echt).filePath(d.name)}};
+    for (const char *n : {"online", "croot", "cpath", "thumb", "poster", "face", "cover", "count", "sub", "seen", "doc", "snippet"}) if (d.mehr.contains(n)) k[n] = d.mehr[n].toVariant();
+    if (const auto l = d.mehr["loc"].toObject(); !l.isEmpty()) k["fest"] = l["s"].toString() == "pin";
+    if (const auto x = m_dazu.constFind(d.pfad); x != m_dazu.cend()) for (const Datei &e : *x) if (e.marke == "RAW") k["raw"] = e.pfad;
+    return k;
 }
 QVariantList Ordner::auswahl() const { QVariantList l; for (int i = 0; i < m_da.size(); ++i) if (m_wahl.contains(m_da[i].pfad)) l << nimm(i); return l; }
-QVariantList Ordner::vonArt(const QString &a) const { const QStringList arten = a.split(','); QVariantList l; for (int i = 0; i < m_da.size(); ++i) if (arten.contains(m_da[i].art)) l << nimm(i); return l; }
+QVariantList Ordner::begleiter(const QString &p) const { QVariantList l; for (const Datei &d : m_dazu.value(p)) l << karte(d); return l; }
+QVariantList Ordner::mitBegleitern() const {
+    QVariantList l;
+    for (const Datei &d : m_da) {
+        if (!m_wahl.contains(d.pfad)) continue;
+        l << karte(d);
+        if (m_dazu.contains(d.pfad) && m_nurHaupt != m_klapp.contains(d.pfad)) l << begleiter(d.pfad);   // eingeklappt
+    }
+    return l;
+}
+void Ordner::ganzeGruppe(const QString &g) {
+    QSet<QString> x;
+    for (const Datei &d : std::as_const(m_da)) if (d.gruppe == g) x << d.pfad;
+    m_wahl.contains(x) ? void(m_wahl.subtract(x)) : void(m_wahl.unite(x));
+    wahlGeaendert();
+}
+QVariantList Ordner::vonArt(const QString &a) const { const QStringList arten = a.split(','); QVariantList l; for (int i = 0; i < m_da.size(); ++i) if (m_da[i].zu.isEmpty() && arten.contains(m_da[i].art)) l << nimm(i); return l; }
 QVariantList Ordner::jahre() const {
     QVariantList l;
     int j = -1;

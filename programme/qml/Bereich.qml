@@ -1,6 +1,7 @@
 import QtQuick
 import RAIDPool 1.0
 import "."
+import "Typen.js" as Typen
 
 // Ein Feld mit einem Ordner: Weg, Suche, Liste oder Kacheln
 Item {
@@ -11,6 +12,8 @@ Item {
     property var spur: []
     property var wieder: []
     property string sicht: haupt.sicht            // liste, spalten, kacheln, fotos, medien
+    readonly property bool start: o.root === "start"
+    property string frei: ""                     // von Hand gewählte Ansicht, bevor ein Ordner mit Bildern auf Kacheln umgestellt hat
     readonly property string art: korb && ["fotos", "medien", "spalten"].includes(sicht) ? "liste" : sicht
     readonly property bool kacheln: ["kacheln", "fotos", "medien", "namen"].includes(art)
     readonly property int zeile: haupt.zeile
@@ -28,11 +31,55 @@ Item {
     readonly property var ansicht: kacheln ? gitter : liste
     readonly property int spalten: kacheln ? Math.max(1, (art === "namen" ? Math.floor(gitter.width / 270) : Math.round(gitter.width / (art === "medien" ? haupt.kachel * 1.45 : haupt.kachel)))) : 1
     readonly property real zelleB: gitter.width / spalten
-    readonly property real zelleH: art === "namen" ? zeile : art === "fotos" ? zelleB : art === "medien" ? zelleB * 9 / 16 + 46 : haupt.kachel * .92
+    readonly property bool plakat: { stand; return art === "kacheln" && !!o.lib.view && o.anzahl > 0 && !!o.nimm(0).poster; }   // Filme und Serien hochkant
+    readonly property real zelleH: art === "namen" ? zeile : art === "fotos" ? zelleB : art === "medien" ? zelleB * 9 / 16 + 46 : plakat ? zelleB * 1.5 + 44 : haupt.kachel * .92 + 18
     readonly property string name: o.pfad ? o.pfad.split("/").pop() : haupt.ortName(o.root)
     signal beruehrt
-    function geh(root, pfad, wahl) { if (root === o.root && pfad === o.pfad && !wahl) return; if (o.root) spur = spur.concat([[o.root, o.pfad]]); wieder = []; o.geh(root, pfad, wahl || ""); }
-    function schritt(von, nach) { const x = von.pop(); if (!x) return; nach.push([o.root, o.pfad]); spurChanged(); wiederChanged(); o.geh(x[0], x[1], ""); }
+    function geh(root, pfad, wahl) { if (root === o.root && pfad === o.pfad && !wahl) return; if (o.root) spur = spur.concat([[o.root, o.pfad]]); wieder = []; passend(root, pfad); haupt.merkeOrdner(root, pfad); o.geh(root, pfad, wahl || ""); }
+    /** Ordner mit Bildern oder Videos gleich als Kacheln zeigen, danach gilt wieder, was vorher war. */
+    function passend(root, pfad) {
+        const k = !haupt.dialog && pfad && Typen.alle[haupt.ordnerTyp(root, pfad, pfad.split("/").pop())].kacheln;
+        if (k && ["liste", "namen"].includes(sicht)) { frei = sicht; sicht = "kacheln"; }
+        else if (!k && frei) { if (sicht === "kacheln") sicht = frei; frei = ""; }
+    }
+    // ---------- Umbenennen an Ort und Stelle
+    property string nennt: ""
+    function nenne(d) { for (let i = 0; i < o.anzahl; i++) if (o.nimm(i).path === d.path) { zeige(i); nennt = ""; nennt = d.path; return ["liste", "namen", "kacheln", "spalten"].includes(art); } return false; }
+    component Namensfeld: Rectangle {
+        id: nf
+        property var d: ({})
+        property bool mitte: false
+        color: Qt.rgba(.05, .06, .08, .95); radius: 10; border { width: 2; color: Stil.akzent }
+        TextInput {
+            id: ne
+            anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
+            text: nf.d.name || ""
+            color: Stil.ink; font.pixelSize: 14; verticalAlignment: TextInput.AlignVCenter; horizontalAlignment: nf.mitte ? TextInput.AlignHCenter : TextInput.AlignLeft; clip: true; selectByMouse: true; selectionColor: Stil.akzent
+            property bool ab: false
+            function fertig(ja) { if (ab) return; ab = true; const t = text.trim(), d = nf.d, l = o.mitBegleitern(); Qt.callLater(() => { b.nennt = ""; haupt.tasten(); }); if (!ja || !t || t === d.name) return; if (/\//.test(t)) return haupt.sag("Ein Schrägstrich geht im Namen nicht"); haupt.benenne(b, d, t, o.gewaehlt === 1 ? l.slice(1) : []); }
+            Component.onCompleted: Qt.callLater(anfang)   // vorher gehört es noch zu keinem Fenster
+            function anfang() { forceActiveFocus(); const i = nf.d.ordner ? -1 : text.lastIndexOf("."); i > 0 ? select(0, i) : selectAll(); }
+            onActiveFocusChanged: if (!activeFocus) fertig(true)
+            Keys.onPressed: e => { if (e.key === Qt.Key_Escape) { e.accepted = true; fertig(false); } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { e.accepted = true; fertig(true); } }
+        }
+        MouseArea { anchors.fill: parent; z: -1 }
+    }
+    // ---------- Was in den Ordnern steckt, als kleine Bilder auf ihren Kacheln
+    property var blick: ({})
+    Timer { id: blickt; interval: 250; onTriggered: {
+        if (b.art !== "kacheln" || b.korb || b.start || o.root === "immich" || o.lib.view) return;
+        const l = []; for (let i = 0; i < o.anzahl && l.length < 150; i++) { const d = o.nimm(i); if (!d.ordner) break; if (!d.online && b.blick[o.root + "|" + d.path] === undefined) l.push(d.path); }
+        if (!l.length) return;
+        const root = o.root; dienst.tu("x/blick", {root, paths: l}, (r, e) => { const x = Object.assign({}, b.blick); for (const p of l) x[root + "|" + p] = e ? [] : (r.peek[p] || []); b.blick = x; });
+    } }
+    onArtChanged: blickt.restart()
+    Connections { target: o; function onInhaltNeu() { blickt.restart(); } function onZustand() { if (o.lib.view && !b.frei && ["liste", "namen"].includes(b.sicht) && !haupt.dialog) { b.frei = b.sicht; b.sicht = "kacheln"; } } }
+    function unterordner(k, pfad) {
+        const q = k.mapToItem(null, 0, k.height + 4), root = o.root;
+        dienst.frage("tree", {root, path: pfad}, (r, e) => haupt.zeigMenue(q.x, q.y, e || !r.dirs.length ? [{t: "Keine weiteren Ordner", n: "folder", aus: true}] : r.dirs.slice(0, 200).map(x => ({t: x.name, n: haupt.ordnerZeichen(root, x.path, x.name), an: o.pfad === x.path || o.pfad.startsWith(x.path + "/"), f: () => b.geh(root, x.path)}))));
+    }
+    function zeichen(d) { return d.ordner && d.path ? haupt.ordnerZeichen(o.root, d.path, d.name) : Stil.zeichen(d.art, d.name); }
+    function schritt(von, nach) { const x = von.pop(); if (!x) return; nach.push([o.root, o.pfad]); spurChanged(); wiederChanged(); passend(x[0], x[1]); o.geh(x[0], x[1], ""); }
     function zurueck() { schritt(spur, wieder); }
     function vor() { schritt(wieder, spur); }
     function hoch() { if (!o.pfad) return; const t = o.pfad.split("/"), n = t.pop(); geh(o.root, t.join("/"), n); }
@@ -73,6 +120,7 @@ Item {
         spalten: b.zeigt
         sammlung: b.art === "fotos" ? "image,video" : b.art === "medien" ? "video,audio" : ""
         tief: haupt.tief
+        nurHaupt: haupt.nurHaupt
         nach: b.art === "fotos" ? haupt.fotoNach === "name" ? "name" : "aufnahme" : b.art === "medien" ? "name" : haupt.nach
         abwaerts: b.art === "fotos" ? haupt.fotoNach === "alt" : b.art !== "medien" && haupt.ab
         gruppe: b.art === "fotos" ? haupt.fotoGruppe : b.art === "medien" ? "ordner" : b.art === "spalten" ? "" : haupt.gruppe
@@ -91,25 +139,30 @@ Item {
         spacing: 6
         Knopf { n: "arrow-left"; enabled: b.spur.length > 0; onKlick: b.zurueck() }
         Knopf { visible: b.width > 460; n: "arrow-right"; enabled: b.wieder.length > 0; onKlick: b.vor() }
-        Knopf { n: "arrow-up"; enabled: !!o.pfad; onKlick: b.hoch() }
+        Knopf { n: "arrow-up"; enabled: !!o.pfad || !b.start && !haupt.dialog; onKlick: o.pfad ? b.hoch() : b.geh("start", "") }
         Rectangle {
             id: weg
             width: kopf.width - x - sf.width - 6; height: 38; radius: 19; color: Stil.flaeche; clip: true
             readonly property var teile: [[haupt.ortName(o.root), ""]].concat(o.pfad ? o.pfad.split("/").map((n, i, a) => [n, a.slice(0, i + 1).join("/")]) : [])
+            Rectangle { id: noch; visible: !b.korb && !b.start && !haupt.dialog; anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } width: 30; height: 30; radius: 15; z: 2; color: nm.containsMouse ? Qt.rgba(1, 1, 1, .16) : "transparent"; Bild { anchors.centerIn: parent; n: "chevron-down"; gr: 18; farbe: Stil.matt } MouseArea { id: nm; anchors.fill: parent; hoverEnabled: true; onClicked: b.unterordner(noch, o.pfad) } }
             Row {
                 id: teile
-                x: Math.min(8, weg.width - width - 8)
+                x: Math.min(8, weg.width - width - (noch.visible ? 38 : 8))
                 height: parent.height
                 Repeater {
                     model: weg.teile
                     Row {
+                        id: tz
+                        readonly property string davor: index > 0 ? weg.teile[index - 1][1] : ""
                         height: 38
-                        Wort { visible: index > 0; text: "›"; height: 38; color: Stil.matt }
+                        Knopf { visible: index === 0 && !b.start && !haupt.dialog; n: "home"; leer: true; hoch: 30; anchors.verticalCenter: parent.verticalCenter; onKlick: b.geh("start", "") }
+                        Rectangle { id: pf; visible: index > 0; width: 20; height: 30; radius: 10; anchors.verticalCenter: parent.verticalCenter; color: pm.containsMouse ? Qt.rgba(1, 1, 1, .16) : "transparent"; Bild { anchors.centerIn: parent; n: "chevron-right"; gr: 16; farbe: Stil.matt } MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: b.unterordner(pf, tz.davor) } }
                         Knopf { id: tk; text: modelData[0]; leer: true; hoch: 30; anchors.verticalCenter: parent.verticalCenter; onKlick: b.geh(o.root, modelData[1]); DropArea { anchors.fill: parent; enabled: !b.korb; onEntered: { tk.an = true; haupt.zugZiel = tk.text; } onExited: tk.an = false; onDropped: d => { tk.an = false; haupt.fallen(d, o.root, modelData[1], tk); } } }
                     }
                 }
             }
         }
+
         Rectangle {
             id: sf
             width: suche.activeFocus || suche.text ? Math.min(240, b.width * .4) : Math.min(b.width > 560 ? 190 : 38, b.width * .32); height: 38; radius: 19; color: Stil.flaeche; border.color: suche.activeFocus ? Stil.akzent : "transparent"
@@ -131,8 +184,9 @@ Item {
     // ---------- Spaltenköpfe: ein Klick ordnet, am Rand ziehen ändert die Breite, Rechtsklick wählt Spalten
     Item {
         id: spaltenkopf
-        visible: !b.kacheln && b.art !== "spalten"
-        x: 10; y: 54; width: parent.width - 26; height: visible ? 28 : 0
+        visible: !b.kacheln && b.art !== "spalten" && !b.start
+        MouseArea { visible: haupt.haken; width: 30; height: 28; x: 6; onClicked: o.gewaehlt === o.anzahl ? o.keine() : o.alle(); Bild { anchors.centerIn: parent; n: o.gewaehlt && o.gewaehlt === o.anzahl ? "checkbox-marked" : "checkbox-blank-outline"; gr: 18; farbe: o.gewaehlt && o.gewaehlt === o.anzahl ? Stil.akzent : Stil.matt } }
+        x: 10; y: bib.visible ? bib.y + bib.height + 4 : 54; width: parent.width - 26; height: visible ? 28 : 0
         component Titel: Item {
             id: ti
             property string k
@@ -140,9 +194,21 @@ Item {
             readonly property bool rechts: k === "groesse"
             height: 28
             Wort { anchors { left: ti.rechts ? undefined : parent.left; right: ti.rechts ? parent.right : undefined } width: Math.min(implicitWidth, parent.width - 4); height: 28; text: ti.t + (o.nach === ti.k ? o.abwaerts ? "  ↑" : "  ↓" : ""); font.pixelSize: 12; font.weight: o.nach === ti.k ? 700 : 400; color: o.nach === ti.k ? Stil.ink : Stil.matt }
-            MouseArea { id: tm; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: m => { b.beruehrt(); if (m.button === Qt.RightButton) { const q = tm.mapToItem(null, m.x, m.y); return haupt.menueSpalten(q.x, q.y); } haupt.ordne(ti.k); } }
+            MouseArea { id: tm; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton
+                property real g: 0
+                property bool zog: false
+                onPressed: m => { g = m.x; zog = false; }
+                onPositionChanged: m => {   // seitlich ziehen tauscht die Spalte mit ihrer Nachbarin
+                    const l = b.zeigt, i = l.indexOf(ti.k);
+                    if (!(pressedButtons & Qt.LeftButton) || i < 0 || b.korb || Math.abs(m.x - g) < 10 && !zog) return;
+                    zog = true;
+                    const n = m.x < -haupt.breite(l[i - 1] || "") / 2 ? i - 1 : m.x > ti.width + haupt.breite(l[i + 1] || "") / 2 ? i + 1 : i;
+                    if (n === i || n < 0 || n >= l.length) return;
+                    const a = haupt.spalten.slice(), p = a.indexOf(l[i]), z = a.indexOf(l[n]); a[p] = l[n]; a[z] = l[i]; haupt.spalten = a;
+                }
+                onClicked: m => { b.beruehrt(); if (zog) return; if (m.button === Qt.RightButton) { const q = tm.mapToItem(null, m.x, m.y); return haupt.menueSpalten(q.x, q.y); } haupt.ordne(ti.k); } }
         }
-        Titel { x: 54; width: parent.width - 54 - b.zeigtB - 14; k: "name"; t: b.korb ? "Name und früherer Ort" : "Name" }
+        Titel { x: haupt.haken ? 82 : 54; width: parent.width - x - b.zeigtB - 14; k: "name"; t: b.korb ? "Name und früherer Ort" : "Name" }
         Row {
             anchors { right: parent.right; rightMargin: 14 }
             Repeater {
@@ -161,18 +227,39 @@ Item {
     Row {
         id: balken
         visible: b.art === "fotos" || b.art === "medien"
-        x: 12; y: 56; width: parent.width - 24; height: visible ? 36 : 0
+        x: 12; y: bib.visible ? bib.y + bib.height + 6 : 56; width: parent.width - 24; height: visible ? 36 : 0
         spacing: 6
         clip: true
         Knopf { visible: b.art === "fotos"; hoch: 34; n: "play"; text: "Diashow"; an: true; enabled: o.anzahl > 0; onKlick: haupt.diashow(b) }
         Knopf { visible: b.art === "medien"; hoch: 34; n: "play"; text: "Alle abspielen"; an: true; enabled: o.anzahl > 0; onKlick: haupt.spieleAlle(b, false) }
         Knopf { visible: b.art === "medien"; hoch: 34; n: "shuffle-variant"; text: b.width > 560 ? "Zufällig" : ""; enabled: o.anzahl > 1; onKlick: haupt.spieleAlle(b, true) }
+        Knopf { id: pk; visible: b.art === "medien"; hoch: 34; n: "playlist-music"; text: b.width > 560 ? "Playlists" : ""; onKlick: { const q = pk.mapToItem(null, 0, 40); haupt.playlists(q.x, q.y); } }
         Knopf { hoch: 34; n: "folder-multiple"; text: b.width > 640 ? "Mit Unterordnern" : ""; an: haupt.tief; onKlick: haupt.tief = !haupt.tief }
         Repeater { model: b.art === "fotos" && b.width > 900 ? [["neu", "Neueste zuerst"], ["alt", "Älteste zuerst"], ["name", "Name"]] : []; Knopf { hoch: 34; text: modelData[1]; an: haupt.fotoNach === modelData[0]; onKlick: haupt.fotoNach = modelData[0] } }
     }
+    // ---------- Mediatheken: worum es geht, und Filter nach Genre, Jahr, Status oder Personen
+    Column {
+        id: bib
+        readonly property var kopfD: o.lib.head || null
+        readonly property var merkmale: o.lib.facets || []
+        visible: !b.start && !o.suche && (!!kopfD || merkmale.length > 0)
+        x: 14; y: 56; width: parent.width - 28; height: visible ? implicitHeight : 0
+        spacing: 8
+        Row {
+            visible: !!bib.kopfD; spacing: 14; width: parent.width
+            Ecken { visible: !!bib.kopfD && !!bib.kopfD.thumb; width: bib.kopfD && bib.kopfD.face ? 84 : 62; height: 84; radius: bib.kopfD && bib.kopfD.face ? 42 : 10; oben: true; quelle: bib.kopfD && bib.kopfD.thumb ? dienst.adresse("libthumb", {root: o.root, key: bib.kopfD.thumb, size: 320}) : "" }
+            Column { width: parent.width - 90; spacing: 2; Wort { width: parent.width; text: bib.kopfD ? bib.kopfD.title || "" : ""; font.pixelSize: 18; font.weight: 700 } Wort { width: parent.width; text: bib.kopfD ? (bib.kopfD.meta || []).join("  ·  ") : ""; font.pixelSize: 13; color: Stil.matt } Wort { width: parent.width; text: bib.kopfD ? bib.kopfD.text || "" : ""; font.pixelSize: 13; color: Stil.matt; wrapMode: Text.Wrap; maximumLineCount: 2 } }
+        }
+        Row {
+            spacing: 6; clip: true; width: parent.width
+            Repeater { model: bib.merkmale; Knopf { id: mf; readonly property var da: o.filter[modelData.key] || []; hoch: 32; an: da.length > 0; text: modelData.label + (da.length ? ": " + da.slice(0, 2).join(", ") + (da.length > 2 ? " …" : "") : ""); onKlick: { const q = mf.mapToItem(null, 0, mf.height + 4), m = modelData, l = () => [{t: "Alle", n: "filter-off-outline", f: () => { const x = Object.assign({}, o.filter); delete x[m.key]; o.filter = x; }}, {hr: 1}].concat(m.values.slice(0, 80).map(v => ({t: String(v[0]), k: (o.filter[m.key] || []).includes(v[0]) ? "" : String(v[1]), an: (o.filter[m.key] || []).includes(v[0]), bleibt: true, f: () => { const x = Object.assign({}, o.filter), a = x[m.key] || []; x[m.key] = a.includes(v[0]) ? a.filter(z => z !== v[0]) : a.concat([v[0]]); o.filter = x; return l(); }}))); haupt.zeigMenue(q.x, q.y, l()); } } }
+            Knopf { visible: Object.keys(o.filter).some(k => o.filter[k].length); hoch: 32; leer: true; n: "close"; text: "Filter aus"; onKlick: o.filter = ({}) }
+        }
+    }
     Item {
         id: flaeche
-        anchors { left: parent.left; right: parent.right; top: spaltenkopf.visible ? spaltenkopf.bottom : balken.visible ? balken.bottom : kopf.bottom; bottom: fuss.top; leftMargin: 10; rightMargin: 6; topMargin: spaltenkopf.visible ? 0 : 10 }
+        visible: !b.start
+        anchors { left: parent.left; right: parent.right; top: bib.visible && !spaltenkopf.visible && !balken.visible ? bib.bottom : spaltenkopf.visible ? spaltenkopf.bottom : balken.visible ? balken.bottom : kopf.bottom; bottom: fuss.top; leftMargin: 10; rightMargin: 6; topMargin: spaltenkopf.visible ? 0 : 10 }
         clip: true
         // ---------- Spaltenansicht: links die Ordner darüber, rechts der offene
         Flickable {
@@ -227,6 +314,7 @@ Item {
         component Kopf: Item {
             property string text
             property int zahl: -1
+            MouseArea { anchors.fill: parent; onClicked: { b.beruehrt(); haupt.tasten(); o.ganzeGruppe(parent.text); } }
             Wort { id: kt; x: 14; height: parent.height; verticalAlignment: Text.AlignBottom; bottomPadding: 7; text: parent.text; font.pixelSize: 14; font.weight: 700; width: Math.min(implicitWidth, parent.width - 90) }
             Wort { visible: parent.zahl >= 0; anchors.left: kt.right; anchors.leftMargin: 8; height: parent.height; verticalAlignment: Text.AlignBottom; bottomPadding: 8; text: parent.zahl; font.pixelSize: 12; color: Stil.matt }
         }
@@ -264,8 +352,16 @@ Item {
                 required property string anzeige
                 required property string ort
                 required property bool schnitt
+                required property string marke
+                required property bool begleit
+                required property bool offen
+                required property string fund
+                required property string fern
                 required property var werte
                 readonly property int vor: haupt.haken ? 28 : 0
+                property bool ruht: false                // wartet auf die nächste Zeile
+                ListView.onPooled: ruht = true
+                ListView.onReused: ruht = false
                 nr: index
                 width: ListView.view.width
                 height: b.zeile
@@ -274,15 +370,26 @@ Item {
                     radius: 16
                     color: lz.ziel ? Qt.rgba(.42, .75, .94, .45) : lz.an ? Qt.rgba(.42, .75, .94, .28) : lz.drueber ? Qt.rgba(1, 1, 1, .07) : "transparent"
                 }
-                opacity: schnitt ? .45 : 1
+                opacity: schnitt ? .45 : fern === "online" ? .7 : 1
+                Bild { visible: lz.begleit; x: 18 + lz.vor; anchors.verticalCenter: parent.verticalCenter; n: "subdirectory-arrow-right"; gr: 18; farbe: Stil.matt }
                 Haken { von: lz; x: 8; visible: haupt.haken; anchors.verticalCenter: parent.verticalCenter }
-                Bild { x: 14 + lz.vor; anchors.verticalCenter: parent.verticalCenter; n: Stil.zeichen(lz.art, lz.name); gr: Math.min(32, b.zeile * .56); farbe: Stil.farbe[lz.art] || Stil.farbe.file }
+                Bild { x: 14 + lz.vor + (lz.begleit ? 26 : 0); anchors.verticalCenter: parent.verticalCenter; n: lz.ordner && !b.korb ? haupt.ordnerZeichen(o.root, lz.pfad, lz.name) : Stil.zeichen(lz.art, lz.name); gr: Math.min(32, b.zeile * .56) - (lz.begleit ? 4 : 0); farbe: Stil.farbe[lz.art] || Stil.farbe.file }
                 Column {
-                    x: 54 + lz.vor; anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - x - b.zeigtB - 24 - (lz.dev ? 26 : 0) - (b.art === "spalten" && lz.ordner ? 26 : 0)
-                    Wort { width: parent.width; text: lz.anzeige; font.pixelSize: b.zeile < 42 ? 14 : 15 }
-                    Wort { visible: !!lz.ort && b.zeile > 40; width: parent.width; text: lz.ort; font.pixelSize: 12; color: Stil.matt; elide: Text.ElideMiddle }
+                    id: nz
+                    visible: b.nennt !== lz.pfad
+                    x: 54 + lz.vor + (lz.begleit ? 26 : 0); anchors.verticalCenter: parent.verticalCenter
+                    readonly property real platz: parent.width - x - b.zeigtB - 24 - (lz.dev ? 26 : 0) - (lz.fern === "online" || lz.fern === "pin" ? 26 : 0) - (mk.visible ? mk.width + 8 : 0)
+                    width: platz - (b.art === "spalten" && lz.ordner ? 26 : 0)
+                    Wort { id: nt; width: parent.width; text: lz.anzeige; font.pixelSize: b.zeile < 42 ? 14 : 15 }
+                    Wort { visible: (!!lz.ort || !!lz.fund) && b.zeile > 40; width: parent.width; text: lz.fund ? "Im Inhalt: " + lz.fund : lz.ort; font.pixelSize: 12; color: Stil.matt; elide: Text.ElideMiddle }
                 }
+                // „+RAW“ am Bild klappt auf und zu, „RAW“ steht an der Datei selbst
+                Rectangle { id: mk; visible: !!lz.marke && b.nennt !== lz.pfad; x: nz.x + Math.min(nt.implicitWidth, nz.width) + 8; anchors.verticalCenter: parent.verticalCenter; height: 20; width: mt.implicitWidth + (lz.begleit ? 14 : 28); radius: 10; color: lz.begleit ? Stil.knopf : mm.containsMouse ? Qt.rgba(.42, .75, .94, .5) : Qt.rgba(.42, .75, .94, .28); z: 3
+                    Bild { visible: !lz.begleit; x: 4; y: 2; n: "chevron-right"; gr: 16; rotation: lz.offen ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Stil.kurz } } }
+                    Wort { id: mt; x: lz.begleit ? 7 : 20; height: 20; text: lz.marke; font.pixelSize: 11; font.weight: 600 }
+                    MouseArea { id: mm; enabled: !lz.begleit; anchors.fill: parent; hoverEnabled: true; onClicked: o.klappe(lz.pfad) } }
+                Loader { active: b.nennt === lz.pfad && !b.kacheln && !lz.ruht; x: nz.x - 8; width: Math.min(560, nz.platz + 8); height: 32; anchors.verticalCenter: parent.verticalCenter; z: 4; sourceComponent: Namensfeld { d: o.nimm(lz.index) } }
+                Bild { visible: lz.fern === "online" || lz.fern === "pin"; x: parent.width - b.zeigtB - (lz.dev ? 66 : 42); anchors.verticalCenter: parent.verticalCenter; n: lz.fern === "pin" ? "pin" : "cloud-outline"; gr: 17; farbe: Stil.matt }
                 Bild { visible: !!lz.dev; x: parent.width - b.zeigtB - 42; anchors.verticalCenter: parent.verticalCenter; n: "check-circle"; gr: 17; farbe: "#5fd08a" }
                 Bild { visible: b.art === "spalten" && lz.ordner; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } n: "chevron-right"; gr: 18; farbe: Stil.matt }
                 Row {
@@ -306,6 +413,9 @@ Item {
                 required property string kopf
                 required property int ab
                 required property int zahl
+                property bool ruht: false
+                ListView.onPooled: ruht = true
+                ListView.onReused: ruht = false
                 width: gitter.width
                 height: kopf ? b.kopfH : b.zelleH
                 Kopf { visible: !!rz.kopf; width: parent.width; height: parent.height; text: rz.kopf; zahl: rz.zahl }
@@ -318,7 +428,9 @@ Item {
                             readonly property bool schlicht: b.art === "namen"
                             readonly property bool foto: b.art === "fotos"
                             readonly property bool film: b.art === "medien"
-                            readonly property bool bildlich: !b.korb && ["image", "video", "pdf"].includes(art)
+                            readonly property string quelle: b.korb || !pfad || schlicht ? "" : haupt.vorschau(Object.assign({}, d, {root: o.root}), b.zelleB > 230 || d.poster ? 640 : 320)
+                            readonly property var drin: b.art === "kacheln" && ordner && !quelle ? b.blick[o.root + "|" + pfad] || [] : []
+                            readonly property bool rund: !!d.face
                             nr: rz.ab + index
                             name: d.name || ""
                             pfad: d.path || ""
@@ -334,8 +446,9 @@ Item {
                                 radius: 14
                                 color: kz.ziel ? Qt.rgba(.42, .75, .94, .45) : kz.an ? Qt.rgba(.42, .75, .94, .28) : kz.drueber ? Qt.rgba(1, 1, 1, .07) : "transparent"
                                 readonly property int vor: haupt.haken ? 28 : 0
-                                Bild { x: 10 + parent.vor; anchors.verticalCenter: parent.verticalCenter; n: kz.schlicht ? Stil.zeichen(kz.art, kz.name) : ""; gr: Math.min(28, b.zeile * .54); farbe: Stil.farbe[kz.art] || Stil.farbe.file }
-                                Wort { x: 44 + parent.vor; width: parent.width - x - (kz.dev ? 30 : 10); height: parent.height; text: kz.schlicht ? haupt.endungen || kz.ordner ? kz.name : kz.name.replace(/(.)\.[^.]+$/, "$1") : ""; font.pixelSize: b.zeile < 42 ? 13 : 14 }
+                                Bild { x: 10 + parent.vor; anchors.verticalCenter: parent.verticalCenter; n: kz.schlicht ? b.korb ? Stil.zeichen(kz.art, kz.name) : b.zeichen(kz.d) : ""; gr: Math.min(28, b.zeile * .54); farbe: Stil.farbe[kz.art] || Stil.farbe.file }
+                                Loader { active: kz.schlicht && b.nennt === kz.pfad && b.kacheln && !rz.ruht; z: 4; x: 36 + parent.vor; width: parent.width - x - 4; height: parent.height - 4; y: 2; sourceComponent: Namensfeld { d: kz.d } }
+                                Wort { visible: b.nennt !== kz.pfad; x: 44 + parent.vor; width: parent.width - x - (kz.dev ? 30 : 10); height: parent.height; text: kz.schlicht ? haupt.endungen || kz.ordner ? kz.name : kz.name.replace(/(.)\.[^.]+$/, "$1") : ""; font.pixelSize: b.zeile < 42 ? 13 : 14 }
                                 Bild { visible: !!kz.dev; anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter } n: "check-circle"; gr: 16; farbe: "#5fd08a" }
                             }
                             Rectangle {
@@ -343,22 +456,33 @@ Item {
                                 anchors { fill: parent; margins: kz.foto ? 2 : 4 }
                                 radius: kz.foto ? 4 : 18
                                 color: kz.ziel ? Qt.rgba(.42, .75, .94, .45) : kz.an ? Qt.rgba(.42, .75, .94, .28) : kz.drueber ? Qt.rgba(1, 1, 1, .1) : Stil.flaeche
-                                Bild { visible: vb.status !== Image.Ready; anchors.centerIn: vb; n: Stil.zeichen(kz.art, kz.name); gr: Math.min(76, haupt.kachel * .4); farbe: Stil.farbe[kz.art] || Stil.farbe.file }
+                                Row {   // erste Bilder aus dem Ordner, leicht gefächert über dem Zeichen
+                                    visible: kz.drin.length > 0
+                                    z: 2; anchors { horizontalCenter: vb.horizontalCenter; bottom: vb.bottom; bottomMargin: vb.height * .08 }
+                                    spacing: -haupt.kachel * .07
+                                    Repeater { model: kz.drin; Ecken { width: haupt.kachel * .27; height: width; radius: 7; rotation: (index - (kz.drin.length - 1) / 2) * 7; quelle: dienst.adresse("thumb", {root: o.root, path: modelData.rel, size: 160}) } }
+                                }
+                                Bild { visible: vb.status !== Image.Ready; anchors.centerIn: vb; anchors.verticalCenterOffset: kz.drin.length ? -vb.height * .08 : 0; n: b.korb ? Stil.zeichen(kz.art, kz.name) : b.zeichen(kz.d); gr: Math.min(kz.drin.length ? 92 : 76, haupt.kachel * (kz.drin.length ? .5 : .4)); farbe: Stil.farbe[kz.art] || Stil.farbe.file }
                                 Image {
                                     id: vb
-                                    anchors { fill: parent; margins: kz.foto ? kz.an ? 9 : 0 : 8; bottomMargin: kz.foto ? kz.an ? 9 : 0 : kz.film ? 46 : 34 }
+                                    anchors { fill: parent; margins: kz.foto ? kz.an ? 9 : 0 : 8; bottomMargin: kz.foto ? kz.an ? 9 : 0 : kz.film ? 46 : 50 }
                                     asynchronous: true; clip: true
-                                    fillMode: kz.foto || kz.film ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                                    fillMode: kz.foto || kz.film || kz.rund ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                                     opacity: status === Image.Ready ? 1 : 0
                                     Behavior on opacity { NumberAnimation { duration: Stil.lang } }
-                                    source: kz.bildlich && !kz.schlicht && kz.pfad ? dienst.adresse("thumb", {root: o.root, path: kz.pfad, size: b.zelleB > 230 ? 640 : 320, v: kz.d.zeit}) : ""
+                                    source: kz.quelle
                                 }
                                 Bild { visible: kz.art === "video" && vb.status === Image.Ready && !kz.foto; anchors.centerIn: vb; n: "play-circle"; gr: 38; opacity: .9 }
                                 Rectangle { visible: kz.art === "video" && (kz.foto || kz.film); anchors { right: vb.right; bottom: vb.bottom; margins: 7 } height: 22; width: dt.implicitWidth + 32; radius: 11; color: Qt.rgba(0, 0, 0, .6); Bild { x: 5; y: 2; n: "play"; gr: 18 } Wort { id: dt; x: 23; height: 22; text: kz.d.dauer || ""; font.pixelSize: 12 } }
                                 Bild { visible: !!kz.dev; anchors { right: parent.right; top: parent.top; margins: 10 } n: "check-circle"; gr: 18; farbe: "#5fd08a" }
                                 Bild { visible: kz.foto && kz.an; anchors { left: parent.left; top: parent.top; margins: 3 } n: "check-circle"; gr: 22; farbe: Stil.akzent }
-                                Wort { visible: !kz.foto; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: kz.film ? 13 : 8; leftMargin: 12 } height: 20; text: haupt.endungen && !kz.film || kz.ordner ? kz.name : kz.name.replace(/(.)\.[^.]+$/, "$1"); font.pixelSize: kz.film ? 14 : 13; horizontalAlignment: kz.film ? Text.AlignLeft : Text.AlignHCenter; elide: kz.film ? Text.ElideRight : Text.ElideMiddle }
+                                Wort { visible: !kz.foto; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: kz.film ? 13 : 26; leftMargin: 12; rightMargin: 12 } height: 20; text: haupt.endungen && !kz.film || kz.ordner ? kz.name : kz.name.replace(/(.)\.[^.]+$/, "$1"); font.pixelSize: kz.film ? 14 : 13; horizontalAlignment: kz.film ? Text.AlignLeft : Text.AlignHCenter; elide: kz.film ? Text.ElideRight : Text.ElideMiddle }
                             }
+                            Wort { visible: !kz.foto && !kz.film && !kz.schlicht; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 14; bottomMargin: 12 } height: 16; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 11; color: Stil.matt; text: [kz.d.sub || "", kz.d.count ? String(kz.d.count) : "", kz.d.sub || kz.d.count ? "" : kz.ordner ? "Ordner" : o.menge(kz.d.groesse || -1)].filter(Boolean).join("  ·  ") }
+                            Loader { active: !kz.schlicht && b.nennt === kz.pfad && !!kz.pfad && b.kacheln && !rz.ruht; z: 5; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: 22 } height: 30; sourceComponent: Namensfeld { d: kz.d; mitte: true } }
+                            Rectangle { visible: !!kz.d.marke && !kz.schlicht; x: kz.foto ? 8 : 12; y: kz.foto ? kz.height - 28 : 12; z: 4; height: 20; width: km.implicitWidth + 14; radius: 10; color: kz.d.zu ? Stil.knopf : Qt.rgba(.10, .11, .14, .8); Wort { id: km; x: 7; height: 20; text: kz.d.marke || ""; font.pixelSize: 11; font.weight: 600 } MouseArea { anchors.fill: parent; enabled: !kz.d.zu && !kz.foto; onClicked: o.klappe(kz.pfad) } }
+                            Bild { visible: !kz.schlicht && !!kz.d.online; anchors { right: parent.right; top: parent.top; margins: 12 } z: 4; n: "cloud-outline"; gr: 18; farbe: Stil.matt }
+                            Bild { visible: !kz.schlicht && !!kz.d.seen; anchors { right: parent.right; top: parent.top; margins: 12 } z: 4; n: "check-circle"; gr: 18; farbe: Stil.akzent }
                             Haken { von: kz; x: kz.schlicht ? 6 : 8; y: kz.schlicht ? (b.zeile - 30) / 2 : 8; visible: haupt.haken && !kz.foto }
                         }
                     }
@@ -398,15 +522,18 @@ Item {
         DropArea { id: fall; z: -1; anchors.fill: parent; enabled: !b.korb; onContainsDragChanged: haupt.zugZiel = containsDrag ? b.name : ""; onDropped: d => haupt.fallen(d, o.root, o.pfad, fall) }
         Rectangle { visible: fall.containsDrag; anchors.fill: parent; radius: 18; color: "transparent"; border { width: 2; color: Stil.akzent } }
         Column {
-            visible: !o.anzahl
+            visible: !o.anzahl && !b.start
             anchors.centerIn: parent
             spacing: 10
-            Bild { visible: !o.laedt; anchors.horizontalCenter: parent.horizontalCenter; n: o.fehler ? "alert-circle-outline" : b.korb ? "trash-can-outline" : o.suche ? "magnify" : "folder-open-outline"; gr: 46; farbe: Stil.matt }
-            Wort { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, b.width - 50); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: o.laedt ? "" : o.fehler ? o.fehler : b.korb ? "Der Papierkorb ist leer" : o.suche ? "Nichts gefunden" : b.art === "fotos" ? "Hier sind keine Fotos" : b.art === "medien" ? "Hier sind keine Videos und keine Musik" : "Dieser Ordner ist leer"; color: Stil.matt }
+            Bild { visible: !o.laedt; anchors.horizontalCenter: parent.horizontalCenter; n: o.fehler ? "alert-circle-outline" : o.schreibbar && !o.suche ? "tray-arrow-down" : b.korb ? "trash-can-outline" : o.suche ? "magnify" : "folder-open-outline"; gr: 46; farbe: Stil.matt }
+            Wort { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, b.width - 50); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: o.laedt ? "" : o.fehler ? o.fehler : b.korb ? "Der Papierkorb ist leer" : o.suche ? "Nichts gefunden" : b.art === "fotos" ? "Hier sind keine Fotos" : b.art === "medien" ? "Hier sind keine Videos und keine Musik" : o.schreibbar && !haupt.dialog ? "Dieser Ordner ist leer. Zieh Dateien hierher" : "Dieser Ordner ist leer"; color: Stil.matt }
+            Knopf { visible: !o.laedt && !o.fehler && o.schreibbar && !o.suche && !haupt.dialog; anchors.horizontalCenter: parent.horizontalCenter; text: "Dateien auswählen …"; n: "plus"; onKlick: haupt.hole(b) }
         }
     }
+    Loader { active: b.start; z: 3; anchors { left: parent.left; right: parent.right; top: kopf.bottom; bottom: parent.bottom; margins: 8 } sourceComponent: Uebersicht { haupt: b.haupt; platz: b } }
     Item {
         id: fuss
+        visible: !b.start
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 44
         readonly property var d: { b.stand; return o.gewaehlt === 1 ? o.auswahl()[0] || null : null; }

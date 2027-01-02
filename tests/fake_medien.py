@@ -205,7 +205,7 @@ def bild(key):
 def antwort(h, method, u, q, b, pool):
     """Gehört die Anfrage zu Immich oder Plex? Dann beantworten und True liefern."""
     p = u.path
-    if p == "/api/fm/immthumb" or p == "/api/fm/libthumb" or p == "/api/fm/thumb" and q.get("root") == "immich":
+    if p == "/api/fm/immthumb" or p == "/api/fm/libthumb" and not q["key"].startswith("p:") or p == "/api/fm/thumb" and q.get("root") == "immich":
         d = jpg(bild(q["key"][2:]) if "libthumb" in p else gesicht(int(q["person"][7:]) + 3) if q.get("person") else male(int((q.get("id") or "foto-5")[5:]), *((1500, 1000) if int(q.get("size") or 320) > 640 else (480, 320))))
         h.send_response(200)
         h.send_header("Content-Type", "image/jpeg")

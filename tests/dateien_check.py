@@ -22,6 +22,9 @@ for f in Path(os.environ["FILME"]).glob("Folge*"):
 (H / "Dokumente/Notizen.txt").write_text("Einkaufen\n- Brot\n- Milch\n")
 if os.environ.get("DOKUMENTE"):
     shutil.copytree(os.environ["DOKUMENTE"], H / "Dokumente", dirs_exist_ok=True)
+else:   # eigene Beispiele, damit die Prüfung auch ohne Vorlagen vollständig läuft
+    (H / "Dokumente/Bericht.docx").write_bytes(bytes(3000))
+    subprocess.run(["python3", "-c", "from PIL import Image as I; I.new('RGB', (595, 842), 'white').save('Angebot.pdf', save_all=True, append_images=[I.new('RGB', (595, 842), 'white')] * 4)"], cwd=H / "Dokumente", check=False)
 (S / "Ablage/Plan.docx").write_bytes(bytes(50000))
 (H / ".config/raidpool").mkdir(parents=True, exist_ok=True)
 (H / ".config/raidpool/settings.json").write_text(json.dumps({"token": "geheim", "local": "http://127.0.0.1:18377", "server": "Zuhause"}))

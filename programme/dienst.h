@@ -21,6 +21,7 @@ class Dienst : public QObject {
     Q_PROPERTY(bool zugleich MEMBER m_zugleich NOTIFY auftraegeNeu)
     Q_PROPERTY(QVariantList orte MEMBER m_orte NOTIFY orteNeu)
     Q_PROPERTY(QVariantList favoriten MEMBER m_favoriten NOTIFY orteNeu)
+    Q_PROPERTY(QVariantMap typen MEMBER m_typen NOTIFY orteNeu)   // selbst gewählte Ordnertypen: „Ort|Pfad“ → Typ
     Q_PROPERTY(bool ablageVoll MEMBER m_ablageVoll NOTIFY ablageNeu)
     Q_PROPERTY(QStringList geschnitten MEMBER m_schnitt NOTIFY ablageNeu)
 public:
@@ -60,4 +61,5 @@ private:
     bool m_da = false, m_fehlt = false, m_online = false, m_gekoppelt = false, m_ablageVoll = false, m_zugleich = false;
     QVariantList m_auftraege, m_verlauf, m_orte, m_favoriten;
     QStringList m_schnitt;
+    QVariantMap m_typen;
 };

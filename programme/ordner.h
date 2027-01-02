@@ -9,7 +9,7 @@
 
 #include <QJsonObject>
 
-struct Datei { QString name, pfad, art, dev, wo, id, ort, gruppe; qint64 groesse = -1, zeit = 0, erstellt = 0, zugriff = 0; bool ordner = false, versteckt = false; QJsonObject mehr; double rang = 0; };
+struct Datei { QString name, pfad, art, dev, wo, id, ort, gruppe; qint64 groesse = -1, zeit = 0, erstellt = 0, zugriff = 0; bool ordner = false, versteckt = false; QJsonObject mehr; double rang = 0; QString zu, marke; };   // zu: gehört zu dieser Datei (RAW zum Bild), marke: kurzer Hinweis dahinter
 
 class Ordner : public QAbstractListModel {
     Q_OBJECT
@@ -31,6 +31,10 @@ class Ordner : public QAbstractListModel {
     Q_PROPERTY(QString sammlung MEMBER m_sammlung WRITE setSammlung NOTIFY sammlungNeu)   // „image,video“: alles aus diesem Ordner und darunter
     Q_PROPERTY(bool tief MEMBER m_tief WRITE setTief NOTIFY sammlungNeu)   // Sammlung mit Unterordnern
     Q_PROPERTY(bool endungen MEMBER m_endungen WRITE setEndungen NOTIFY ordnungNeu)
+    Q_PROPERTY(bool nurHaupt MEMBER m_nurHaupt WRITE setNurHaupt NOTIFY ordnungNeu)   // Begleitdateien eingeklappt zeigen
+    Q_PROPERTY(QVariantMap filter MEMBER m_filter WRITE setFilter NOTIFY ordnungNeu)   // Mediatheken: {Merkmal: [Werte]}
+    Q_PROPERTY(QVariantMap lib MEMBER m_lib NOTIFY zustand)   // was der Server zu einer Mediathek sagt: Kopf, Filter, Ansicht
+    Q_PROPERTY(QString wolke MEMBER m_wolke NOTIFY zustand)   // Ordner wird mit einer Cloud abgeglichen
     Q_PROPERTY(bool verstreut READ verstreut NOTIFY zustand)   // Treffer aus mehreren Ordnern
     Q_PROPERTY(int anzahl READ rowCount NOTIFY inhaltNeu)
     Q_PROPERTY(int gewaehlt READ gewaehlt NOTIFY wahlNeu)
@@ -55,6 +59,8 @@ public:
     void setSammlung(const QString &s);
     void setEndungen(bool e);
     void setTief(bool t);
+    void setNurHaupt(bool n);
+    void setFilter(const QVariantMap &f);
     bool verstreut() const { return m_suche.size() >= 2 || !m_sammlung.isEmpty(); }
     const Datei &bei(int i) const { return m_da[i]; }
     int gewaehlt() const { return m_wahl.size(); }
@@ -69,6 +75,10 @@ public:
     Q_INVOKABLE int finde(const QString &anfang) const;   // tippen springt zum Namen
     Q_INVOKABLE QVariantMap nimm(int i) const;
     Q_INVOKABLE QVariantList auswahl() const;
+    Q_INVOKABLE QVariantList mitBegleitern() const;   // dazu alles, was eingeklappt dazugehört. Zum Kopieren, Verschieben und Löschen
+    Q_INVOKABLE QVariantList begleiter(const QString &pfad) const;
+    Q_INVOKABLE void klappe(const QString &pfad);
+    Q_INVOKABLE void ganzeGruppe(const QString &name);   // alles darin markieren, beim zweiten Mal wieder nicht
     Q_INVOKABLE QVariantList vonArt(const QString &art) const;   // alle Bilder oder Videos zum Blättern
     Q_INVOKABLE QVariantList jahre() const;   // erstes Foto je Jahr, für die Sprungleiste
     Q_INVOKABLE bool istGewaehlt(int i) const { return i >= 0 && i < m_da.size() && m_wahl.contains(m_da[i].pfad); }
@@ -86,6 +96,8 @@ private:
     void ordne();
     void gruppiere(Datei &d) const;
     void holeMehr();
+    void paare(QList<Datei> &l);
+    QVariantMap karte(const Datei &d) const;
     QString wert(const Datei &d, const QString &spalte) const;
     double zahl(const Datei &d, const QString &spalte) const;
     void wacheUeber();
@@ -94,7 +106,11 @@ private:
     QStringList m_spalten{"zeit", "groesse"};
     QHash<QString, QJsonObject> m_mehr;
     QList<int> m_koepfe;
-    bool m_ab = false, m_versteckte = false, m_laedt = false, m_schreibbar = false, m_aktiv = true, m_endungen = true, m_tief = true;
+    bool m_ab = false, m_versteckte = false, m_laedt = false, m_schreibbar = false, m_aktiv = true, m_endungen = true, m_tief = true, m_nurHaupt = false;
+    QVariantMap m_filter, m_lib;
+    QString m_wolke;
+    QSet<QString> m_klapp;
+    QHash<QString, QList<Datei>> m_dazu;
     int m_lauf = 0, m_zeiger = -1, m_anker = -1;
     QStringList m_muster;
     QList<QRegularExpression> m_regeln;

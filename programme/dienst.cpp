@@ -97,8 +97,9 @@ void Dienst::ladeOrte() {
     hole("x/orte", {}, [this](const QJsonObject &o, const QString &e) {
         if (!e.isEmpty()) return;
         const auto l = o["roots"].toArray().toVariantList(), v = o["favoriten"].toArray().toVariantList();
+        const auto t = o["typen"].toObject().toVariantMap();
         m_da = true;
-        if (l != m_orte || v != m_favoriten) { m_orte = l; m_favoriten = v; emit orteNeu(); }
+        if (l != m_orte || v != m_favoriten || t != m_typen) { m_orte = l; m_favoriten = v; m_typen = t; emit orteNeu(); }
         emit stand();
     });
 }

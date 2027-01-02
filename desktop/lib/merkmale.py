@@ -29,6 +29,36 @@ def bild(p):
         return out
 
 
+def genau(p, art):
+    """Alles, was Kamera und Datei hergeben, für die Eigenschaften einer einzelnen Datei."""
+    if art == "image":
+        from PIL import Image  # noqa: PLC0415
+        out = bild(p)
+        with Image.open(p) as im:
+            s = im.getexif().get_ifd(0x8769)
+
+        def zahl(k):
+            try:
+                return float(s[k])
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                return 0
+        t = zahl(0x829A)
+        out.update(lens=str(s.get(0xA434) or "").strip("\0 "), fnum=round(zahl(0x829D), 1), iso=s.get(0x8827) if isinstance(s.get(0x8827), int) else 0,
+                   focal=f"{zahl(0x920A):g} mm" if zahl(0x920A) else "", exposure=f"1/{round(1 / t)} s" if 0 < t < .5 else f"{t:g} s" if t else "")
+        return {k: v for k, v in out.items() if v}
+    if art not in ("video", "audio"):
+        return {}
+    out = film(p)
+    out["duration"] = out.pop("dur", None)
+    r = subprocess.run(["ffprobe", "-v", "quiet", "-of", "json", "-show_entries", "format=bit_rate:stream=codec_name,codec_type,avg_frame_rate", p], capture_output=True, text=True, timeout=20, check=False)
+    j = json.loads(r.stdout or "{}")
+    v = next((x for x in j.get("streams", []) if x.get("codec_type") == "video"), {})
+    a, _, b = str(v.get("avg_frame_rate") or "").partition("/")
+    out.update(codec=" + ".join(dict.fromkeys(str(x.get("codec_name") or "").upper() for x in j.get("streams", []) if x.get("codec_type") in ("video", "audio"))),
+               fps=round(int(a) / int(b), 2) if a.isdigit() and b.isdigit() and int(b) else 0, bitrate=int(j.get("format", {}).get("bit_rate") or 0))
+    return {k: v for k, v in out.items() if v}
+
+
 def film(p):
     r = subprocess.run(["ffprobe", "-v", "quiet", "-of", "json", "-show_entries", "format=duration:format_tags=creation_time:stream=width,height,codec_type", p], capture_output=True, text=True, timeout=20, check=False)
     j = json.loads(r.stdout or "{}")

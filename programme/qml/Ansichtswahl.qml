@@ -110,6 +110,7 @@ MouseArea {
                 }
                 Rectangle { width: parent.width; height: 1; color: Stil.linie }
                 Schalter { visible: m.foto || m.art === "medien"; t: "Mit Unterordnern"; an: haupt.tief; onKlick: haupt.tief = !haupt.tief }
+                Schalter { visible: m.art !== "medien"; t: "Begleitdateien einklappen"; an: haupt.nurHaupt; onKlick: haupt.nurHaupt = !haupt.nurHaupt }
                 Schalter { t: "Markierfelder immer zeigen"; an: haupt.haken; onKlick: haupt.haken = !haupt.haken }
                 Schalter { t: "Versteckte Dateien"; k: "Strg H"; an: haupt.versteckte; onKlick: haupt.versteckte = !haupt.versteckte }
                 Schalter { t: "Dateiendungen"; an: haupt.endungen; onKlick: haupt.endungen = !haupt.endungen }

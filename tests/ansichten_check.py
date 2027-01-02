@@ -25,6 +25,9 @@ for k in range(26):   # Testfotos mit Aufnahmedatum
     (B / ("Urlaub 2026" if k % 2 else ".")).mkdir(exist_ok=True)
     im.save(B / ("Urlaub 2026" if k % 2 else ".") / f"DJI_{k:04d}.JPG", exif=ex)
 D = H / "Dokumente"
+for _n in ("Bericht.docx", "Liste.xlsx"):   # falls keine Vorlagen mitgegeben sind
+    if not (D / _n).exists():
+        (D / _n).write_bytes(bytes(3000))
 
 
 def neu(pfad):   # anderen Ordner in einem neuen Fenster, das alte geht zu
@@ -135,7 +138,7 @@ is_("Link steht da", q("teilen.da.length") == "1")
 key("Escape")
 # ---------- Übertragungen
 subprocess.run(["fallocate", "-l", "3G", str(H / "Videos/gross.bin")], check=True)
-q("dienst.tu('x/packen', {root: 'local:videos', path: '', names: ['gross.bin'], name: 'gross.zip', format: 'zip'}); auftraege.visible = true")
+q("dienst.tu('x/packen', {root: 'local:videos', path: '', names: ['gross.bin'], name: 'gross.zip', format: 'zip'}); zeigAuftraege()")
 time.sleep(.7)
 q("dienst.tu('x/anhalten', {alle: true, an: true})")
 time.sleep(.6)

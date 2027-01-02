@@ -1,0 +1,75 @@
+"""Dateimanager, dritter Teil: Übersicht, Schnellsprung, Pfeile im Weg, Eigenschaften, Begleitdateien, Umbenennen vor Ort, Mediathek, Playlists. Aufruf wie dateien_check.py"""
+from pathlib import Path
+
+exec(Path(__file__).with_name("dateien2_check.py").read_text().split("# ---------- Ansichten")[0].replace('"LANGSAM"] = "1"', '"RAIDPOOL_X"] = "1"'))  # noqa: S102
+B = H / "Bilder/Urlaub 2026"
+(B / "Strand").mkdir()
+for i in range(3):
+    shutil.copy(B / f"DJI_00{i + 1}.JPG", B / "Strand")
+(B / "DJI_001.DNG").write_bytes(b"x" * 900000)
+(B / "DJI_001.xmp").write_text("x")
+shutil.copy(next(Path(os.environ["FILME"]).glob("Folge*.mp4")), B / "DJI_0099.MP4")
+(B / "DJI_0099.srt").write_text("1")
+is_("Bilder", geh(str(B), "Urlaub"))
+key("1", "Control_L")
+time.sleep(1)
+shot("y1_begleit")
+key("3", "Control_L")
+time.sleep(2)
+shot("y2_kacheln")
+key("1", "Control_L")
+# Umbenennen vor Ort: das Bild mit eingeklappten Begleitern
+key("Home")
+for _ in range(1):
+    key("Down")
+key("F2")
+time.sleep(.5)
+shot("y3_name")
+text("neu")
+key("Return")
+is_("Umbenennen vor Ort", soon(lambda: (B / "neu.JPG").exists()))
+is_("offene Begleiter bleiben", (B / "DJI_001.DNG").exists())
+key("z", "Control_L")
+is_("und zurück", soon(lambda: (B / "DJI_001.JPG").exists()))
+time.sleep(1)
+# Eigenschaften
+key("Return", "Alt_L")
+time.sleep(1.5)
+shot("y4_info")
+# Schnellsprung
+key("p", "Control_L")
+time.sleep(.6)
+text("dok")
+time.sleep(.8)
+shot("y5_sprung")
+key("Return")
+is_("Schnellsprung", titel("Dokumente"))
+# Übersicht
+key("p", "Control_L")
+time.sleep(.4)
+ev("global._vk.notify_keyval(imports.gi.GLib.get_monotonic_time(),imports.gi.Clutter.KEY_greater,1);global._vk.notify_keyval(imports.gi.GLib.get_monotonic_time(),imports.gi.Clutter.KEY_greater,0);1")
+time.sleep(.3)
+text("ber")
+key("Return")
+is_("Übersicht", titel("Übersicht"))
+time.sleep(1)
+shot("y6_start")
+# Mediathek
+is_("Plex", geh("rp:plex/", "Plex"))
+time.sleep(1.5)
+shot("y7_plex")
+# Medien mit Playlists
+is_("Videos", geh(str(H / "Videos"), "Videos"))
+key("6", "Control_L")
+time.sleep(1)
+shot("y8_medien")
+is_("Fotos auf dem Server", geh("rp:pool:p1/Fotos", "Fotos"))
+key("3", "Control_L")
+time.sleep(1.5)
+shot("y9_blick")
+is_("Kein Absturz", p.poll() is None)
+for q in RUN:
+    q.terminate()
+subprocess.run(["pkill", "-f", "raidpool-programm"], check=False)
+print("FEHLER:" if BAD else "alles ok", *BAD)
+raise SystemExit(bool(BAD))

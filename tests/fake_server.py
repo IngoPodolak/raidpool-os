@@ -1,4 +1,5 @@
 """Kleiner RAIDPool-Server zum Testen: dieselben Anfragen wie der echte, Dateien in einem eigenen Ordner. Aufruf: fake_server.py <Ordner> <Port>"""
+import io
 import json
 import os
 import sys
@@ -14,6 +15,8 @@ os.environ["XDG_DATA_HOME"] = os.environ["HOME"] + "/daten"
 os.environ["XDG_CACHE_HOME"] = os.environ["HOME"] + "/cache"
 sys.path.insert(0, os.environ["RPOS_CLIENT"])
 sys.path.insert(1, os.path.dirname(os.path.abspath(__file__)))
+from PIL import Image
+
 import fake_medien
 import fake_papier  # noqa: E402
 from raidpool_linux import httpd, jobs, localfs  # noqa: E402
@@ -24,6 +27,7 @@ up = lambda r: "local:" + r.split(":", 1)[1] if r and r.startswith("pool:") else
 
 
 LINKS = []
+PLAY = []
 
 
 class H(httpd.Handler):
@@ -54,7 +58,31 @@ class H(httpd.Handler):
             if "root" in b:
                 b["root"] = up(b["root"])
             if sub == "roots":
-                return self._json(200, {"roots": [{"id": "pool:p1", "name": "Pool", "kind": "pool", "mounted": True, "free": 4 * 10**12, "total": 10**13, "writable": True}, {"id": "immich", "name": "Immich", "kind": "immich", "mounted": True, "writable": False}]})
+                return self._json(200, {"roots": [{"id": "plex", "name": "Plex", "kind": "lib", "icon": "video", "mounted": True, "writable": False}, {"id": "pool:p1", "name": "Pool", "kind": "pool", "mounted": True, "free": 4 * 10**12, "total": 10**13, "writable": True}, {"id": "immich", "name": "Immich", "kind": "immich", "mounted": True, "writable": False}]})
+            if sub == "peek":
+                return self._json(200, {"peek": {x: [{"rel": f"{x}/{n}", "kind": "image"} for n in sorted(os.listdir(os.path.join(D, x))) if n.endswith("JPG")][:3] for x in b["paths"]}})
+            if sub == "playlists":
+                return self._json(200, {"playlists": PLAY})
+            if sub == "playlist":
+                PLAY.append({**b, "id": f"p{len(PLAY)}"})
+                return self._json(200, PLAY[-1])
+            if u.path == "/api/versions/list":
+                return self._json(200, {"versions": [{"t": 1767000000 + i * 86400, "size": 40000 + i, "snap": f"s{i}"} for i in range(3)]})
+            if u.path == "/api/versions/restore":
+                return self._json(200, {"ok": True})
+            if q["root"] == "plex" and sub == "list":
+                return self._json(200, {"root": "plex", "path": "", "writable": False, "items": [{"name": f"Beispielfilm {i + 1} ({2000 + i}).mkv", "dir": False, "kind": "video", "size": 4 * 10**9, "mtime": 1700000000, "thumb": f"p:{i}", "poster": True, "sub": f"{95 + i} min", "seen": i % 3 == 0,
+                                        "facets": {"genre": [["Drama", "Komödie", "Natur"][i % 3]], "seen": ["Gesehen" if i % 3 == 0 else "Offen"]}} for i in range(12)],
+                                        "lib": {"view": "tiles", "drop": True, "head": {"kind": "Filme", "title": "Filme", "meta": ["12 Titel"], "text": "Alle Filme der Sammlung"}, "facets": [{"key": "genre", "label": "Genre", "values": [["Drama", 4], ["Komödie", 4], ["Natur", 4]]}, {"key": "seen", "label": "Status", "values": [["Gesehen", 4], ["Offen", 8]]}]}})
+            if sub == "libthumb":
+                f = io.BytesIO()
+                n = int(q["key"].split(":")[1])
+                Image.new("RGB", (200, 300), ((n * 47) % 200 + 30, (n * 91) % 200 + 30, 140)).save(f, "PNG")
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(f.getvalue())))
+                self.end_headers()
+                return self.wfile.write(f.getvalue())
             if sub == "jobs":
                 return self._json(200, {"jobs": [j for j in jobs.snapshot()]})
             if sub == "trash":
