@@ -242,6 +242,7 @@ export class Schreibtisch {
             return;
         this._text = tag;
         const m = Main.layoutManager.primaryMonitor, k = this._k ?? 1, [x, y, w, h] = this._d.datum;
+        this._datum.set_size(-1, -1);   // sonst meldet GNOME die zuletzt gesetzte Breite zurück, und ein längerer Tag wird abgeschnitten
         this._datum.text = tag;
         this._datum.ensure_style();
         const [, b] = this._datum.get_preferred_width(-1), [, H] = this._datum.get_preferred_height(-1);

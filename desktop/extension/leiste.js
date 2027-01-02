@@ -22,7 +22,7 @@ const B = 58, GAP = 12, PAD = 13, HIGH = 84, LOW = 16, UP = 34, REACH = 176, SID
 const css = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${(c[3] ?? 1) * a})`;
 
 /** Bereiche der Startseite, die eigene Programme sind */
-const NATIV = {files: "raidpool-dateien.desktop", photos: "raidpool-fotos.desktop", media: "raidpool-medien.desktop", market: "raidpool-markt.desktop", machines: "raidpool-maschinen.desktop", settings: "raidpool-einstellungen.desktop", youtube: "raidpool-youtube.desktop", cal: "raidpool-kalender.desktop", mail: "raidpool-mail.desktop", office: "raidpool-papiere.desktop"};
+const NATIV = {files: "raidpool-dateien.desktop", photos: "raidpool-fotos.desktop", media: "raidpool-medien.desktop", market: "raidpool-markt.desktop", machines: "raidpool-maschinen.desktop", settings: "raidpool-einstellungen.desktop", youtube: "raidpool-youtube.desktop", cal: "raidpool-kalender.desktop", mail: "raidpool-mail.desktop", office: "raidpool-papiere.desktop", storage: "raidpool-speicher.desktop", load: "raidpool-auslastung.desktop", backup: "raidpool-sicherung.desktop"};
 
 export class Leiste {
     constructor(shell) {

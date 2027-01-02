@@ -24,6 +24,16 @@ if os.environ.get("KAL"):
     sys.path.insert(0, str(Path(__file__).parent))
     import fake_kal
     fake_kal.faelsche(o.Kalender)
+if os.environ.get("WERK"):   # angemeldet bei einem nachgestellten Server
+    sys.path.insert(0, str(Path(__file__).parent))
+    import fake_werk
+    fake_werk.faelsche(o.Werk, o.OsStart)
+    _gehe = o.Werk.gehe
+
+    async def gehe(self, q, was):
+        q["mit"] = {**q["mit"], "refresh": "x"}
+        return await _gehe(self, q, was)
+    o.Werk.gehe = gehe
 if os.environ.get("MAIL"):   # angemeldet bei einem nachgestellten Gmail, siehe fake_gmail.py
     _user = o.server.Tube.user
 

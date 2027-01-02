@@ -39,6 +39,7 @@ import claude  # noqa: E402
 import geraete  # noqa: E402
 from kalender import Kalender  # noqa: E402
 from post import Post  # noqa: E402
+from werk import Werk  # noqa: E402
 import kleid  # noqa: E402
 from nebenan import Nebenan  # noqa: E402
 import schnell  # noqa: E402
@@ -326,6 +327,7 @@ class OsStart(server.Start):
         self.desk, self.store, self.pc = Desk(), Store(), Pc()
         self.asked, self.stand, self.allein = False, {"rev": 0}, {"tube": "nur-hier", "boss": True}
         self.kal = Kalender(self, HOME / "kalender.json", (server.Gone,))
+        self.werk = Werk(self, HOME / "werk.json", (server.Gone,))
         self.post = Post(self, HOME / "mail", (server.Gone,))
         self.version = built()
         key = HOME / "key"
@@ -408,6 +410,8 @@ class OsStart(server.Start):
         f = {"tube": T.save if q.method == "POST" else T.page, "tube/seen": T.seen, "tube/list": T.list, "tube/form": T.form, "tube/spots": T.spots, "tube/queue": T.queue, "tube/talk": T.talk, "google": T.info, "google/login": T.login, "kal": self.kal.tu if q.method == "POST" else self.kal.zeige}.get(path)
         if path == "mail" or path.startswith("mail/"):
             f = lambda q: self.post.gehe(q, path[5:])  # noqa: E731
+        if path == "werk" or path.startswith("werk/"):
+            f = lambda q: self.werk.gehe(q, path[5:])  # noqa: E731
         if not f:
             raise web.HTTPNotFound()
         s = next((s for i, s in reversed(list(self.sessions.live.items())) if i in self.sessions.all), None)

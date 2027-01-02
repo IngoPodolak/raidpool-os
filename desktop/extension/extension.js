@@ -24,7 +24,8 @@ const START = "raidpool-start", BAR = 116, STORE = GLib.build_filenamev([GLib.ge
 const NATIV = {"raidpool-dateien": {key: "files", nativ: true}, "raidpool-dokumente": {key: "dokumente", nativ: true}, "raidpool-wahl": {key: "wahl", nativ: true},
     "raidpool-fotos": {key: "photos", nativ: true}, "raidpool-medien": {key: "media", nativ: true},
     "raidpool-markt": {key: "market", nativ: true}, "raidpool-maschinen": {key: "machines", nativ: true}, "raidpool-einstellungen": {key: "settings", nativ: true}, "raidpool-youtube": {key: "youtube", nativ: true},
-    "raidpool-kalender": {key: "cal", nativ: true}, "raidpool-mail": {key: "mail", nativ: true}, "raidpool-papiere": {key: "office", nativ: true}};
+    "raidpool-kalender": {key: "cal", nativ: true}, "raidpool-mail": {key: "mail", nativ: true}, "raidpool-papiere": {key: "office", nativ: true},
+    "raidpool-speicher": {key: "storage", nativ: true}, "raidpool-auslastung": {key: "load", nativ: true}, "raidpool-sicherung": {key: "backup", nativ: true}};
 const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="List"><arg type="s" direction="out"/></method>
 <method name="Activate"><arg type="t" direction="in"/></method>
