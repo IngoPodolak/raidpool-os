@@ -16,6 +16,7 @@ import {Apps, Merk} from "./apps.js";
 import {Menue, Schnell} from "./tafel.js";
 import {Suche} from "./schreibtisch.js";
 import {Vorschau} from "./vorschau.js";
+import {Zaehler} from "./zaehler.js";
 import {FORM} from "./zeichen.js";
 
 const B = 58, GAP = 12, PAD = 13, HIGH = 84, LOW = 16, UP = 34, REACH = 176, SIDE = 90, OVER = 110, SMALL = .68, MORE = "+mehr";
@@ -74,6 +75,11 @@ export class Leiste {
         this.avatar = new Avatar(() => this._safe(() => this._status()));
         this._on(global.display, "window-created", (_d, w) => this._near(w));
         this.quad = new Quadcast(() => this._safe(() => this._status()));
+        this.zahl = new Zaehler(() => this._safe(() => {
+            for (const r of this._row)
+                r.hr || this._count(r);
+            this._shown && this._draw();
+        }));
         this._tick = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             this._safe(() => this._status());
             return GLib.SOURCE_CONTINUE;
@@ -84,7 +90,7 @@ export class Leiste {
         this._dead = true;
         this._panel?.close(true);
         this.unpeek(true);
-        for (const x of [this.sys, this.avatar, this.quad, this.merk]) {   // ein Fehler hier darf die Leiste nicht halb stehen lassen
+        for (const x of [this.sys, this.avatar, this.quad, this.zahl, this.merk]) {   // ein Fehler hier darf die Leiste nicht halb stehen lassen
             try {
                 x.destroy();
             } catch (e) {
@@ -162,8 +168,10 @@ export class Leiste {
                 this.shop = d.shop;
             if (d.apps || d.more || d.found || d.shop)
                 return this._panel?.refresh?.();
-            if (d.menu)
-                return this._open(new Menue(this, this._items.get(d.menu.key)?.a ?? this._hot, d.menu.l));
+            if (d.menu) {
+                const i = this._items.get(d.menu.key);
+                return this._open(new Menue(this, i?.a ?? this._hot, [...d.menu.l, ...this.zahl.menu(i?.e.app)]));
+            }
             if (!d.l)
                 return;
             this._scale = k;
@@ -367,9 +375,15 @@ export class Leiste {
             i.a.ease({x, duration: 230, mode: Clutter.AnimationMode.EASE_OUT_QUINT});
         else
             i.a.x = x;
-        i.num.visible = !!e.n;
-        if (e.n) {
-            i.num.text = e.n;
+        this._count(i);
+    }
+
+    // Die Zahl am Symbol kommt von der Startseite oder vom Programm selbst
+    _count(i) {
+        const k = this._k, n = i.e.n || this.zahl.text(i.e.app);
+        i.num.visible = !!n && i.a.visible && i !== this._hand?.i;
+        if (n) {
+            i.num.text = String(n);
             i.num.style = `background-color: #e5484d; color: #fff; font-family: Roboto, sans-serif; font-size: ${12 * k}px; font-weight: 700; padding: ${3 * k}px ${6 * k}px; border-radius: ${11 * k}px; min-width: ${9 * k}px; text-align: center;`;
         }
     }
