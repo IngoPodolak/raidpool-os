@@ -7,6 +7,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+if __name__ == "__main__" and "webkit" not in sys.argv:   # am liebsten über Chrome, dort läuft YouTube am zuverlässigsten
+    import bildchrome
+    if bildchrome.lauf(sys.argv[1]):
+        sys.exit()
 import view  # noqa: E402  (stellt auch die Videoausgabe ein)
 from gi.repository import Gdk, Gio, GLib, Gtk, Soup, WebKit2  # noqa: E402
 
@@ -96,7 +100,7 @@ class Bild:
         if "klick" in d:
             self.klick(bool(d["klick"]))
         if "konto" in d:
-            return {"stand": self.stand, "anmelden": self.anmelden, "abmelden": self.abmelden}[d["konto"]]()
+            return {"stand": self.stand, "anmelden": self.anmelden, "abmelden": self.abmelden, "verlauf": lambda: raus({"auf": "https://www.youtube.com/feed/history"})}[d["konto"]]()
         if not self.da:
             return self.vor.append(d)
         return self.js(d)

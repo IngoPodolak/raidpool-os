@@ -252,6 +252,7 @@ Programm {
                     Abschnitt { visible: !!w.d && (w.d.items || []).length > 0; t: w.blick.q ? "Suche nach „" + w.blick.q + "“" : w.blick.n || (w.punkte.find(p => p.id === w.blick.p) || {}).t || ""
                         Row { anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 } spacing: 8
                             Knopf { visible: w.blick.p === "list" || w.blick.p === "liked"; hoch: 34; n: "playlist-plus"; text: "Alle in die Warteschlange"; onKlick: b.reihe(w.d.items.map(w.film), false) }
+                            Knopf { visible: w.blick.p === "hist" && !w.blick.q; hoch: 34; n: "youtube"; text: "Verlauf bei YouTube"; onKlick: tube.konto ? tube.verlauf() : w.premium() }
                             Knopf { visible: w.blick.p === "hist" && !w.blick.q; hoch: 34; n: "trash-can-outline"; text: "Verlauf löschen"; onKlick: w.frage.frage({t: "Verlauf löschen?", s: "Gelöscht wird nur der Verlauf hier, nicht der bei YouTube.", ja: "Löschen", rot: true, f: () => dienst.tu("os/mit/tube/seen", {clear: true}, () => w.lade())}) } } }
                     Wand { visible: !!w.d && !w.d.parts; l: w.d && !w.d.parts && !w.d.lists ? w.d.items || [] : [] }
                     Hinweis { visible: !!w.d && w.d.key !== false && !w.d.login && !w.d.parts && !w.d.lists && !(w.d.items || []).length && w.blick.p !== "queue"; n: "magnify"; t: "Hier ist noch nichts" }

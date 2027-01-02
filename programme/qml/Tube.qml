@@ -102,8 +102,9 @@ Item {
     function halt() { quelle = ""; wahl = false; nb.sende({halt: 1}); melde(); }
     function guetewahl(an) { wahl = an; neu(); schau(); }
     function anmelden() { nb.sende({konto: "anmelden"}); }
+    function verlauf() { nb.sende({konto: "verlauf"}); }
     function abmelden() { nb.sende({konto: "abmelden"}); }
-    function melde() { const o = loch.mapToItem(null, 0, 0, loch.width, loch.height); nb.lage(Window.window, o, !!quelle && visible); durch(); }
+    function melde() { const o = loch.mapToItem(null, 0, 0, loch.width, loch.height); nb.lage(Window.window, o, !!quelle && visible); nb.sende({masse: [Math.ceil(o.width), Math.ceil(o.height)]}); durch(); }
     function durch() { const an = seltsam || wahl, o = loch.mapToItem(null, 0, 0, loch.width, loch.height); nb.sende({klick: an}); nb.durchlass(Window.window, an && quelle ? Qt.rect(o.x, o.y + 62, o.width, Math.max(0, o.height - (wahl ? 62 : 150))) : Qt.rect(0, 0, 0, 0)); }
     function frei() { nb.sende({frei: seltsam || wahl || cc !== "off" && s === 1}); }
     function schau() {
