@@ -49,6 +49,8 @@ Item {
     property bool gezielt: false
     property int stufe: 0                           // wie oft schon nachgeholfen wurde
     property real seit: 0
+    property real klick: 0                          // fürs Protokoll: wie lange dauert der Start?
+    property real helferDa: 0
     function jetzt() { return Date.now(); }
     function tu() { nb.sende({tu: [Array.prototype.slice.call(arguments)]}); }
     function setz(k, v) { if (f[k] === v) return; rein = true; f[k] = v; rein = false; }
@@ -69,7 +71,7 @@ Item {
         rein = true;
         pause = false; dauer = 0; pos = Math.max(0, ab || 0); guete = ""; titel = von = ""; live = false;
         rein = false;
-        quelle = v; stufe = 0;
+        quelle = v; stufe = 0; klick = jetzt();
         starte(false);
         dienst.frage("os/mit/tube/form", {v: v}, (r, e) => { if (!e && r.r && quelle === v) nb.sende({r: r.r}); });
         melde();
@@ -108,19 +110,20 @@ Item {
     function durch() { const an = seltsam || wahl, o = loch.mapToItem(null, 0, 0, loch.width, loch.height); nb.sende({klick: an}); nb.durchlass(Window.window, an && quelle ? Qt.rect(o.x, o.y + 62, o.width, Math.max(0, o.height - (wahl ? 62 : 150))) : Qt.rect(0, 0, 0, 0)); }
     function frei() { nb.sende({frei: seltsam || wahl || cc !== "off" && s === 1}); }
     function schau() {
-        const n = jetzt(), x = !quelle || wahl ? false : s === 0 || s === 2 ? false : s === 1 ? n - mv > 2500 : s === 3 ? gesehen ? n - mv > 20000 : stufe >= 4 : stufe >= 4;
+        const n = jetzt(), x = !quelle || wahl ? false : s === 0 || s === 2 ? false : s === 1 ? n - mv > 2500 : s === 3 ? gesehen ? n - mv > 20000 : stufe >= 4
+            : stufe >= 4 || !gesehen && (s === -1 || s === 5) && n - t0 > (konto ? 2500 : 1200);   // der Player ist da, spielt aber noch nicht: meist Werbung oder eine Rückfrage. Das zeigen, statt Ladepunkte
         if (x !== seltsam) { seltsam = x; if (x) wartet = false; frei(); durch(); }
     }
     onRundChanged: nb.sende({ecke: rund ? 18 : 0})
     onVisibleChanged: melde()
-    Timer { interval: 500; repeat: true; running: !!f.quelle; onTriggered: { f.helfe(); f.schau(); } }
+    Timer { interval: 300; repeat: true; running: !!f.quelle; onTriggered: { f.helfe(); f.schau(); } }
     Nebenbild {
         id: nb
         onKam: d => {
             if (d.konto !== undefined) { const war = f.konto; f.konto = d.konto; if (d.neu) { f.angemeldet(); f.neu(); } return; }
             if (d.auf) return f.oeffne(d.auf);
             if (d.weg) return f.neu();
-            if (d.da) { nb.sende({ecke: f.rund ? 18 : 0}); return f.melde(); }
+            if (d.da) { f.helferDa = f.jetzt(); nb.sende({ecke: f.rund ? 18 : 0}); return f.melde(); }
             if (d.v !== f.quelle) return;
             if (d.direkt) { f.ziel = 0; f.laut(); return; }   // der Player war schon da und beginnt gleich an der richtigen Stelle
             if (d.fehler !== undefined) { f.wartet = false; f.gesperrt(d.fehler); return f.fehler(d.fehler === 100 ? "Dieses Video gibt es nicht mehr" : d.fehler === 101 || d.fehler === 150 ? "Dieses Video darf nur bei YouTube selbst laufen" : "YouTube spielt dieses Video gerade nicht ab"); }
@@ -132,7 +135,7 @@ Item {
             if (f.ziel && f.dauer && f.ziel > f.dauer - 5) f.ziel = 0;
             if (f.ziel && f.gezielt && (d.s === undefined ? f.s : d.s) === 1 && d.t !== undefined && d.t > f.ziel - 2) { f.ziel = 0; f.seit = n; f.laut(); }
             if (d.t !== undefined && f.ziel) f.mv = n;
-            if (d.t !== undefined && !f.ziel) { if (Math.abs(d.t - f.pos) > .05) f.mv = n; if (n > f.halte) f.setz("pos", d.t); if ((d.s === undefined ? f.s : d.s) === 1 && d.t > 0) { f.gesehen = true; f.bereit = true; } }
+            if (d.t !== undefined && !f.ziel) { if (Math.abs(d.t - f.pos) > .05) f.mv = n; if (n > f.halte) f.setz("pos", d.t); if ((d.s === undefined ? f.s : d.s) === 1 && d.t > 0) { if (!f.gesehen) console.warn("YouTube-Start:", n - f.klick, "ms bis zum Bild, Helfer bereit", f.helferDa ? f.helferDa - f.klick : "nie", "ms, Stufe", f.stufe, "Konto", f.konto); f.gesehen = true; f.bereit = true; } }
             if (d.s === undefined || d.s === f.s) return f.schau();
             f.s = d.s; f.mv = n;
             f.wartet = d.s === 3 || d.s < 0;
