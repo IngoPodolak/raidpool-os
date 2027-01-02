@@ -3,6 +3,7 @@ import Clutter from "gi://Clutter";
 import Cogl from "gi://Cogl";
 import GLib from "gi://GLib";
 import GObject from "gi://GObject";
+import Graphene from "gi://Graphene";
 import Shell from "gi://Shell";
 import St from "gi://St";
 
@@ -98,6 +99,27 @@ export function shadow(a, x, y, w, h, r, down, blur, dark) {
     });
 }
 
+/** Abbild, von dem nur ein Stück zu sehen ist. Ohne diese Angabe hält GNOME bei jeder Änderung des Vorbilds das ganze Abbild für neu und zeichnet den
+    Bildschirm in voller Größe, bei einem Video in einem großen Fenster also mit jedem Bild. */
+export const Stueck = GObject.registerClass(class RaidpoolStueck extends Clutter.Clone {
+    nur(x, y, w, h) {
+        const s = this._s;
+        if (s && s[0] === x && s[1] === y && s[2] === w && s[3] === h)
+            return;
+        this._s = [x, y, w, h];
+        this.queue_relayout();
+    }
+
+    vfunc_get_paint_volume(v) {
+        if (!this._s)
+            return super.vfunc_get_paint_volume(v);
+        v.set_origin(new Graphene.Point3D({x: this._s[0], y: this._s[1], z: 0}));
+        v.set_width(Math.max(1, this._s[2]));
+        v.set_height(Math.max(1, this._s[3]));
+        return true;
+    }
+});
+
 /* Was hinter dem Glas liegt, wird nur neu weichgezeichnet, wenn sich genau dort etwas ändert. Meist ist das allein der Schreibtisch. Alle Fenster
    kommen erst dazu, wenn wirklich eines dahinter liegt: Ein Abbild der ganzen Gruppe würde sonst bei jedem Bild eines Videos irgendwo neu gerechnet. */
 const live = new Set();
@@ -115,7 +137,7 @@ export const Glas = GObject.registerClass(class RaidpoolGlas extends St.Widget {
         this._in = new St.Widget({reactive: false, clip_to_allocation: true});
         this._in.set_pivot_point(0, 0);
         this._inside = inside;
-        this._all = new Clutter.Clone({visible: !inside});
+        this._all = new Stueck({visible: !inside});
         this._soft = new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR, radius: 40, brightness: 1});
         this._in.add_child(this._all);
         this._more = [];
@@ -155,6 +177,7 @@ export const Glas = GObject.registerClass(class RaidpoolGlas extends St.Widget {
     _put(c, x, y) {
         const n = this._n;
         c.set({scale_x: 1 / n, scale_y: 1 / n, x: (this._m + x) / n, y: (this._m + y) / n});
+        c.nur(-this._m - x, -this._m - y, this._size[0] + 2 * this._m, this._size[1] + 2 * this._m);
     }
 
     /** Liegt ein Fenster dahinter? Dann alle abbilden, sonst nur den Schreibtisch. */
@@ -171,7 +194,7 @@ export const Glas = GObject.registerClass(class RaidpoolGlas extends St.Widget {
             this._more.pop().destroy();
         list.forEach(([a, ax, ay], i) => {
             const c = this._more[i] ??= (() => {
-                const n = new Clutter.Clone();
+                const n = new Stueck();
                 this._in.add_child(n);
                 return n;
             })();

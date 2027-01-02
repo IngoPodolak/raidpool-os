@@ -46,6 +46,15 @@ def read(p):
         return ""
 
 
+def takt():
+    """Was bestimmt, ob Videos flüssig laufen: Bildrate je Bildschirm, Energieprofil, Netzteil und was die Grafik selbst entschlüsselt."""
+    d = out("gdbus", "call", "--session", "-d", "org.gnome.Mutter.DisplayConfig", "-o", "/org/gnome/Mutter/DisplayConfig", "-m", "org.gnome.Mutter.DisplayConfig.GetCurrentState")
+    jetzt = re.findall(r"\('(\d+x\d+@[\d.]+[^']*)', \d+, \d+, [\d.]+, [\d.]+, \[[^]]*\], \{[^}]*'is-current': <true>", d)
+    netz = [read(p / "online") for p in sorted(Path("/sys/class/power_supply").glob("*")) if (p / "online").exists()]
+    va = sorted({x.split(":")[0].strip() for x in out("vainfo").split("\n") if "VLD" in x})
+    return f"Bildrate: {', '.join(jetzt) or '?'}\nProfil: {out('powerprofilesctl', 'get').strip()}\nNetzteil: {'ja' if '1' in netz else 'nein'}\nEntschlüsselt: {' '.join(va) or '?'}\nChrome: {out('google-chrome-stable', '--version').strip()}"
+
+
 def device():
     dmi, part = Path("/sys/class/dmi/id"), lambda t, x: f"## {t}\n{x or 'nichts gefunden'}"
     cams = "\n".join(f"{p.name}: {read(p / 'name')}" for p in sorted(Path("/sys/class/video4linux").glob("*")))
@@ -55,7 +64,7 @@ def device():
         part("Laptop", f"{read(dmi / 'sys_vendor')} {read(dmi / 'product_name')}, BIOS {read(dmi / 'bios_version')}"), part("Prozessor", cpu and cpu[1]), part("Speicher", out("free", "-h")),
         part("Versionen", f"RAIDPool OS {read(HERE.parent / 'version')}, Kernel {os.uname().release}\n" + out("dpkg-query", "-W", "-f", "${Package} ${Version}\\n", "gnome-shell", "mutter-common", "libwebkit2gtk-4.1-0", "fprintd", "libfprint-2-2")),
         part("USB", out("lsusb")), part("Kameras", cams), part("Fingerabdruck", out("gdbus", "call", "--system", "-d", "net.reactivated.Fprint", "-o", "/net/reactivated/Fprint/Manager", "-m", "net.reactivated.Fprint.Manager.GetDevices")),
-        part("Bildschirme", f"Sitzung: {os.environ.get('XDG_SESSION_TYPE', '?')}, Treiber: " + " ".join(sorted({x.split()[-1] for x in pci.split("\n") if "Kernel driver in use" in x and re.search(r"i915|xe$|amdgpu|nvidia|nouveau", x)})) + "\n" + out("gdbus", "call", "--session", "-d", "org.gnome.Mutter.DisplayConfig", "-o", "/org/gnome/Mutter/DisplayConfig", "-m", "org.gnome.Mutter.DisplayConfig.GetCurrentState")[-1500:]), part("Laufwerke", out("df", "-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs")), part("Fehlgeschlagene Dienste", out("systemctl", "--failed", "--no-legend", "--plain") + "\n" + out("systemctl", "--user", "--failed", "--no-legend", "--plain")),
+        part("Bildschirme", f"Sitzung: {os.environ.get('XDG_SESSION_TYPE', '?')}, Treiber: " + " ".join(sorted({x.split()[-1] for x in pci.split("\n") if "Kernel driver in use" in x and re.search(r"i915|xe$|amdgpu|nvidia|nouveau", x)})) + "\n" + out("gdbus", "call", "--session", "-d", "org.gnome.Mutter.DisplayConfig", "-o", "/org/gnome/Mutter/DisplayConfig", "-m", "org.gnome.Mutter.DisplayConfig.GetCurrentState")[-1500:]), part("Takt", takt()), part("Laufwerke", out("df", "-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs")), part("Fehlgeschlagene Dienste", out("systemctl", "--failed", "--no-legend", "--plain") + "\n" + out("systemctl", "--user", "--failed", "--no-legend", "--plain")),
         part("PCI", pci)])
 
 

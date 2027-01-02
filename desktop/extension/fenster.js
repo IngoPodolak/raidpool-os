@@ -10,7 +10,7 @@ import Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import {behind, Glas, shadow} from "./glas.js";
+import {behind, Glas, shadow, Stueck} from "./glas.js";
 
 const MAX = 20, TILER = /tiling|tilingshell|gtile/i;
 const KEYS = {"<Super>Left": "left", "<Super>Right": "right", "<Super>Up": "up", "<Super>Down": "down"};
@@ -139,7 +139,7 @@ export class Fenster {
         this._watch = new Map();
         this._keys = new Map();
         this._skins = new Map();
-        this._panes = new Map();   // eigene Fenster -> {glass, shade}
+        this._panes = new Map();   // Fenster mit Glas -> {glass, shade, teile}. Bei Browsern dazu bild: der durchsichtige Kopf, der über dem Fenster liegt
         // Eigene Fenster wachsen aus ihrem Symbol, die übliche Bewegung von GNOME entfällt dafür
         const wm = Main.wm, own = w => this._shell.own(w), was = this._was = wm._shouldAnimateActor;
         wm._shouldAnimateActor = function (a, types) {
@@ -399,7 +399,7 @@ export class Fenster {
             return;
         this._dress(w, 400);
         const pane = this._panes.get(w);
-        for (const p of pane ? [pane.glass, pane.shade] : []) {   // Glas und Schatten machen dieselbe Bewegung
+        for (const p of pane?.teile ?? []) {   // Glas und Schatten machen dieselbe Bewegung
             p.remove_all_transitions();
             p.set_pivot_point(0, 0);
             const e = p === pane.glass ? 2 : 0;   // das Glas steht ringsum 2 Punkte über
@@ -493,7 +493,7 @@ export class Fenster {
             this.add(w);
             this._pane(w);
             const p = this._panes.get(w), soft = St.Settings.get().enable_animations && s;
-            for (const q of p ? [a, p.glass, p.shade] : [a]) {
+            for (const q of [a, ...p?.teile ?? []]) {
                 const e = q === p?.glass ? 2 : 0;
                 q.remove_all_transitions();
                 q.set_pivot_point(0, 0);
@@ -516,8 +516,8 @@ export class Fenster {
     _unpane(w) {
         const p = this._panes.get(w);
         this._panes.delete(w);
-        p?.glass.destroy();
-        p?.shade.destroy();
+        for (const q of p?.teile ?? [])
+            q.destroy();
     }
 
     _pane(w) {
@@ -526,8 +526,17 @@ export class Fenster {
         if (w.window_type !== Meta.WindowType.NORMAL && !this._shell.own(w) || !this._glasig(w) || w.minimized || w.is_fullscreen() || !a?.get_parent())
             return;
         const p = {glass: new Glas(true), shade: new St.Widget({reactive: false}), kopf: this._glasig(w) === "kopf"};
+        p.teile = [p.glass, p.shade];
+        if (p.kopf) {   // nur der Kopf wird durchsichtig gerechnet. Läge die Wirkung auf dem Fenster, müsste es bei jedem Bild eines Videos ganz neu entstehen
+            p.bild = new St.Widget({reactive: false, clip_to_allocation: true});
+            p.ab = new Stueck();
+            p.klar = new Klar();
+            p.bild.add_child(p.ab);
+            p.bild.add_effect(p.klar);
+            p.teile.push(p.bild);
+        }
         this._panes.set(w, p);
-        for (const x of [p.shade, p.glass]) {
+        for (const x of p.teile) {
             a.get_parent().add_child(x);
             x.opacity = 0;
             x.ease({opacity: 255, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
@@ -548,17 +557,17 @@ export class Fenster {
         const p = low ? old : this._panes.get(w), a = w.get_compositor_private();
         if (low) {   // genau der Bewegung folgen, die GNOME dem Fenster gibt
             const x0 = a.x, y0 = a.y, ids = [], go = () => {
-                for (const q of [p.glass, p.shade]) {
+                for (const q of p.teile) {
                     const e = q === p.glass ? 2 : 0;
                     q.set({scale_x: a.scale_x, scale_y: a.scale_y, translation_x: a.x - x0 + a.translation_x - e * a.scale_x, translation_y: a.y - y0 + a.translation_y - e * a.scale_y, opacity: a.opacity});
                 }
             }, end = () => {
                 for (const id of ids.splice(0))
                     a.disconnect(id);
-                p.glass.destroy();
-                p.shade.destroy();
+                for (const q of p.teile)
+                    q.destroy();
             };
-            for (const q of [p.glass, p.shade]) {
+            for (const q of p.teile) {
                 q.remove_all_transitions();
                 q.set_pivot_point(0, 0);
             }
@@ -567,7 +576,7 @@ export class Fenster {
             ids.push(a.connect("hide", end), a.connect("destroy", end));
             return;
         }
-        for (const q of p ? [p.glass, p.shade] : []) {
+        for (const q of p?.teile ?? []) {
             const e = q === p.glass ? 2 : 0;
             q.remove_all_transitions();
             q.set_pivot_point(0, 0);
@@ -582,26 +591,40 @@ export class Fenster {
             return;
         const start = this._shell.actor(), all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), look = {...L, tint: [0, 0, 0, 0], rim: 0, edge: 0, holes: true};
         for (const [w, p] of this._panes) {
-            const a = w.get_compositor_private(), f = w.get_frame_rect(), r = Math.round(this._r), h = p.kopf ? Math.min(f.height, this._high() + r) : f.height;
+            const a = w.get_compositor_private(), f = w.get_frame_rect(), r = Math.round(this._r), h = p.kopf ? Math.round(Math.min(f.height, this._high())) : f.height;
             if (!a?.get_parent() || !start || !f.width)
                 continue;
             const parent = a.get_parent();
-            parent.set_child_below_sibling(p.glass, this._shell.bilder?.von(w) ?? a);   // ein Videobild gehört zum Fenster, das Glas kommt darunter
-            parent.set_child_below_sibling(p.shade, p.glass);
+            if (p.kopf) {
+                const s = a.get_first_child(), b = w.get_buffer_rect(), k = this._skins.get(w);
+                parent.set_child_above_sibling(p.glass, a);
+                parent.set_child_above_sibling(p.bild, p.glass);
+                if (p.ab.source !== s)
+                    p.ab.source = s;
+                p.bild.set({x: f.x, y: f.y, width: f.width, height: h});
+                p.ab.set({x: b.x - f.x, y: b.y - f.y});
+                p.ab.nur(f.x - b.x, f.y - b.y, f.width, h);
+                p.klar.set([f.width, h], [0, 0, f.width, h], h, this._px, k?.knoepfe?.length, k?.hell);
+                p.bild.visible = L.blur > 0 && !this._cuts.get(w)?.cut;
+                if (k)
+                    this._above(w, k);
+            } else
+                parent.set_child_below_sibling(p.glass, this._shell.bilder?.von(w) ?? a);   // ein Videobild gehört zum Fenster, das Glas kommt darunter
+            parent.set_child_below_sibling(p.shade, p.kopf ? a : p.glass);
             if (this._shell.own(w))   // andere Programme bringen ihren Schatten selbst mit
                 shadow(p.shade, f.x, f.y, f.width, f.height, r, 18 * this._px, 55 * this._px, .42);
-            p.glass.visible = L.blur > 0;
+            p.glass.visible = L.blur > 0 && !(p.kopf && this._cuts.get(w)?.cut);
             if (!p.glass.visible)
                 continue;
             p.glass.set_position(f.x, f.y);
-            p.glass.lay(f.x, f.y, f.width, h, look, this._px);
+            p.glass.lay(f.x, f.y, f.width, p.kopf ? h - 2 : h, look, this._px);   // es steht ringsum 2 Punkte über
             const [sx, sy] = start.get_transformed_position(), under = all.slice(0, Math.max(0, all.indexOf(w))).filter(q => {
                 const b = q.get_frame_rect();
                 return b.x < f.x + f.width && b.x + b.width > f.x && b.y < f.y + h && b.y + b.height > f.y;
             }).map(q => [q.get_compositor_private()?.get_first_child(), q.get_buffer_rect()]).filter(([x]) => x).map(([x, b]) => [x, b.x, b.y]);
             const tisch = this._shell.tisch?.da ? [[this._shell.tisch.layer, 0, 0]] : [];   // Uhr und Suche scheinen durch das Glas wie der Hintergrund
             p.glass.scene([[start, sx, sy], ...tisch, ...under], f.x, f.y);
-            p.glass.form([0, 0, f.width, h], r);
+            p.glass.form([0, 0, f.width, p.kopf ? h + 2 * r : h], p.kopf && this._skins.get(w)?.box ? 0 : r);   // dort runden die Ecken darüber ab, sonst blitzte der Browser am Bogen durch
             p.shade.visible = !this._cuts.get(w)?.cut;   // sonst läge der Schatten auch über dem, was durch das Loch zu sehen ist
             const over = this._cuts.get(w)?.cut ? this._cuts.get(w).over : null;
             if (over && !p.holes)
@@ -623,7 +646,6 @@ export class Fenster {
             GLib.source_remove(k.wait);
         k.box?.destroy();
         w.get_compositor_private()?.remove_effect_by_name("raidpoolform");
-        w.get_compositor_private()?.remove_effect_by_name("raidpoolklar");
         this._skins.delete(w);
     }
 
@@ -688,7 +710,7 @@ export class Fenster {
         k.box.add_child(k.rim);
         // Eigene Fenster sind schon rund und durchsichtig, dort gehört der Schatten in die Ecke
         k.ends = (this._shell.own(w) ? [] : [[0, 0], [1, 0], [0, 1], [1, 1]]).map(([x, y]) => {
-            const c = new St.Widget({reactive: false, clip_to_allocation: true, width: r, height: r}), g = new Clutter.Clone({source: s}), e = new Round();
+            const c = new St.Widget({reactive: false, clip_to_allocation: true, width: r, height: r}), g = new Stueck({source: s}), e = new Round();
             c.add_child(g);
             c.add_effect(e);
             e.set(r, 1 - x, 1 - y);
@@ -697,7 +719,6 @@ export class Fenster {
         });
         if (this._tabs(w) && this._glasig(w)) {
             const ink = this._shell.look.ink ?? [255, 255, 255, 1], d = Math.round(26 * this._px);
-            a.add_effect_with_name("raidpoolklar", k.klar = new Klar());
             k.hell = ink[0] < 128;
             k.knoepfe = [["minus", () => w.minimize()], ["auf", () => w.get_maximized() ? w.unmaximize(Meta.MaximizeFlags.BOTH) : w.maximize(Meta.MaximizeFlags.BOTH)], ["zu", () => w.delete(global.get_current_time())]].map(([art, f]) => knopf(art, d, ink, f));
             for (const b of k.knoepfe)
@@ -706,12 +727,14 @@ export class Fenster {
         a.get_parent().add_child(k.box);
         this._above(w, k);
         this._fit(w);
+        if (k.knoepfe)
+            this.panes();
     }
 
     _above(w, k) {
         const a = w.get_compositor_private();
         if (k.box && a?.get_parent() === k.box.get_parent())
-            k.box.get_parent().set_child_above_sibling(k.box, this._cuts.get(w)?.box ?? a);
+            k.box.get_parent().set_child_above_sibling(k.box, this._cuts.get(w)?.box ?? this._panes.get(w)?.bild ?? a);
     }
 
     // Liegt an dieser Stelle etwas von der Startseite über dem Programm?
@@ -726,9 +749,8 @@ export class Fenster {
         const all = global.display.sort_windows_by_stacking([...this._watch.keys()].filter(q => !q.minimized)), under = all.slice(0, Math.max(0, all.indexOf(w))).reverse();
         const f = w.get_frame_rect(), r = Math.round(this._r), [sx, sy] = s.get_transformed_position();
         k.box.set({x: f.x, y: f.y, width: f.width, height: f.height});
-        if (k.klar) {
-            const b = w.get_buffer_rect(), p = this._px;
-            k.klar.set([b.width, b.height], [f.x - b.x, f.y - b.y, f.width, f.height], Math.min(f.height, this._high()), p, k.knoepfe.length, k.hell);
+        if (k.knoepfe) {
+            const p = this._px;
             k.knoepfe.forEach((x, i) => x.set({x: Math.round(f.width - (18 + 32 * (2 - i)) * p - x.width / 2), y: Math.round(20 * p - x.height / 2), visible: !this._hid(w, [f.x + f.width - 20 * p, f.y + 20 * p])}));
         }
         k.rim.set({width: f.width, height: f.height, visible: !this._cuts.get(w)?.cut});
@@ -744,7 +766,9 @@ export class Fenster {
             c.set({x: px, y: py, visible: !this._hid(w, at)});   // unter einem Fenster der Startseite gibt es keine Ecke zu zeigen
             if (g.source !== from)
                 g.source = from;
-            g.set(b ? {x: b.x - f.x - px, y: b.y - f.y - py} : {x: sx - f.x - px, y: sy - f.y - py});
+            const gx = b ? b.x - f.x - px : sx - f.x - px, gy = b ? b.y - f.y - py : sy - f.y - py;
+            g.set({x: gx, y: gy});
+            g.nur(-gx, -gy, r, r);
         }
     }
 
