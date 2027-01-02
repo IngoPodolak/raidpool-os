@@ -35,6 +35,7 @@ const IFACE = `<node><interface name="org.raidpool.Shell">
 <method name="Ready"/>
 <method name="Photo"/>
 <method name="Film"/>
+<method name="Keys"><arg type="u" direction="out"/></method>
 <method name="Look"><arg type="b" direction="out"/></method>
 <method name="Do"><arg type="s" direction="in"/></method>
 <method name="Open"><arg type="s" direction="in"/></method>
@@ -584,6 +585,12 @@ export default class RaidpoolShell extends Extension {
     }
 
     // Ein eigenes Programm will einen Bereich der Startseite zeigen
+    /** Gedrückte Umschalttasten. Während etwas gezogen wird, erfährt ein Programm sie sonst nicht. 1 Umschalt, 2 Strg, 4 Alt. */
+    Keys() {
+        const m = global.get_pointer()[2];
+        return (m & Clutter.ModifierType.SHIFT_MASK ? 1 : 0) | (m & Clutter.ModifierType.CONTROL_MASK ? 2 : 0) | (m & Clutter.ModifierType.MOD1_MASK ? 4 : 0);
+    }
+
     Open(s) {
         const d = JSON.parse(s);
         this.tell({k: "dock", do: "open", key: String(d.key), arg: d.arg});

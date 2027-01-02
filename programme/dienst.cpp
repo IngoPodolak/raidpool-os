@@ -86,6 +86,13 @@ static Dienst::Antwort js(const QJSValue &f) {
 void Dienst::frage(const QString &was, const QVariantMap &q, const QJSValue &f) { hole(was, q, js(f)); }
 void Dienst::tu(const QString &was, const QVariantMap &b, const QJSValue &f) { sende(was, b, js(f)); }
 
+int Dienst::tasten() {
+    auto m = QDBusMessage::createMethodCall("org.raidpool.Shell", "/org/raidpool/Shell", "org.raidpool.Shell", "Keys");
+    const auto r = QDBusConnection::sessionBus().call(m, QDBus::Block, 250);
+    const int k = r.type() == QDBusMessage::ReplyMessage && !r.arguments().isEmpty() ? r.arguments().first().toInt() : 0;
+    return (k & 1 ? int(Qt::ShiftModifier) : 0) | (k & 2 ? int(Qt::ControlModifier) : 0) | (k & 4 ? int(Qt::AltModifier) : 0) | int(QGuiApplication::queryKeyboardModifiers().toInt());
+}
+
 void Dienst::ladeOrte() {
     hole("x/orte", {}, [this](const QJsonObject &o, const QString &e) {
         if (!e.isEmpty()) return;
@@ -109,7 +116,8 @@ void Dienst::warte() {
         if (anders) { emit stand(); ladeOrte(); }
         const auto l = o["jobs"].toArray().toVariantList();
         const auto v = o["verlauf"].toArray().toVariantList();
-        if (l != m_auftraege || v != m_verlauf) { m_auftraege = l; m_verlauf = v; emit auftraegeNeu(); }
+        const bool z = o["zugleich"].toBool();
+        if (l != m_auftraege || v != m_verlauf || z != m_zugleich) { m_auftraege = l; m_verlauf = v; m_zugleich = z; emit auftraegeNeu(); }
         const int d = o["dateien"].toInt();
         if (d != m_dateien) { const bool erst = !m_dateien; m_dateien = d; if (!erst) { emit dateienNeu(); ladeOrte(); } }
         for (const auto &x : o["meldungen"].toArray()) {

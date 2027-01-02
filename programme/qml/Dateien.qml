@@ -10,6 +10,9 @@ Fenster {
     property bool ab: !!dienst.einstellung("ab", false)
     property string gruppe: dienst.einstellung("gruppe", "")
     property string fotoGruppe: dienst.einstellung("fotoGruppe", "monat")
+    property string fotoNach: dienst.einstellung("fotoNach", "neu")
+    property bool tief: !!dienst.einstellung("tief", true)         // Fotos und Medien: mit Unterordnern
+    property string ziehen: dienst.einstellung("ziehen", "fragen")  // was beim Ablegen passiert: fragen, kopieren, verschieben
     property var spalten: String(dienst.einstellung("spalten", "zeit,groesse")).split(",").filter(Boolean)
     property var breiten: { try { return JSON.parse(dienst.einstellung("breiten", "{}")); } catch (e) { return {}; } }
     property string dichte: dienst.einstellung("dichte", "normal")
@@ -23,6 +26,9 @@ Fenster {
     property bool auf: false                       // schmales Fenster: Menü kurz aufgeklappt
     readonly property bool eng: width < 860
     readonly property bool klein: eng ? !auf : schmal
+    readonly property bool breit: width > 980     // Platz für die rechte Spalte mit Eigenschaften und Übertragungen
+    property real spalteB: Number(dienst.einstellung("spalteB", 300))
+    readonly property bool spalteDa: breit && (info || auftraege.da)
     property int jetzt: 0
     // ---------- Dateidialog für andere Programme: gesucht = {art: "oeffnen"|"ordner"|"speichern", titel, ja, mehrere, name, pfad, app, filter: [{name, muster}], filterNr, wahlen}
     readonly property bool dialog: !!gesucht.art
@@ -55,6 +61,9 @@ Fenster {
     onAbChanged: dienst.stelle("ab", ab)
     onGruppeChanged: dienst.stelle("gruppe", gruppe)
     onFotoGruppeChanged: dienst.stelle("fotoGruppe", fotoGruppe)
+    onFotoNachChanged: dienst.stelle("fotoNach", fotoNach)
+    onTiefChanged: dienst.stelle("tief", tief)
+    onZiehenChanged: dienst.stelle("ziehen", ziehen)
     onSpaltenChanged: dienst.stelle("spalten", spalten.join(","))
     onBreitenChanged: dienst.stelle("breiten", JSON.stringify(breiten))
     onDichteChanged: dienst.stelle("dichte", dichte)
@@ -74,14 +83,14 @@ Fenster {
     property var ersatz: null
     function ausVoll() { ersatz === "gross" ? showMaximized() : showNormal(); }
     function inVoll() { ersatz = visibility === Window.Maximized ? "gross" : ""; showFullScreen(); }
-    function stand() { const l = []; for (let i = 0; i < blaetter.count; i++) { const b = blaetter.itemAt(i); l.push({felder: b.felder, orte: b.alle().map(x => [x.o.root, x.o.pfad])}); } return {l, jetzt}; }
+    function stand() { const l = []; for (let i = 0; i < blaetter.count; i++) { const b = blaetter.itemAt(i); l.push({felder: b.felder, orte: b.alle().map(x => [x.o.root, x.o.pfad, "", x.sicht])}); } return {l, jetzt}; }
 
     // ---------- Ansicht, Ordnung und Spalten
     readonly property var alleSpalten: [["Allgemein", ["art", "endung", "zeit", "erstellt", "zugriff", "groesse"]], ["Fotos, Videos, Musik", ["aufnahme", "masse", "laenge", "kamera"]], ["Nur auf dem Pool", ["kopien", "platten"]]]
     function breite(k) { return breiten[k] || ({groesse: 92, art: 120, endung: 104, masse: 124, laenge: 78, kopien: 78, kamera: 150, platten: 150})[k] || 168; }
     function stelleBreite(k, b) { const x = Object.assign({}, breiten); x[k] = Math.round(Math.max(60, Math.min(400, b))); breiten = x; }
     function ordne(k) { if (nach === k) ab = !ab; else { nach = k; ab = false; } }
-    function zeigeAls(x) { if (!feld) return; feld.sicht = x; if (!["fotos", "medien"].includes(x)) sicht = x; }
+    function zeigeAls(x) { if (!feld) return; feld.sicht = x; if (!["fotos", "medien"].includes(x)) sicht = x; tasten(); }
     function menueSpalten(x, y) {
         const l = () => [].concat(...alleSpalten.map(g => [{kopf: g[0]}].concat(g[1].map(k => ({t: wahl ? wahl.titel(k) : k, an: spalten.includes(k), bleibt: true, f: () => { spalten = spalten.includes(k) ? spalten.filter(z => z !== k) : spalten.concat([k]); return l(); }}))))).concat([{hr: 1}, {t: "Zurücksetzen", n: "restore", f: () => { spalten = ["zeit", "groesse"]; breiten = {}; }}]);
         menue.zeig(x, y, l());
@@ -91,7 +100,7 @@ Fenster {
         const nl = foto ? [] : [{kopf: "Sortieren nach"}].concat(["name", "zeit", "groesse", "art", "endung", "erstellt", "aufnahme"].map(k => ({t: wahl ? wahl.titel(k) : k, k: nach === k ? ab ? "↑" : "↓" : "", kraeftig: nach === k, bleibt: true, f: () => { ordne(k); return ordnungListe(); }})));
         return nl.concat([{kopf: "Gruppieren"}], (foto ? [["", "Gar nicht"], ["tag", "Nach Tag"], ["monat", "Nach Monat"], ["jahr", "Nach Jahr"], ["ordner", "Nach Ordner"]] : [["", "Gar nicht"], ["art", "Nach Typ"], ["zeit", "Nach Datum"], ["groesse", "Nach Größe"], ["buchstabe", "Nach Anfangsbuchstabe"]]).map(z => ({t: z[1], an: (foto ? fotoGruppe : gruppe) === z[0], bleibt: true, f: () => { foto ? fotoGruppe = z[0] : gruppe = z[0]; return ordnungListe(); }})));
     }
-    readonly property var sichten: [["liste", "Liste", "view-list", "Strg 1"], ["kacheln", "Kacheln", "view-grid", "Strg 2"], ["spalten", "Spalten", "view-column", "Strg 3"], ["fotos", "Fotos", "image-multiple", "Strg 4"], ["medien", "Videos und Musik", "play-box-multiple", "Strg 5"]]
+    readonly property var sichten: [["liste", "Details", "view-list", "Strg 1"], ["namen", "Liste", "view-headline", "Strg 2"], ["kacheln", "Kacheln", "view-grid", "Strg 3"], ["spalten", "Spalten", "view-column", "Strg 4"], ["fotos", "Fotos", "image-multiple", "Strg 5"], ["medien", "Medien", "play-box-multiple", "Strg 6"]]
     function ansichtListe() {
         const neu = f => () => { f(); return ansichtListe(); };
         return [{kopf: "Ansicht"}].concat(sichten.map(z => ({t: z[1], n: z[2], k: feld && feld.art === z[0] ? "" : z[3], an: feld && feld.art === z[0], f: () => zeigeAls(z[0])})), [
@@ -173,12 +182,13 @@ Fenster {
         if (dialog) { if (speichert) nf.text = d.name; return bestaetige(); }
         const zeig = (x, l) => ansicht.zeig(x, l, Math.max(0, l.findIndex(y => y.path === d.path)));
         if (d.art === "video" || d.art === "audio") { const l = b.o.vonArt(d.art); return kino.zeig(d.art, l, Math.max(0, l.findIndex(y => y.path === d.path && y.root === d.root))); }
-        if (d.art === "image") return zeig(d.art, b.o.vonArt(d.art));
+        if (d.art === "image") return zeig("image", b.o.vonArt("image,video"));
         if (Stil.schrift(d.name) && d.groesse < 4e6) return zeig("text", [d]);
         if (Stil.dokument(d.name)) return zeig("doc", [d]);
         if (d.art === "archive") return frage.frage({t: d.name, s: "In einen neuen Ordner daneben entpacken?", ja: "Entpacken", f: () => entpacke(d, "folder"), mehr: [{t: "Öffnen", f: () => extern(d)}]});
         extern(d);
     }
+    function spieleAb(d) { ansicht.schliessen(); kino.zeig(d.art, [d], 0); }
     function spiele(l) { kino.zeig(l[0].art, [l[0]], 0); if (l.length > 1) kino.reihe(l.slice(1), true); }
     function gesuchtText(l) { return !l.length ? gesucht.art === "ordner" ? "Ordner wählen" : gesucht.mehrere ? "Eine oder mehrere Dateien wählen" : "Datei wählen" : l.length === 1 ? l[0].name : l.length + " ausgewählt"; }
     function extern(d, app) { dienst.tu("x/oeffnen", {cmd: "open", app: app || "", root: d.root, path: d.path, name: d.name, size: Math.max(0, d.groesse), dir: d.ordner}, ergebnis()); }
@@ -232,15 +242,26 @@ Fenster {
         frage.frage({t: ordner ? "Neuer Ordner" : "Neue Textdatei", feld: ordner ? "Neuer Ordner" : "Neue Datei.txt", stamm: ordner ? 0 : 10, ja: "Anlegen", pruefe: t => /\//.test(t) ? "Ein Schrägstrich geht im Namen nicht" : "", f: t => dienst.tu(ordner ? "mkdir" : "newfile", {root: b.o.root, path: b.o.pfad, name: t}, (r, e) => e ? ergebnis()(r, e) : b.o.geh(b.o.root, b.o.pfad, t))});
     }
     function gepaeck(l) { const m = {"application/x-raidpool-zug": JSON.stringify(l.map(x => ({root: x.root, path: x.path})))}, u = l.filter(x => x.echt).map(x => "file://" + x.echt.split("/").map(encodeURIComponent).join("/")); if (u.length) m["text/uri-list"] = u.join("\r\n"); return m; }
-    function fallen(d, root, pfad) {
+    property string zugZiel: ""                     // wohin es beim Loslassen ginge, für den Hinweis unten
+    /** Abgelegt. Strg kopiert, Umschalt verschiebt, sonst gilt die Einstellung, und „fragen“ zeigt die Wahl gleich an der Maus. */
+    function fallen(d, root, pfad, wo) {
         const t = d.getDataAsString("application/x-raidpool-zug");
-        let l = t ? JSON.parse(t) : d.urls.map(u => ({datei: decodeURIComponent(u.toString().replace(/^file:\/\//, ""))}));
+        const l = t ? JSON.parse(t) : d.urls.map(u => ({datei: decodeURIComponent(u.toString().replace(/^file:\/\//, ""))}));
+        zugZiel = "";
         if (!l.length) return;
-        // Ins selbe Laufwerk wird verschoben, sonst kopiert. Strg kopiert immer
-        const selbe = t && l.every(x => x.root === root || x.root.startsWith("local:") && root.startsWith("local:"));
-        d.accept(selbe && d.proposedAction !== Qt.CopyAction ? Qt.MoveAction : Qt.CopyAction);
-        uebertrage(selbe && d.proposedAction !== Qt.CopyAction ? "move" : "copy", l, root, pfad);
+        const m = dienst.tasten(), fest = m & Qt.ControlModifier || t && d.proposedAction === Qt.CopyAction ? "copy" : m & Qt.ShiftModifier ? "move" : ({kopieren: "copy", verschieben: "move"})[ziehen] || "";
+        d.accept(Qt.CopyAction);   // verschieben macht der Dateidienst selbst, das andere Programm soll nichts löschen
+        const q = wo ? wo.mapToItem(null, d.x, d.y) : Qt.point(width / 2, height / 2), nurLesen = l.some(x => x.root && (dienst.orte.find(o => o.id === x.root) || {}).writable === false);
+        if (l.every(x => x.root === root && x.path.split("/").slice(0, -1).join("/") === pfad) && fest !== "copy") return;   // liegt schon da
+        if (fest) return uebertrage(nurLesen ? "copy" : fest, l, root, pfad);
+        let merke = false;
+        const los = op => { if (merke) ziehen = op === "copy" ? "kopieren" : "verschieben"; uebertrage(op, l, root, pfad); };
+        const liste = () => [{kopf: (l.length === 1 ? "1 Element" : l.length + " Elemente") + " nach „" + (pfad ? pfad.split("/").pop() : ortName(root)) + "“"}, {t: "Hierher kopieren", n: "content-copy", k: "Strg", f: () => los("copy")}, {t: "Hierher verschieben", n: "file-move-outline", k: "⇧", aus: nurLesen, f: () => los("move")}, {hr: 1}, {t: "Künftig nicht mehr fragen", an: merke, bleibt: true, f: () => { merke = !merke; return liste(); }}, {t: "Abbrechen", n: "close", f: () => {}}];
+        Qt.callLater(() => { requestActivate(); menue.zeig(q.x, q.y, liste()); });
     }
+    function menueZiehen(x, y) { menue.zeig(x, y, [{kopf: "Dateien ablegen"}].concat([["fragen", "Jedes Mal fragen", "help-circle-outline"], ["kopieren", "Kopieren", "content-copy"], ["verschieben", "Verschieben", "file-move-outline"]].map(z => ({t: z[1], n: z[2], an: ziehen === z[0], f: () => ziehen = z[0]})))); }
+    function diashow(b) { const l = b.o.vonArt("image,video"), d = b.o.gewaehlt === 1 ? b.o.auswahl()[0] : null; if (!l.length) return; ansicht.zeig("image", l, Math.max(0, d ? l.findIndex(y => y.path === d.path) : 0)); ansicht.gross = true; ansicht.diaUm(); }
+    function spieleAlle(b, bunt) { const l = b.o.vonArt("video,audio"); if (bunt) for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } if (l.length) kino.zeig(l[0].art, l, 0); }
     function nachOrdner(op, l) { zielwahl.zeige({t: (l.length === 1 ? "„" + l[0].name + "“" : l.length + " Elemente") + (op === "move" ? " verschieben nach" : " kopieren nach"), ja: op === "move" ? "Hierher verschieben" : "Hierher kopieren", root: l[0].root, pfad: feld.o.verstreut ? "" : feld.o.pfad, f: (root, pfad) => uebertrage(op, l, root, pfad)}); }
     function daneben(op, l) { const z = blatt.alle()[(blatt.aktiv + 1) % blatt.felder]; if (z && z.o.root && !z.korb) uebertrage(op, l, z.o.root, z.o.pfad); }
     function packe(l) { const eins = l.length === 1; packen.zeige({root: l[0].root, path: feld.o.pfad, names: l.map(z => z.name), name: eins ? l[0].ordner ? l[0].name : l[0].name.replace(/\.\w{1,5}$/, "") : feld.name}); }
@@ -392,15 +413,15 @@ Fenster {
             else if (strg && (k === Qt.Key_F || k === Qt.Key_L)) b.suchen();
             else if (strg && k === Qt.Key_H) w.versteckte = !w.versteckte;
             else if (strg && k === Qt.Key_B) w.menueUm();
-            else if (strg && k >= Qt.Key_1 && k <= Qt.Key_5) w.zeigeAls(w.sichten[k - Qt.Key_1][0]);
+            else if (strg && k >= Qt.Key_1 && k <= Qt.Key_6) w.zeigeAls(w.sichten[k - Qt.Key_1][0]);
             else if (k === Qt.Key_F5) b.o.frisch();
             else if (k === Qt.Key_F2) w.umbenennen();
             else if (k === Qt.Key_F3) w.felder > 1 ? w.blatt.weniger() : w.blatt.mehr(b.o.root, b.o.pfad);
             else if (k === Qt.Key_Tab && w.felder > 1) w.blatt.aktiv = (w.blatt.aktiv + 1) % w.felder;
             else if (k === Qt.Key_Delete) w.loeschen(um);
-            else if (w.dialog && k === Qt.Key_Escape && !auftraege.visible) w.close();
+            else if (w.dialog && k === Qt.Key_Escape && auftraege.zu) w.close();
             else if (w.dialog && (k === Qt.Key_Return || k === Qt.Key_Enter)) w.bestaetige();
-            else if (k === Qt.Key_Escape) { if (auftraege.visible) auftraege.visible = false; else if (b.o.gewaehlt) b.o.keine(); }
+            else if (k === Qt.Key_Escape) { if (b.o.gewaehlt) b.o.keine(); else if (!auftraege.zu && !w.breit) auftraege.zu = true; }
             else if (k === Qt.Key_Return || k === Qt.Key_Enter) b.o.zeiger >= 0 && b.auf(b.o.zeiger);
             else if (k === Qt.Key_Down) b.runter(1, um);
             else if (k === Qt.Key_Up) b.runter(-1, um);
@@ -453,10 +474,10 @@ Fenster {
                 Knopf { visible: !!w.feld && !w.feld.korb; text: w.width > 1000 ? "Neuer Ordner" : ""; n: "folder-plus"; enabled: !!w.feld && w.feld.o.schreibbar; onKlick: w.neu(true) }
                 Knopf { visible: !!w.feld && !w.feld.korb && !w.dialog; n: "trash-can-outline"; enabled: !!w.feld && w.feld.o.gewaehlt > 0 && w.feld.o.schreibbar; onKlick: w.loeschen() }
                 Item { width: 4; height: 1 }
-                Item { visible: !!w.feld && w.feld.kacheln && w.width > 1000; width: 92; height: 38; Rectangle { y: 17; width: 92; height: 4; radius: 2; color: Stil.linie } Rectangle { x: (w.kachel - 110) / 210 * 78; y: 12; width: 14; height: 14; radius: 7; color: "white" } MouseArea { anchors.fill: parent; function s(m) { w.kachel = Math.round(110 + Math.max(0, Math.min(1, m.x / width)) * 210); } onPressed: m => s(m); onPositionChanged: m => s(m) } }
-                Knopf { n: "view-list"; an: !!w.feld && w.feld.art === "liste"; onKlick: w.zeigeAls("liste") }
-                Knopf { n: "view-grid"; an: !!w.feld && w.feld.art === "kacheln"; onKlick: w.zeigeAls("kacheln") }
-                Knopf { id: ak; readonly property var si: w.feld ? w.sichten.find(x => x[0] === w.feld.art) : null; readonly property bool mehr: !!si && !["liste", "kacheln"].includes(si[0]); an: mehr; n: mehr ? si[2] : "tune-variant"; text: w.width > 1100 ? mehr ? si[1] : "Ansicht" : ""; onKlick: { const q = ak.mapToItem(null, ak.width - 286, ak.height + 6); menue.zeig(q.x, q.y, w.ansichtListe()); } }
+                Knopf { visible: !!w.feld && !w.feld.korb && !w.dialog && w.width > 900; n: "undo"; enabled: w.rueck.length > 0; onKlick: w.rueckgaengig() }
+                Item { width: 4; height: 1 }
+                Repeater { model: w.width > 1080 && !w.dialog ? w.sichten.filter(x => x[0] !== "medien") : w.sichten.filter(x => ["liste", "kacheln"].includes(x[0])); Knopf { n: modelData[2]; an: !!w.feld && w.feld.art === modelData[0]; onKlick: w.zeigeAls(modelData[0]) } }
+                Knopf { id: ak; n: "tune-variant"; text: w.width > 1240 ? "Ansicht" : ""; an: wahlfeld.visible; onKlick: { const q = ak.mapToItem(null, ak.width - 356, ak.height + 6); wahlfeld.zeig(q.x, q.y); } }
                 Knopf { visible: !w.eng && !w.dialog; n: "view-split-vertical"; an: w.felder > 1; onKlick: w.felder > 1 ? w.blatt.weniger() : w.blatt.mehr(w.feld.o.root, w.feld.o.pfad) }
                 Knopf { visible: !w.eng; n: "information-outline"; an: w.info; onKlick: w.info = !w.info }
             }
@@ -465,7 +486,7 @@ Fenster {
         // ---------- Inhalt: je Reiter ein Blatt mit ein bis drei Feldern
         Item {
             id: inhalt
-            anchors { left: seite.right; leftMargin: 12; right: tafel.visible ? tafel.left : parent.right; rightMargin: tafel.visible ? 12 : 0; top: leiste.bottom; topMargin: 10; bottom: auftrag.top }
+            anchors { left: seite.right; leftMargin: 12; right: parent.right; rightMargin: w.spalteDa ? w.spalteB + 12 : 0; top: leiste.bottom; topMargin: 10; bottom: auftrag.top }
             Repeater {
                 id: blaetter
                 model: reiter
@@ -496,7 +517,7 @@ Fenster {
                                 height: inhalt.height
                                 aktiv: bl.visible && bl.aktiv === index
                                 onBeruehrt: bl.aktiv = index
-                                Component.onCompleted: { const x = bl.orte[index] || ["local:home", ""]; const los = () => o.geh(x[0], x[1], x[2] || ""); if (dienst.da) los(); else dienst.stand.connect(function f() { if (!dienst.da) return; dienst.stand.disconnect(f); los(); }); }
+                                Component.onCompleted: { const x = bl.orte[index] || ["local:home", ""]; if (x[3]) sicht = x[3]; const los = () => o.geh(x[0], x[1], x[2] || ""); if (dienst.da) los(); else dienst.stand.connect(function f() { if (!dienst.da) return; dienst.stand.disconnect(f); los(); }); }
                             }
                         }
                     }
@@ -507,9 +528,9 @@ Fenster {
         // ---------- Eigenschaften
         Rectangle {
             id: tafel
-            visible: w.info && w.width > 900
-            anchors { right: parent.right; top: inhalt.top; bottom: inhalt.bottom }
-            width: 270
+            visible: w.info && w.breit
+            anchors { right: parent.right; top: inhalt.top; bottom: inhalt.bottom; bottomMargin: auftraege.da ? auftraege.height + 10 : 0 }
+            width: w.spalteB
             radius: 22
             color: Stil.tief
             property var d: null
@@ -582,7 +603,7 @@ Fenster {
         // ---------- Laufende Übertragungen
         Rectangle {
             id: auftrag
-            readonly property var l: dienst.auftraege.filter(x => ["läuft", "wartet", "pausiert", "fehler"].includes(x.state))
+            readonly property var l: auftraege.da ? [] : dienst.auftraege.filter(x => ["läuft", "wartet", "pausiert", "fehler"].includes(x.state))
             readonly property var j: l.find(y => y.state === "läuft") || l[0] || null
             anchors { left: inhalt.left; right: parent.right; bottom: antwort.top }
             height: j ? 54 : 0
@@ -596,7 +617,7 @@ Fenster {
                 Bild { x: 16; anchors.verticalCenter: parent.verticalCenter; n: !auftrag.j ? "" : auftrag.j.state === "fehler" ? "alert-circle-outline" : auftrag.j.state === "pausiert" ? "pause" : w.auftragZeichen(auftrag.j.kind); gr: 20 }
                 Wort { x: 46; height: 46; width: parent.width - 330; text: auftrag.j ? auftrag.j.state === "fehler" ? auftrag.j.name + ": " + (auftrag.j.error || "Fehler") : auftrag.j.name + (auftrag.j.dest ? "  →  " + auftrag.j.dest : "") + (auftrag.l.length > 1 ? "   und " + (auftrag.l.length - 1) + " weitere" : "") : ""; font.weight: 600; font.pixelSize: 14 }
                 Wort { anchors { right: parent.right; rightMargin: 54 } height: 46; font.pixelSize: 13; color: Stil.matt; text: !auftrag.j || auftrag.j.state === "fehler" ? "" : auftrag.j.state === "wartet" ? "wartet" : auftrag.j.state === "pausiert" ? "angehalten" : [auftrag.j.total ? Math.floor(100 * auftrag.j.bytes / auftrag.j.total) + " %" : "", auftrag.j.speed && w.wahl ? w.wahl.menge(auftrag.j.speed) + "/s" : "", auftrag.j.speed && auftrag.j.total > auftrag.j.bytes ? w.rest((auftrag.j.total - auftrag.j.bytes) / auftrag.j.speed) : ""].filter(Boolean).join("   ") }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: auftraege.visible = !auftraege.visible }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (auftraege.unten) auftraege.klein = false; else auftraege.zu = !auftraege.zu; } }
                 Knopf { anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } n: "close"; hoch: 34; leer: true; onKlick: auftrag.j.state === "fehler" ? dienst.tu("x/aufraeumen", {}) : dienst.tu("x/abbrechen", {id: auftrag.j.id}, w.ergebnis()) }
             }
         }
@@ -653,7 +674,7 @@ Fenster {
                                 w.tasten();
                                 if (d.menue) return w.menueUm();
                                 if (d.koppeln) return w.koppeln();
-                                if (d.liste) return void (auftraege.visible = !auftraege.visible);
+                                if (d.liste) return void (auftraege.unten ? auftraege.klein = false : auftraege.zu = !auftraege.zu);
                                 if (m.button === Qt.RightButton) { const q = sm.mapToItem(null, m.x, m.y); return w.menueOrt(d, q.x, q.y); }
                                 if (m.button === Qt.MiddleButton) return w.neuerReiter(d.root, d.path, true);
                                 ansicht.visible && ansicht.schliessen();
@@ -663,7 +684,7 @@ Fenster {
                             }
                         }
                         MouseArea { id: km; enabled: !w.klein && (!!se.d.ast || !!se.d.tief); visible: enabled; x: parent.vor - 6; width: 20; height: parent.height; hoverEnabled: true; onClicked: w.klappe(se.d.root, se.d.path) }
-                        DropArea { anchors.fill: parent; enabled: !!se.d.root; onEntered: se.ziel = true; onExited: se.ziel = false; onDropped: e => { se.ziel = false; if (se.d.root === "papierkorb") { const t = e.getDataAsString("application/x-raidpool-zug"); if (t) w.loeschen(); return e.accept(Qt.CopyAction); } w.fallen(e, se.d.root, se.d.path); } }
+                        DropArea { anchors.fill: parent; enabled: !!se.d.root; onEntered: { se.ziel = true; w.zugZiel = se.d.name; } onExited: se.ziel = false; onDropped: e => { se.ziel = false; if (se.d.root === "papierkorb") { const t = e.getDataAsString("application/x-raidpool-zug"); if (t) w.loeschen(); return e.accept(Qt.CopyAction); } w.fallen(e, se.d.root, se.d.path, se); } }
                     }
                 }
             }
@@ -710,7 +731,31 @@ Fenster {
             z: 80
             Row { id: zr; anchors.centerIn: parent; spacing: 14; Wort { id: zt; height: 32; width: Math.min(implicitWidth, w.width - 260) } Knopf { visible: !!zettel.knopf; text: zettel.knopf; hoch: 32; onKlick: { zettel.opacity = 0; zettel.f && zettel.f(); } } }
         },
-        Auftraege { id: auftraege; haupt: w; x: w.width - width - 22; y: w.height - height - 22 - auftrag.height },
+        Auftraege {
+            id: auftraege
+            readonly property bool da: visible && w.breit
+            readonly property bool unten: w.breit && klein && !w.info   // dann reicht die schmale Zeile unter den Dateien
+            haupt: w
+            visible: !zu && !unten && !w.nurInhalt && !w.dialog
+            width: w.breit ? w.spalteB : Math.min(460, w.width - 44)
+            height: w.breit && !w.info ? w.height - 74 - 50 - 22 : Math.min(hoch, w.height - 220)
+            x: w.width - width - 22; y: w.height - height - 22 - (w.breit ? 0 : auftrag.height)
+            color: w.breit ? Stil.tief : Qt.rgba(.10, .11, .14, .98)
+            z: w.breit ? 0 : 60
+            Behavior on height { NumberAnimation { duration: Stil.lang; easing.type: Easing.OutCubic } }
+        },
+        Ansichtswahl { id: wahlfeld; haupt: w },
+        // Breite der rechten Spalte
+        MouseArea { visible: w.spalteDa && !w.nurInhalt; x: w.width - 22 - w.spalteB - 11; y: 130; width: 10; height: w.height - 160; cursorShape: Qt.SplitHCursor; property real g; onPressed: m => g = m.x; onPositionChanged: m => { if (pressed) w.spalteB = Math.round(Math.max(240, Math.min(520, w.width * .45, w.width - 22 - (x + m.x - g) - 11))); } onReleased: dienst.stelle("spalteB", w.spalteB); onDoubleClicked: { w.spalteB = 300; dienst.stelle("spalteB", 300); } },
+        Rectangle {   // wohin es beim Loslassen ginge
+            visible: opacity > 0
+            opacity: w.zugZiel ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Stil.kurz } }
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 34 }
+            width: zzt.implicitWidth + 64; height: 42; radius: 21; color: Qt.rgba(.10, .11, .14, .97); border.color: Stil.akzent; z: 79
+            Bild { x: 16; anchors.verticalCenter: parent.verticalCenter; n: w.ziehen === "verschieben" ? "file-move-outline" : "content-copy"; gr: 20; farbe: Stil.akzent }
+            Wort { id: zzt; property string ziel; x: 46; height: 42; text: ({fragen: "Ablegen in „", kopieren: "Kopieren nach „", verschieben: "Verschieben nach „"})[w.ziehen] + ziel + "“   ·   Strg kopiert, ⇧ verschiebt"; font.pixelSize: 14; Connections { target: w; function onZugZielChanged() { if (w.zugZiel) zzt.ziel = w.zugZiel; } } }
+        },
         Zielwahl { id: zielwahl; haupt: w; onZu: w.tasten() },
         Packen { id: packen; onZu: w.tasten(); onLos: b => dienst.tu("x/packen", b, w.ergebnis()) },
         Teilen { id: teilen; haupt: w; onZu: w.tasten() },

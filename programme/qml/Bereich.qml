@@ -12,7 +12,7 @@ Item {
     property var wieder: []
     property string sicht: haupt.sicht            // liste, spalten, kacheln, fotos, medien
     readonly property string art: korb && ["fotos", "medien", "spalten"].includes(sicht) ? "liste" : sicht
-    readonly property bool kacheln: ["kacheln", "fotos", "medien"].includes(art)
+    readonly property bool kacheln: ["kacheln", "fotos", "medien", "namen"].includes(art)
     readonly property int zeile: haupt.zeile
     readonly property int kopfH: 38               // Überschrift einer Gruppe
     readonly property var breiten: haupt.breiten
@@ -26,9 +26,9 @@ Item {
     property int stand: 0                         // zählt Änderungen der Auswahl, die Kacheln hören darauf
     readonly property bool korb: o.root === "papierkorb"
     readonly property var ansicht: kacheln ? gitter : liste
-    readonly property int spalten: kacheln ? Math.max(1, Math.round(gitter.width / (art === "medien" ? haupt.kachel * 1.45 : haupt.kachel))) : 1
+    readonly property int spalten: kacheln ? Math.max(1, (art === "namen" ? Math.floor(gitter.width / 270) : Math.round(gitter.width / (art === "medien" ? haupt.kachel * 1.45 : haupt.kachel)))) : 1
     readonly property real zelleB: gitter.width / spalten
-    readonly property real zelleH: art === "fotos" ? zelleB : art === "medien" ? zelleB * 9 / 16 + 46 : haupt.kachel * .92
+    readonly property real zelleH: art === "namen" ? zeile : art === "fotos" ? zelleB : art === "medien" ? zelleB * 9 / 16 + 46 : haupt.kachel * .92
     readonly property string name: o.pfad ? o.pfad.split("/").pop() : haupt.ortName(o.root)
     signal beruehrt
     function geh(root, pfad, wahl) { if (root === o.root && pfad === o.pfad && !wahl) return; if (o.root) spur = spur.concat([[o.root, o.pfad]]); wieder = []; o.geh(root, pfad, wahl || ""); }
@@ -58,6 +58,7 @@ Item {
         geist.Drag.imageSource = "image://mdi/" + (l.length > 1 ? "file-multiple" : Stil.zeichen(art, name)) + "/6cc0f0";
         geist.Drag.active = true;
         geist.Drag.active = false;
+        haupt.zugZiel = "";
     }
     Item { id: griff }
     Item { id: geist; width: 1; height: 1; Drag.dragType: Drag.Automatic; Drag.supportedActions: Qt.CopyAction | Qt.MoveAction; Drag.proposedAction: Qt.MoveAction }
@@ -71,8 +72,9 @@ Item {
         muster: haupt.muster
         spalten: b.zeigt
         sammlung: b.art === "fotos" ? "image,video" : b.art === "medien" ? "video,audio" : ""
-        nach: b.art === "fotos" ? "aufnahme" : b.art === "medien" ? "name" : haupt.nach
-        abwaerts: !["fotos", "medien"].includes(b.art) && haupt.ab
+        tief: haupt.tief
+        nach: b.art === "fotos" ? haupt.fotoNach === "name" ? "name" : "aufnahme" : b.art === "medien" ? "name" : haupt.nach
+        abwaerts: b.art === "fotos" ? haupt.fotoNach === "alt" : b.art !== "medien" && haupt.ab
         gruppe: b.art === "fotos" ? haupt.fotoGruppe : b.art === "medien" ? "ordner" : b.art === "spalten" ? "" : haupt.gruppe
         onWahlNeu: { b.stand++; if (haupt.dialog && b.aktiv) haupt.gewaehlt(); }
         onOrtNeu: { suche.text = ""; rolle.geh(0, true); haupt.ortNeu(); }
@@ -103,7 +105,7 @@ Item {
                     Row {
                         height: 38
                         Wort { visible: index > 0; text: "›"; height: 38; color: Stil.matt }
-                        Knopf { id: tk; text: modelData[0]; leer: true; hoch: 30; anchors.verticalCenter: parent.verticalCenter; onKlick: b.geh(o.root, modelData[1]); DropArea { anchors.fill: parent; enabled: !b.korb; onEntered: tk.an = true; onExited: tk.an = false; onDropped: d => { tk.an = false; haupt.fallen(d, o.root, modelData[1]); } } }
+                        Knopf { id: tk; text: modelData[0]; leer: true; hoch: 30; anchors.verticalCenter: parent.verticalCenter; onKlick: b.geh(o.root, modelData[1]); DropArea { anchors.fill: parent; enabled: !b.korb; onEntered: { tk.an = true; haupt.zugZiel = tk.text; } onExited: tk.an = false; onDropped: d => { tk.an = false; haupt.fallen(d, o.root, modelData[1], tk); } } }
                     }
                 }
             }
@@ -156,9 +158,21 @@ Item {
         }
     }
 
+    Row {
+        id: balken
+        visible: b.art === "fotos" || b.art === "medien"
+        x: 12; y: 56; width: parent.width - 24; height: visible ? 36 : 0
+        spacing: 6
+        clip: true
+        Knopf { visible: b.art === "fotos"; hoch: 34; n: "play"; text: "Diashow"; an: true; enabled: o.anzahl > 0; onKlick: haupt.diashow(b) }
+        Knopf { visible: b.art === "medien"; hoch: 34; n: "play"; text: "Alle abspielen"; an: true; enabled: o.anzahl > 0; onKlick: haupt.spieleAlle(b, false) }
+        Knopf { visible: b.art === "medien"; hoch: 34; n: "shuffle-variant"; text: b.width > 560 ? "Zufällig" : ""; enabled: o.anzahl > 1; onKlick: haupt.spieleAlle(b, true) }
+        Knopf { hoch: 34; n: "folder-multiple"; text: b.width > 640 ? "Mit Unterordnern" : ""; an: haupt.tief; onKlick: haupt.tief = !haupt.tief }
+        Repeater { model: b.art === "fotos" && b.width > 900 ? [["neu", "Neueste zuerst"], ["alt", "Älteste zuerst"], ["name", "Name"]] : []; Knopf { hoch: 34; text: modelData[1]; an: haupt.fotoNach === modelData[0]; onKlick: haupt.fotoNach = modelData[0] } }
+    }
     Item {
         id: flaeche
-        anchors { left: parent.left; right: parent.right; top: spaltenkopf.visible ? spaltenkopf.bottom : kopf.bottom; bottom: fuss.top; leftMargin: 10; rightMargin: 6; topMargin: spaltenkopf.visible ? 0 : 10 }
+        anchors { left: parent.left; right: parent.right; top: spaltenkopf.visible ? spaltenkopf.bottom : balken.visible ? balken.bottom : kopf.bottom; bottom: fuss.top; leftMargin: 10; rightMargin: 6; topMargin: spaltenkopf.visible ? 0 : 10 }
         clip: true
         // ---------- Spaltenansicht: links die Ordner darüber, rechts der offene
         Flickable {
@@ -201,7 +215,7 @@ Item {
                                 Wort { x: 42; width: parent.width - 66; height: parent.height; text: sz.anzeige; font.pixelSize: 14 }
                                 Bild { visible: sz.ordner; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } n: "chevron-right"; gr: 16; farbe: Stil.matt }
                                 MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: { b.beruehrt(); haupt.tasten(); sz.ordner ? b.geh(o.root, sz.pfad) : b.geh(o.root, st.pfad, sz.name); } }
-                                DropArea { anchors.fill: parent; enabled: sz.ordner; onDropped: d => haupt.fallen(d, o.root, sz.pfad) }
+                                DropArea { anchors.fill: parent; enabled: sz.ordner; onDropped: d => haupt.fallen(d, o.root, sz.pfad, sz) }
                             }
                         }
                         Rolle { id: sr; anchors { fill: sl; rightMargin: -6 } ziel: sl }
@@ -301,6 +315,7 @@ Item {
                         Zelle {
                             id: kz
                             readonly property var d: { reihen.stand; return o.nimm(rz.ab + index); }
+                            readonly property bool schlicht: b.art === "namen"
                             readonly property bool foto: b.art === "fotos"
                             readonly property bool film: b.art === "medien"
                             readonly property bool bildlich: !b.korb && ["image", "video", "pdf"].includes(art)
@@ -314,6 +329,17 @@ Item {
                             width: b.zelleB; height: b.zelleH
                             opacity: dienst.geschnitten.includes(o.root + "/" + pfad) ? .45 : 1
                             Rectangle {
+                                visible: kz.schlicht
+                                anchors { fill: parent; margins: 1; rightMargin: 6 }
+                                radius: 14
+                                color: kz.ziel ? Qt.rgba(.42, .75, .94, .45) : kz.an ? Qt.rgba(.42, .75, .94, .28) : kz.drueber ? Qt.rgba(1, 1, 1, .07) : "transparent"
+                                readonly property int vor: haupt.haken ? 28 : 0
+                                Bild { x: 10 + parent.vor; anchors.verticalCenter: parent.verticalCenter; n: kz.schlicht ? Stil.zeichen(kz.art, kz.name) : ""; gr: Math.min(28, b.zeile * .54); farbe: Stil.farbe[kz.art] || Stil.farbe.file }
+                                Wort { x: 44 + parent.vor; width: parent.width - x - (kz.dev ? 30 : 10); height: parent.height; text: kz.schlicht ? haupt.endungen || kz.ordner ? kz.name : kz.name.replace(/(.)\.[^.]+$/, "$1") : ""; font.pixelSize: b.zeile < 42 ? 13 : 14 }
+                                Bild { visible: !!kz.dev; anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter } n: "check-circle"; gr: 16; farbe: "#5fd08a" }
+                            }
+                            Rectangle {
+                                visible: !kz.schlicht
                                 anchors { fill: parent; margins: kz.foto ? 2 : 4 }
                                 radius: kz.foto ? 4 : 18
                                 color: kz.ziel ? Qt.rgba(.42, .75, .94, .45) : kz.an ? Qt.rgba(.42, .75, .94, .28) : kz.drueber ? Qt.rgba(1, 1, 1, .1) : Stil.flaeche
@@ -325,7 +351,7 @@ Item {
                                     fillMode: kz.foto || kz.film ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                                     opacity: status === Image.Ready ? 1 : 0
                                     Behavior on opacity { NumberAnimation { duration: Stil.lang } }
-                                    source: kz.bildlich && kz.pfad ? dienst.adresse("thumb", {root: o.root, path: kz.pfad, size: b.zelleB > 230 ? 640 : 320, v: kz.d.zeit}) : ""
+                                    source: kz.bildlich && !kz.schlicht && kz.pfad ? dienst.adresse("thumb", {root: o.root, path: kz.pfad, size: b.zelleB > 230 ? 640 : 320, v: kz.d.zeit}) : ""
                                 }
                                 Bild { visible: kz.art === "video" && vb.status === Image.Ready && !kz.foto; anchors.centerIn: vb; n: "play-circle"; gr: 38; opacity: .9 }
                                 Rectangle { visible: kz.art === "video" && (kz.foto || kz.film); anchors { right: vb.right; bottom: vb.bottom; margins: 7 } height: 22; width: dt.implicitWidth + 32; radius: 11; color: Qt.rgba(0, 0, 0, .6); Bild { x: 5; y: 2; n: "play"; gr: 18 } Wort { id: dt; x: 23; height: 22; text: kz.d.dauer || ""; font.pixelSize: 12 } }
@@ -333,7 +359,7 @@ Item {
                                 Bild { visible: kz.foto && kz.an; anchors { left: parent.left; top: parent.top; margins: 3 } n: "check-circle"; gr: 22; farbe: Stil.akzent }
                                 Wort { visible: !kz.foto; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: kz.film ? 13 : 8; leftMargin: 12 } height: 20; text: haupt.endungen && !kz.film || kz.ordner ? kz.name : kz.name.replace(/(.)\.[^.]+$/, "$1"); font.pixelSize: kz.film ? 14 : 13; horizontalAlignment: kz.film ? Text.AlignLeft : Text.AlignHCenter; elide: kz.film ? Text.ElideRight : Text.ElideMiddle }
                             }
-                            Haken { von: kz; x: 8; y: 8; visible: haupt.haken && !kz.foto }
+                            Haken { von: kz; x: kz.schlicht ? 6 : 8; y: kz.schlicht ? (b.zeile - 30) / 2 : 8; visible: haupt.haken && !kz.foto }
                         }
                     }
                 }
@@ -369,7 +395,7 @@ Item {
             }
         }
         Rolle { id: rolle; anchors { fill: parent; leftMargin: stufen.width } ziel: b.ansicht }
-        DropArea { id: fall; z: -1; anchors.fill: parent; enabled: !b.korb; onDropped: d => haupt.fallen(d, o.root, o.pfad) }
+        DropArea { id: fall; z: -1; anchors.fill: parent; enabled: !b.korb; onContainsDragChanged: haupt.zugZiel = containsDrag ? b.name : ""; onDropped: d => haupt.fallen(d, o.root, o.pfad, fall) }
         Rectangle { visible: fall.containsDrag; anchors.fill: parent; radius: 18; color: "transparent"; border { width: 2; color: Stil.akzent } }
         Column {
             visible: !o.anzahl
@@ -382,8 +408,26 @@ Item {
     Item {
         id: fuss
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: 32
-        Wort { x: 18; height: 28; width: parent.width - 120; font.pixelSize: 13; color: Stil.matt; text: (o.anzahl === 1 ? "1 Element" : o.anzahl + " Elemente") + (o.gewaehlt ? ", " + o.gewaehlt + " ausgewählt" + (o.summe ? " (" + o.summe + ")" : "") : "") + (!o.lokal && o.root !== "papierkorb" && !dienst.online ? ", ohne Verbindung" : "") }
+        height: 44
+        readonly property var d: { b.stand; return o.gewaehlt === 1 ? o.auswahl()[0] || null : null; }
+        readonly property bool tu: o.gewaehlt > 0 && !b.korb && !haupt.dialog
+        readonly property bool darf: o.schreibbar || o.verstreut
+        readonly property bool lang: b.width > 900
+        Wort { x: 18; height: 40; width: Math.min(implicitWidth, parent.width - 36 - (akt.visible ? akt.width : zz.visible ? zz.width : 0)); font.pixelSize: 13; color: Stil.matt; text: (o.gewaehlt ? o.gewaehlt + " von " + o.anzahl + " ausgewählt" + (o.summe ? "  ·  " + o.summe : "") : o.anzahl === 1 ? "1 Element" : o.anzahl + " Elemente") + (!o.lokal && o.root !== "papierkorb" && !dienst.online ? "  ·  ohne Verbindung" : "") + (!o.laedt && !o.fehler && !b.korb && !o.verstreut && !o.schreibbar && o.root ? "  ·  nur lesen" : "") }
+        component Tat: Knopf { hoch: 34; leer: true }
+        Row {
+            id: akt
+            visible: fuss.tu
+            anchors { right: parent.right; rightMargin: 10 }
+            y: 3; spacing: 2
+            Tat { n: "content-copy"; text: fuss.lang ? "Kopieren nach …" : ""; onKlick: haupt.nachOrdner("copy", o.auswahl()) }
+            Tat { n: "folder-move"; text: fuss.lang ? "Verschieben nach …" : ""; enabled: fuss.darf; onKlick: haupt.nachOrdner("move", o.auswahl()) }
+            Tat { visible: o.gewaehlt === 1; n: "pencil"; text: fuss.lang ? "Umbenennen" : ""; enabled: fuss.darf; onKlick: haupt.umbenennen() }
+            Tat { visible: o.gewaehlt === 1 && o.root.startsWith("pool:"); n: "share-variant-outline"; enabled: dienst.online; onKlick: haupt.teile(fuss.d) }
+            Tat { n: "trash-can-outline"; enabled: fuss.darf; zeichen: "#ff7d76"; onKlick: haupt.loeschen() }
+            Tat { n: "close"; onKlick: o.keine() }
+        }
+        Knopf { id: zz; visible: !fuss.tu && !haupt.dialog && !b.korb && b.width > 420; anchors { right: parent.right; rightMargin: 10 } y: 3; hoch: 34; leer: true; text: "Ziehen: " + ({fragen: "Fragen", kopieren: "Kopieren", verschieben: "Verschieben"})[haupt.ziehen]; n: "cursor-move"; onKlick: { const q = zz.mapToItem(null, zz.width - 286, -180); haupt.menueZiehen(q.x, q.y); } }
     }
     Rectangle { visible: o.laedt; anchors { top: kopf.bottom; topMargin: 2; left: parent.left; leftMargin: 20 } height: 2; radius: 1; color: Stil.akzent; width: 60; SequentialAnimation on x { running: o.laedt; loops: Animation.Infinite; NumberAnimation { from: 20; to: b.width - 90; duration: 700; easing.type: Easing.InOutQuad } NumberAnimation { to: 20; duration: 700; easing.type: Easing.InOutQuad } } }
 
@@ -425,6 +469,6 @@ Item {
             onDoubleClicked: m => { if (m.button === Qt.LeftButton && !(m.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) b.auf(z.nr); }
             drag.onActiveChanged: if (drag.active) Qt.callLater(b.ziehe, z.art, z.name)
         }
-        DropArea { anchors.fill: parent; enabled: z.ordner && !b.korb && !z.an; onEntered: z.ziel = true; onExited: z.ziel = false; onDropped: d => { z.ziel = false; haupt.fallen(d, o.root, z.pfad); } }
+        DropArea { anchors.fill: parent; enabled: z.ordner && !b.korb && !z.an; onEntered: { z.ziel = true; haupt.zugZiel = z.name; springauf.restart(); } onExited: { z.ziel = false; springauf.stop(); haupt.zugZiel = fall.containsDrag ? b.name : ""; } onDropped: d => { z.ziel = false; springauf.stop(); haupt.fallen(d, o.root, z.pfad, z); } Timer { id: springauf; interval: 1400; onTriggered: { z.ziel = false; b.geh(o.root, z.pfad); } } }   // kurz darüber warten öffnet den Ordner
     }
 }

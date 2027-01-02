@@ -18,6 +18,7 @@ class Dienst : public QObject {
     Q_PROPERTY(QString server MEMBER m_server NOTIFY stand)
     Q_PROPERTY(QVariantList auftraege MEMBER m_auftraege NOTIFY auftraegeNeu)
     Q_PROPERTY(QVariantList verlauf MEMBER m_verlauf NOTIFY auftraegeNeu)
+    Q_PROPERTY(bool zugleich MEMBER m_zugleich NOTIFY auftraegeNeu)
     Q_PROPERTY(QVariantList orte MEMBER m_orte NOTIFY orteNeu)
     Q_PROPERTY(QVariantList favoriten MEMBER m_favoriten NOTIFY orteNeu)
     Q_PROPERTY(bool ablageVoll MEMBER m_ablageVoll NOTIFY ablageNeu)
@@ -33,6 +34,7 @@ public:
     Q_INVOKABLE void tu(const QString &was, const QVariantMap &b, const QJSValue &f = {});
     Q_INVOKABLE QUrl adresse(const QString &was, const QVariantMap &q) const;
     Q_INVOKABLE void ladeOrte();
+    Q_INVOKABLE static int tasten();   // gedrückte Umschalttasten, auch während etwas gezogen wird
     // Zwischenablage, auch mit anderen Programmen
     Q_INVOKABLE void ablegen(const QVariantList &dinge, bool schneiden);
     Q_INVOKABLE QVariantMap abgelegt() const;
@@ -55,7 +57,7 @@ private:
     QTimer m_neu;
     int m_versuch = 0, m_rev = 0, m_dateien = 0;
     double m_gemeldet = 0;
-    bool m_da = false, m_fehlt = false, m_online = false, m_gekoppelt = false, m_ablageVoll = false;
+    bool m_da = false, m_fehlt = false, m_online = false, m_gekoppelt = false, m_ablageVoll = false, m_zugleich = false;
     QVariantList m_auftraege, m_verlauf, m_orte, m_favoriten;
     QStringList m_schnitt;
 };

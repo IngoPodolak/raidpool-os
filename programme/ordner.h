@@ -29,6 +29,7 @@ class Ordner : public QAbstractListModel {
     Q_PROPERTY(QString gruppe MEMBER m_gruppe WRITE setGruppe NOTIFY ordnungNeu)
     Q_PROPERTY(QStringList spalten MEMBER m_spalten WRITE setSpalten NOTIFY spaltenNeu)
     Q_PROPERTY(QString sammlung MEMBER m_sammlung WRITE setSammlung NOTIFY sammlungNeu)   // „image,video“: alles aus diesem Ordner und darunter
+    Q_PROPERTY(bool tief MEMBER m_tief WRITE setTief NOTIFY sammlungNeu)   // Sammlung mit Unterordnern
     Q_PROPERTY(bool endungen MEMBER m_endungen WRITE setEndungen NOTIFY ordnungNeu)
     Q_PROPERTY(bool verstreut READ verstreut NOTIFY zustand)   // Treffer aus mehreren Ordnern
     Q_PROPERTY(int anzahl READ rowCount NOTIFY inhaltNeu)
@@ -53,6 +54,7 @@ public:
     void setSpalten(const QStringList &s);
     void setSammlung(const QString &s);
     void setEndungen(bool e);
+    void setTief(bool t);
     bool verstreut() const { return m_suche.size() >= 2 || !m_sammlung.isEmpty(); }
     const Datei &bei(int i) const { return m_da[i]; }
     int gewaehlt() const { return m_wahl.size(); }
@@ -92,7 +94,7 @@ private:
     QStringList m_spalten{"zeit", "groesse"};
     QHash<QString, QJsonObject> m_mehr;
     QList<int> m_koepfe;
-    bool m_ab = false, m_versteckte = false, m_laedt = false, m_schreibbar = false, m_aktiv = true, m_endungen = true;
+    bool m_ab = false, m_versteckte = false, m_laedt = false, m_schreibbar = false, m_aktiv = true, m_endungen = true, m_tief = true;
     int m_lauf = 0, m_zeiger = -1, m_anker = -1;
     QStringList m_muster;
     QList<QRegularExpression> m_regeln;

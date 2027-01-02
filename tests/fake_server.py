@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 from http.server import ThreadingHTTPServer
 
@@ -42,6 +43,8 @@ class H(httpd.Handler):
             return self._json(401, {"error": "Kein Zugang"})
         sub = u.path[len("/api/fm/"):]
         q["root"] = up(q.get("root"))
+        if sub == "upload" and os.environ.get("LANGSAM"):   # wie über WLAN
+            time.sleep(.25)
         try:
             b = json.loads(self._body() or b"{}") if method == "POST" else {}
             if fake_papier.antwort(self, method, u.path, sub, q, b, D):

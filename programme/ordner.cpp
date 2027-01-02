@@ -120,6 +120,8 @@ void Ordner::setSammlung(const QString &s) {
     if (!m_root.isEmpty()) lies(false);
 }
 
+void Ordner::setTief(bool t) { if (t == m_tief) return; m_tief = t; emit sammlungNeu(); if (!m_sammlung.isEmpty() && !m_root.isEmpty()) { m_alle.clear(); lies(false); } }
+
 // ---------- Spalten
 QString Ordner::titel(const QString &k) {
     static const QHash<QString, QString> t{{"name", "Name"}, {"art", "Typ"}, {"endung", "Erweiterung"}, {"zeit", "Geändert"}, {"erstellt", "Erstellt"}, {"zugriff", "Letzter Zugriff"}, {"groesse", "Größe"}, {"aufnahme", "Aufgenommen"}, {"masse", "Abmessungen"}, {"laenge", "Länge"}, {"kamera", "Kamera"}, {"kopien", "Kopien"}, {"platten", "Platten"}};
@@ -191,7 +193,7 @@ void Ordner::lies(bool still) {
     const bool fotos = m_root == "fotos", sammelt = fotos || !suche && !korb && !m_sammlung.isEmpty();
     if (suche) q["q"] = m_suche;
     if (fotos) q["stand"] = m_stand;   // unverändert: die Liste kommt nicht noch einmal
-    if (sammelt) { q["recursive"] = 1; q["kinds"] = m_sammlung; }
+    if (sammelt) { q["recursive"] = m_tief ? 1 : 0; q["kinds"] = m_sammlung; }
     if (m_versteckte) q["hidden"] = 1;
     Dienst::ich()->hole(korb ? "x/papierkorb" : suche ? "search" : fotos ? "x/fotos" : sammelt ? lokal() ? "x/sammlung" : "media" : "list", korb ? QVariantMap() : q, [this, lauf, suche, korb, sammelt, fotos](const QJsonObject &o, const QString &e) {
         if (lauf != m_lauf) return;
@@ -432,7 +434,7 @@ QVariantMap Ordner::nimm(int i) const {
             {"echt", m_echt.isEmpty() ? QString() : verstreut() ? QDir(m_echt).filePath(m_pfad.isEmpty() ? d.pfad : d.pfad.mid(m_pfad.size() + 1)) : QDir(m_echt).filePath(d.name)}};
 }
 QVariantList Ordner::auswahl() const { QVariantList l; for (int i = 0; i < m_da.size(); ++i) if (m_wahl.contains(m_da[i].pfad)) l << nimm(i); return l; }
-QVariantList Ordner::vonArt(const QString &a) const { QVariantList l; for (int i = 0; i < m_da.size(); ++i) if (m_da[i].art == a) l << nimm(i); return l; }
+QVariantList Ordner::vonArt(const QString &a) const { const QStringList arten = a.split(','); QVariantList l; for (int i = 0; i < m_da.size(); ++i) if (arten.contains(m_da[i].art)) l << nimm(i); return l; }
 QVariantList Ordner::jahre() const {
     QVariantList l;
     int j = -1;

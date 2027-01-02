@@ -162,6 +162,12 @@ def taken(server, dest, names):
     return [n for n in names if n in have]
 
 
+def ort(root, path):
+    """„Downloads › Bilder“ statt Kennung und Pfad."""
+    n = next((x["name"] for x in localfs.roots() if x["id"] == root), "") if localfs.is_local(root) else "Server"
+    return " › ".join([n or "Laptop", *[x for x in path.split("/") if x]])
+
+
 def base(i):
     return i["path"].rstrip("/").rsplit("/", 1)[-1]
 
@@ -184,6 +190,116 @@ def public(self):
 
 
 jobs.Job.add, jobs.Job.public = add, public
+
+
+# ---------- Was genau läuft: jede Datei eines Auftrags dieses Geräts mit ihrem Stand, und die Geschwindigkeit der letzten Sekunden
+def mein():
+    """Der Auftrag, für den dieser Faden arbeitet."""
+    n = threading.current_thread().name
+    return jobs.JOBS.get(n[4:]) if n.startswith("job-") else None
+
+
+def dazu(name, size):
+    j = mein()
+    if j and len(getattr(j, "dateien", ())) < 20000:
+        j.__dict__.setdefault("dateien", []).append({"name": name, "size": size, "done": 0, "state": "wait"})
+
+
+def mit(name, size, f):
+    """Eine Datei überträgt sich: Stand mitschreiben."""
+    j = mein()
+    if not j:
+        return f()
+    l = j.__dict__.setdefault("dateien", [])
+    ab = getattr(j, "an", 0)
+    i = next((i for i in range(ab, len(l)) if l[i]["state"] == "wait" and (l[i]["name"] == name or l[i]["name"].endswith("/" + name))), -1)
+    if i < 0:
+        l.append({"name": name, "size": size, "done": 0, "state": "wait"})
+        i = len(l) - 1
+    d, j.an = l[i], i if i == ab else ab   # sie kommen der Reihe nach dran
+    d["state"], j.jetzt = "run", (d, j.bytes)
+    try:
+        r = f()
+        d.update(state="done", done=size)
+        return r
+    except jobs.Cancelled:
+        d["state"] = "skip"
+        raise
+    except Exception as err:
+        d.update(state="err", error=str(err))
+        raise
+
+
+_walk, _copy, _down, _up = localfs._walk_local, localfs._copy, conn.Server.download, conn.Server.upload
+
+
+def groesse(f):
+    try:
+        return os.path.getsize(f)
+    except OSError:
+        return 0
+
+
+def walk(full):
+    for f in _walk(full):
+        dazu(os.path.relpath(f, os.path.dirname(full)), groesse(f))
+        yield f
+
+
+def kopie(src, dst, j):
+    return mit(os.path.basename(src), groesse(src), lambda: _copy(src, dst, j))
+
+
+def laden(self, root, path, dest, progress=None):
+    return mit(path.rsplit("/", 1)[-1], 0, lambda: _down(self, root, path, dest, progress))
+
+
+def senden(self, local, root, path, name=None, overwrite=True, progress=None):
+    def los():
+        """Das letzte Stück meldet die Grundlage nicht, kleine Dateien zählten darum gar nicht mit."""
+        da = [0]
+
+        def zaehl(n):
+            da[0] += n
+            progress(n)
+        r = _up(self, local, root, path, name, overwrite, progress and zaehl)
+        if progress and groesse(local) > da[0]:
+            progress(groesse(local) - da[0])
+        return r
+    return mit(os.path.basename(local), groesse(local), los)
+
+
+localfs._walk_local, localfs._copy, conn.Server.download, conn.Server.upload = walk, kopie, laden, senden
+VON = {}   # Auftrag → woher und wie viele
+
+
+def stand(d):
+    """Auftrag dieses Geräts mit allem, was das Übertragungsfenster zeigt."""
+    j = jobs.JOBS.get(d["id"])
+    if not j:
+        return d
+    now, l = time.time(), j.__dict__.setdefault("takte", [])
+    if not l or now - l[-1][0] > .4:
+        l.append((now, j.bytes))
+        del l[:-12]
+    alt = next((x for x in l if now - x[0] < 4), l[-1])
+    if d["state"] == "läuft" and now - alt[0] > .8:
+        d["speed"] = int((j.bytes - alt[1]) / (now - alt[0]))
+    a = getattr(j, "jetzt", None)
+    if a and a[0]["state"] == "run":
+        a[0]["done"] = min(a[0]["size"] or 1 << 60, j.bytes - a[1])
+        d["current"] = a[0]["name"]
+    d.update(von=VON.get(d["id"], ("", ""))[0], ziel=VON.get(d["id"], ("", ""))[1], namen=getattr(j, "namen", [d["name"]]))
+    return d
+
+
+def jobdateien(l):
+    """Höchstens 300 Zeilen, rund um die laufende Datei."""
+    i = next((i for i, x in enumerate(l) if x["state"] == "run"), None)
+    ab = 0 if i is None or len(l) <= 300 else max(0, min(len(l) - 300, i - 20))
+    return {"files": l[ab:ab + 300], "offset": ab, "total": len(l)}
+
+
 ZURUECK = {}   # Auftrag → wie er sich zurücknehmen lässt
 
 
@@ -247,7 +363,7 @@ class Handler(httpd.Handler):
             busy = any(j["state"] not in DONE for j in A.all_jobs())
             rev = STATE.wait(int(q.get("seit") or 0), 1 if busy else 25)
             A.fresh()
-            return {"rev": rev, "dateien": STATE.files, "online": bool(S.resolve()), "gekoppelt": A.s.paired, "server": A.s.get("server") or "Server", "jobs": A.all_jobs(), "verlauf": [{**x, "zurueck": i in ZURUECK and x["state"] == "fertig"} for i, x in reversed(list(A.verlauf.items()))], "meldungen": [m for m in A.ui.notes if time.time() - m[0] < 30]}
+            return {"rev": rev, "dateien": STATE.files, "online": bool(S.resolve()), "gekoppelt": A.s.paired, "server": A.s.get("server") or "Server", "jobs": A.all_jobs(), "zugleich": A.zugleich, "verlauf": [{**{k: v for k, v in x.items() if k != "dateien"}, "zurueck": i in ZURUECK and x["state"] == "fertig"} for i, x in reversed(list(A.verlauf.items()))], "meldungen": [m for m in A.ui.notes if time.time() - m[0] < 30]}
         M = A.medien
         if p == "papiere" and method == "GET":
             return A.papiere.frage(q)
@@ -310,6 +426,18 @@ class Handler(httpd.Handler):
                 S.json("POST", "/api/fm/clear_done", {})
             STATE.bump()
             return {"ok": True}
+        if p == "jobdateien":
+            i = q["id"]
+            if i.startswith("L"):
+                j = jobs.JOBS.get(i)
+                return jobdateien(getattr(j, "dateien", [])) if j else A.verlauf.get(i, {}).get("dateien") or jobdateien([])
+            return S.json("GET", "/api/fm/job_files?" + urllib.parse.urlencode({"id": i, "offset": -1, "limit": 300}))
+        if p == "schreibt":   # wohin der Server neue Dateien gerade legt: schneller Zwischenspeicher oder gleich auf die Platten
+            return S.json("GET", "/api/fm/writestate?" + urllib.parse.urlencode({"root": q["root"]}))
+        if p in ("vorrang", "zugleich") and method == "POST":
+            r = S.json("POST", "/api/fm/move_up", {"id": b["id"]}) if p == "vorrang" else S.json("POST", "/api/fm/parallel", {"on": bool(b["an"])})
+            NEU.set()
+            return r
         if p == "uebertragen" and method == "POST":
             return self.move(b)
         if p == "papierkorb":
@@ -361,7 +489,7 @@ class Handler(httpd.Handler):
         if p == "merkmale":
             return self.merkmale(q)
         if p == "sammlung":   # Fotos oder Medien eines Ordners und aller darunter, mit Aufnahmedatum
-            d = localfs.media(q["root"], q.get("path", ""), True, q.get("kinds"))
+            d = localfs.media(q["root"], q.get("path", ""), q.get("recursive", "1") != "0", q.get("kinds"))
             top = localfs.resolve(q["root"], "")[1]
             m, fehlt = merkmale.von([(x["path"], os.path.join(top, x["path"])) for x in d["items"]], STATE.bump)
             for x in d["items"]:
@@ -483,6 +611,13 @@ class Handler(httpd.Handler):
         if here or localfs.is_local(dest["root"]):
             paare = self.paare(items, dest, conflict) if not b.get("still") else []
             r = localfs.transfer(A.server, d)
+            if j := jobs.JOBS.get(r.get("local")):
+                j.namen = [base(i) for i in items][:20]
+                VON[j.id] = (ort(items[0]["root"], items[0]["path"].rpartition("/")[0]), ort(dest["root"], dest["path"]))
+                if v := A.verlauf.get(j.id):   # war schon fertig, bevor das hier stand
+                    v.update(von=VON[j.id][0], ziel=VON[j.id][1], namen=j.namen)
+                for k in list(VON)[:-60]:
+                    del VON[k]
             if r.get("local") and paare:
                 melde({"op": b["op"], "paare": paare}, r["local"])
                 r["zurueck"] = r["local"]
@@ -533,6 +668,7 @@ class App(httpd.App):
         srv.daemon_threads = True
         self.port = srv.server_address[1]
         self.ui, self.seen, self.far, self.was, self.verlauf = Ui(), {}, [], {}, {}
+        self.zugleich = False
         self.host = Wirt(self, self.ui)
         self.medien = medien.Medien(self, lambda *_: STATE.bump(files=True))
         self.papiere = papiere.Papiere(self.server, lambda: [(r["id"], r["path"]) for r in localfs.roots() if r["id"] in ("local:documents", "local:desktop", "local:downloads")])
@@ -553,21 +689,27 @@ class App(httpd.App):
                     self.server.failed()
 
     def all_jobs(self):
-        l = [{**j, "wo": "laptop"} for j in jobs.snapshot()] + self.far
+        l = [stand({**j, "wo": "laptop"}) for j in jobs.snapshot()] + self.far
         for j in l:   # Fertiges verschwindet nach ein paar Sekunden, im Verlauf bleibt es stehen
             if j["state"] in DONE and j["kind"] != "open":
-                self.verlauf.setdefault(j["id"], {**j, "speed": 0, "t": time.time()})
+                self.verlauf.setdefault(j["id"], {**j, "speed": 0, "t": time.time(), "dateien": jobdateien(getattr(jobs.JOBS.get(j["id"]), "dateien", []))})
         for k in list(self.verlauf)[:-30]:
             del self.verlauf[k]
         return l
+
+    def auftraege(self):
+        d = self.server.json("GET", "/api/fm/jobs", timeout=8)
+        self.zugleich = bool(d.get("parallel"))
+        return d
 
     def watch(self):
         """Aufträge des Servers holen und fertige melden, damit die Ordner sich auffrischen."""
         while True:
             try:
                 far = [{"id": j["id"], "kind": j.get("op") or j.get("kind") or "copy", "name": j.get("name") or (j.get("names") or ["Auftrag"])[0], "dest": j.get("dest_name") or "Server", "bytes": j.get("bytes") or 0,
-                        "total": j.get("total") or 0, "files": j.get("files") or 0, "total_files": j.get("total_files") or 0, "state": j.get("state"), "error": j.get("error"), "speed": j.get("speed") or 0, "wo": "server"}
-                       for j in self.server.json("GET", "/api/fm/jobs", timeout=8).get("jobs") or []] if self.server.resolve() else []
+                        "total": j.get("total") or 0, "files": j.get("files") or 0, "total_files": j.get("total_files") or 0, "state": j.get("state"), "error": j.get("error"), "speed": j.get("speed") or 0, "wo": "server", "current": j.get("current") or "", "von": j.get("src_label") or "", "ziel": j.get("dest_label") or "",
+                        "namen": (j.get("names") or [])[:20], "anzahl": len(j.get("names") or []), "platz": j.get("queue_pos") or 0, "grund": j.get("wait_reason") or "", "ort": j.get("dest_root") or ""}
+                       for j in self.auftraege().get("jobs") or []] if self.server.resolve() else []
             except (ValueError, ConnectionError, KeyError, TypeError, AttributeError):
                 far = []
             changed, self.far = far != self.far, far
