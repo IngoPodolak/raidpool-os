@@ -143,6 +143,8 @@ export class Fenster {
         // Eigene Fenster wachsen aus ihrem Symbol, die übliche Bewegung von GNOME entfällt dafür
         const wm = Main.wm, own = w => this._shell.own(w), was = this._was = wm._shouldAnimateActor;
         wm._shouldAnimateActor = function (a, types) {
+            if (a.meta_window && shell.istStart(a.meta_window))   // sie kommt verborgen und blendet erst ein, wenn sie fertig ist
+                return false;
             return a.meta_window && !a.meta_window._raidpoolBorn && own(a.meta_window) ? false : was.call(this, a, types);
         };
         this._r = 20;

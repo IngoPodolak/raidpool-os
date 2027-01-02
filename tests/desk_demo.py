@@ -88,6 +88,9 @@ class Fake(o.Desk):
     def icon(self, i): return None  # noqa: E704
     def launch(self, i): CALLS.append(["launch", i])  # noqa: E704
     def shell(self, m, a=None):
+        if m == "Ready" and os.environ.get("FERTIG"):   # echte Sitzung: die Meldung kommt wirklich an (start_check.py)
+            import subprocess
+            return subprocess.run(["gdbus", "call", "--session", "--dest", "org.raidpool.Shell", "--object-path", "/org/raidpool/Shell", "--method", "org.raidpool.Shell.Ready"], check=False)
         if m != "List": CALLS.append([m, a])  # noqa: E701
         return [json.dumps([{"id": 11, "title": "Bericht – WordCraft", "app": "WordCraft", "name": "WordCraft", "active": True, "min": False}, {"id": 12, "title": "Neuer Tab", "app": "Google Chrome", "name": "Chrome", "active": False, "min": True}, *([{"id": 13, "title": "raidpool-windows (1) – Virt Viewer", "app": "remote-viewer.desktop", "name": "Remote-Viewer", "active": False, "min": False}] if os.environ.get("RPOS_VM") else [])])]
 

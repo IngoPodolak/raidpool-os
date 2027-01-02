@@ -455,25 +455,35 @@ class OsStart(server.Start):
             return web.json_response({"ha": self.o["ha"], "access_token": t, "until": s["until"]}, headers={"Cache-Control": "no-store"})
         raise web.HTTPUnauthorized(text="Nicht angemeldet")
 
+    def anmeldebild(self, data):
+        """Dasselbe Bild auf dem Anmeldebildschirm, dann steht es vom Passwort bis zum Schreibtisch. Geprüft wird jedes Mal, denn hat es einmal nicht geklappt, bliebe dort sonst für immer ein altes."""
+        neu = LOGIN / f"neu-{os.getuid()}.jpg"
+        try:
+            if (LOGIN / "hintergrund.jpg").read_bytes() == data:
+                return
+        except OSError:
+            pass
+        try:
+            neu.write_bytes(data)
+            neu.chmod(0o644)
+            neu.replace(LOGIN / "hintergrund.jpg")
+        except OSError as e:
+            logging.warning("Bild für den Anmeldebildschirm: %s", e)
+
     async def os(self, q, path):
         job = asyncio.to_thread
         if path.startswith("mit/"):
             return await self.mit(q, path[4:])
         if path == "wall" and q.method == "POST":   # dasselbe Bild auch hinter der Startseite, für den Moment beim Anmelden
-            data = await q.content.read(12_000_000)
-            if not data.startswith(b"\xff\xd8"):
-                raise ValueError("Kein Bild")
+            data = await server.ganz(q.content, 12_000_000)
+            if not data.startswith(b"\xff\xd8") or not data.rstrip(b"\0").endswith(b"\xff\xd9"):   # halbe Bilder zeigt GNOME mit leerer Fläche an
+                raise ValueError("Kein vollständiges Bild")
             olds = list(HOME.glob("hintergrund-*.jpg"))
+            self.anmeldebild(data)
             if len(olds) == 1 and olds[0].read_bytes() == data:   # dasselbe wie beim letzten Mal: nichts anfassen, sonst flackert es bei jedem Anmelden
                 return web.json_response({"ok": True})
             f = HOME / f"hintergrund-{secrets.token_hex(3)}.jpg"
             f.write_bytes(data)
-            try:   # und auf dem Anmeldebildschirm, dann steht es vom Passwort bis zum Schreibtisch
-                (LOGIN / "neu.jpg").write_bytes(data)
-                (LOGIN / "neu.jpg").chmod(0o644)
-                (LOGIN / "neu.jpg").replace(LOGIN / "hintergrund.jpg")
-            except OSError as e:
-                logging.info("Bild für den Anmeldebildschirm: %s", e)
             for k in ("picture-uri", "picture-uri-dark"):
                 await sh("gsettings", "set", "org.gnome.desktop.background", k, f.as_uri())
             await sh("gsettings", "set", "org.gnome.desktop.background", "picture-options", "zoom")

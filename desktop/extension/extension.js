@@ -8,6 +8,7 @@ import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Keyboard from "resource:///org/gnome/shell/ui/status/keyboard.js";
 import * as LoginManager from "resource:///org/gnome/shell/misc/loginManager.js";
+import * as Background from "resource:///org/gnome/shell/ui/background.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import {Extension} from "resource:///org/gnome/shell/extensions/extension.js";
 import {Aufnahme} from "./aufnahme.js";
@@ -54,7 +55,7 @@ export default class RaidpoolShell extends Extension {
         // Was vorher galt, wird darum hier aufgehoben und beim Einschalten wieder eingesetzt
         const keep = this._keep;
         this._keep = null;
-        this._ready = !!keep?.ready;
+        this._ready = this._klar = !!keep?.ready;
         this._calm = 0;
         this._late = 0;
         // Die obere Leiste verschwindet ganz, auch der Platz, den sie freihält
@@ -77,7 +78,7 @@ export default class RaidpoolShell extends Extension {
         this._on(global.window_manager, "destroy", () => this._changed());
         this._on(global.window_manager, "minimize", () => this._changed());
         scenery.desk = () => {
-            const a = this.actor(), [x, y] = a?.get_transformed_position() ?? [];
+            const a = this._klar || this._ready && !this._start ? this.actor() : null, [x, y] = a?.get_transformed_position() ?? [];   // solange sie verborgen ist, zeigt Glas den Hintergrund
             return a && Number.isFinite(x) ? {a, x, y} : null;
         };
         scenery.hit = (x, y, w, h) => global.get_window_actors().some(a => {
@@ -115,7 +116,7 @@ export default class RaidpoolShell extends Extension {
             this._on(Main.layoutManager, "startup-complete", () => Main.overview.hide());
         // Schaltet eine andere Erweiterung (Leisten von Zorin und Ubuntu) beim Start die Übersicht ab, beginnt GNOME unsichtbar und verkleinert und
         // blendet dann ein. Dieses Einblenden entfällt hier, also muss die Oberfläche auf jeden Fall wieder sichtbar werden
-        const show = () => {
+        const E = this, show = () => {
             const u = Main.layoutManager.uiGroup;
             u.remove_all_transitions();
             u.set_scale(1, 1);
@@ -130,6 +131,11 @@ export default class RaidpoolShell extends Extension {
             Main.layoutManager._startupAnimationSession = function () {
                 delete this._startupAnimationSession;
                 show();
+                try {
+                    E._weich(St.Settings.get().enable_animations);
+                } catch (e) {   // nur Zierde, der Start darf daran nicht hängen bleiben
+                    logError(e, "Übergang");
+                }
                 this._startupAnimationComplete();
             };
         if (!keep)
@@ -294,7 +300,7 @@ export default class RaidpoolShell extends Extension {
                 const d = this._last, a = this._apps, want = new Set([d.dots, ...d.l.map(e => e.p), ...Object.values(d.glyphs ?? {}), ...a?.l?.map(e => e.p) ?? []]);
                 if (d.hide)
                     return GLib.SOURCE_REMOVE;
-                const t = JSON.stringify({v: 1, ...d, l: d.l.filter(e => !e.gap && (e.hr || e.p)).map(e => e.hr ? e : {...e, n: "", act: 0, open: 0}), extra: {}, apps: a, desk: this._desk && {...this._desk, weg: 0, chips: []}, pics: Object.fromEntries(Object.entries(this._pics).filter(([k]) => want.has(k)))});
+                const t = JSON.stringify({v: 1, ...d, l: d.l.filter(e => !e.gap && !e.nur && (e.hr || e.p)).map(e => e.hr ? e : {...e, n: "", act: 0, open: 0}), extra: {}, apps: a, desk: this._desk && {...this._desk, weg: 0, chips: []}, pics: Object.fromEntries(Object.entries(this._pics).filter(([k]) => want.has(k)))});
                 if (t === this._stored)
                     return GLib.SOURCE_REMOVE;
                 this._stored = t;
@@ -616,6 +622,26 @@ export default class RaidpoolShell extends Extension {
             this._changed();
     }
 
+    /** Der Anmeldebildschirm zeigt dasselbe Bild verschwommen. Von dort wird es hier in Ruhe scharf, statt zu springen. */
+    _weich(an) {
+        if (!an)
+            return;
+        const [width, height] = [global.stage.width, global.stage.height], l = new Clutter.Actor({reactive: false, clip_to_allocation: true, width, height}), b = new Clutter.Actor({width, height, clip_to_allocation: true});
+        const bg = new Meta.BackgroundGroup(), viele = Main.layoutManager.monitors.map((_m, monitorIndex) => new Background.BackgroundManager({container: bg, monitorIndex}));
+        b.add_child(bg);
+        b.add_effect(new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR, radius: 90, brightness: 1}));
+        l.add_child(b);
+        Main.layoutManager.uiGroup.insert_child_above(l, global.window_group);
+        l.ease({opacity: 0, delay: 150, duration: 900, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD, onStopped: () => {
+            viele.forEach(x => x.destroy());
+            l.destroy();
+        }});
+    }
+
+    istStart(w) {
+        return w === this._start || this._isStart(w) && !this.own(w);
+    }
+
     _isStart(w) {
         return (w.get_wm_class() === START || w.get_gtk_application_id() === "org.raidpool.Start") && w.get_title() !== "Bei YouTube anmelden";
     }
@@ -628,10 +654,13 @@ export default class RaidpoolShell extends Extension {
             this.tisch?.ordne();
             this._wins?.drop(w);
             this._veil();
+            const q = w.get_compositor_private();   // GNOME setzt sie beim Öffnen sonst wieder auf sichtbar, dann steht ein leeres Fenster vor dem Hintergrund
+            if (q)
+                this._on(q, "notify::opacity", () => !this._ready && q.opacity !== 1 && this._veil());
             w.stick();
             this._on(w, "raised", () => w.lower());
             this._on(w, "unmanaged", () => {
-                this._ids = this._ids.filter(([o]) => o !== w);
+                this._ids = this._ids.filter(([o]) => o !== w && o !== q);
                 if (this._start === w)
                     this._start = null;
             });
@@ -676,9 +705,11 @@ export default class RaidpoolShell extends Extension {
         const a = this._ready ? null : this._start?.get_compositor_private();
         if (!a)
             return;
+        a.remove_all_transitions();
+        a.set({scale_x: 1, scale_y: 1, translation_x: 0, translation_y: 0});
         a.opacity = 1;   // nicht 0: Ganz unsichtbare Fenster bekommen keine neuen Bilder und bleiben dann halb gezeichnet
         if (!this._late) {
-            this._late = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 9000, () => {
+            this._late = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 15000, () => {
                 this._late = 0;
                 this.Ready();
                 return GLib.SOURCE_REMOVE;
@@ -730,7 +761,14 @@ export default class RaidpoolShell extends Extension {
         this._wish = null;
         this._place();
         this._dock?.show();
-        this._start?.get_compositor_private()?.ease({opacity: 255, duration: 900, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD});
+        const klar = () => {
+            this._klar = true;
+            behind();
+        };
+        const a = this._start?.get_compositor_private();
+        if (!a)
+            return klar();
+        a.ease({opacity: 255, duration: 700, mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD, onStopped: klar});
     }
 
     _place() {
