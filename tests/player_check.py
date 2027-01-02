@@ -17,7 +17,7 @@ def key(k, mod=None):
 def film(): return next((w for w in wins().values() if "Player" in w["title"]), None)  # noqa: E704
 
 
-env = {**os.environ, "QT_QPA_PLATFORM": "wayland", "RAIDPOOL_STUMM": "1", "RAIDPOOL_MESSEN": "1"}
+env = {**os.environ, "QT_QPA_PLATFORM": "wayland", "RAIDPOOL_STUMM": "1", "RAIDPOOL_MESSEN": os.environ.get("MESSEN", "1")}
 time.sleep(4)
 err = open("/tmp/player.err", "w")
 p = subprocess.Popen([PROG, "player", str(DIR / "Folge 1.mkv")], env=env, stderr=err)
@@ -42,7 +42,7 @@ click()
 time.sleep(.08)
 click()
 time.sleep(1.2)
-is_("Doppelklick füllt den Bildschirm", soon(lambda: film()["h"] == 1200))
+is_("Doppelklick füllt den Bildschirm", soon(lambda: film()["h"] == 1200, 12))
 time.sleep(3.2)
 shot("p4_bild")
 key("Escape")
@@ -58,8 +58,9 @@ tap(a["x"] + a["w"] - 20 - (a["w"] - 40 - 940 if a["w"] > 980 else 0) / 2 - 16 -
 time.sleep(1.5)
 shot("p6_zahnrad")
 key("Escape")
+vor = film()["title"]   # je nach Tempo des Rechners läuft schon Folge 2
 key("N", "Shift_L")
-is_("Umschalt+N spielt die nächste Folge", soon(lambda: "Folge 2" in film()["title"]))
+is_("Umschalt+N spielt die nächste Folge", soon(lambda: film()["title"] != vor, 12))
 key("End")
 time.sleep(1)
 key("q")

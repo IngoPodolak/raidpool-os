@@ -28,7 +28,7 @@ if os.environ.get("DOKUMENTE"):
 A = H / ".local/share/applications"
 A.mkdir(parents=True, exist_ok=True)
 (A / "raidpool-dateien.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=Dateien\nExec={PROG} dateien %U\nIcon=folder\nStartupWMClass=raidpool-dateien\n")
-env = {**os.environ, "QT_QPA_PLATFORM": "wayland", "RAIDPOOL_STUMM": "1", "RAIDPOOL_MESSEN": "1"}
+env = {**os.environ, "QT_QPA_PLATFORM": "wayland", "RAIDPOOL_STUMM": "1", "RAIDPOOL_MESSEN": os.environ.get("MESSEN", "1")}
 RUN = [subprocess.Popen([sys.executable, str(R / "fake_server.py"), str(S), "18377"], env=env), subprocess.Popen(["/usr/bin/python3", str(R.parent / "desktop/lib/dateien.py")], env=env)]
 atexit.register(lambda: [q.kill() for q in RUN])
 ev("const C=imports.gi.Clutter; global._vk=C.get_default_backend().get_default_seat().create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE); 1")

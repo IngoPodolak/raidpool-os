@@ -332,15 +332,26 @@ void Ordner::ordne() {
     c.setNumericMode(true);
     c.setCaseSensitivity(Qt::CaseInsensitive);
     const bool eigen = !m_lib.isEmpty() && m_nach == "name" && !m_ab && m_gruppe.isEmpty() && m_suche.isEmpty();   // die Mediathek hat ihre eigene Reihenfolge
-    if (!eigen) std::stable_sort(neu.begin(), neu.end(), [&](const Datei &a, const Datei &b) {
-        if (!m_gruppe.isEmpty() && a.gruppe != b.gruppe) return a.rang != b.rang ? a.rang < b.rang : c.compare(a.gruppe, b.gruppe) < 0;
-        if (a.ordner != b.ordner) return a.ordner;
-        int v = 0;
-        if (m_nach == "art" || m_nach == "endung" || m_nach == "kamera" || m_nach == "platten") v = c.compare(wert(a, m_nach), wert(b, m_nach));
-        else if (m_nach != "name") { const double x = zahl(a, m_nach), y = zahl(b, m_nach); v = x < y ? 1 : x > y ? -1 : 0; }   // Neuestes und Größtes zuerst
-        if (!v) return m_nach == "name" && m_ab ? c.compare(a.name, b.name) > 0 : c.compare(a.name, b.name) < 0;
-        return m_ab ? v > 0 : v < 0;
-    });
+    if (!eigen) {   // Schlüssel einmal je Datei rechnen, nicht bei jedem Vergleich
+        const bool text = m_nach == "art" || m_nach == "endung" || m_nach == "kamera" || m_nach == "platten", zahlen = !text && m_nach != "name", gruppen = !m_gruppe.isEmpty(), nameAb = m_nach == "name" && m_ab;
+        struct S { QCollatorSortKey name, wert; double zahl; int i; };
+        std::vector<S> k;
+        k.reserve(neu.size());
+        const auto leer = c.sortKey(QString());
+        for (int i = 0; i < neu.size(); ++i) k.push_back({c.sortKey(neu[i].name), text ? c.sortKey(wert(neu[i], m_nach)) : leer, zahlen ? zahl(neu[i], m_nach) : 0, i});
+        std::stable_sort(k.begin(), k.end(), [&](const S &x, const S &y) {
+            const Datei &a = neu[x.i], &b = neu[y.i];
+            if (gruppen && a.gruppe != b.gruppe) return a.rang != b.rang ? a.rang < b.rang : c.compare(a.gruppe, b.gruppe) < 0;
+            if (a.ordner != b.ordner) return a.ordner;
+            const int v = text ? x.wert.compare(y.wert) : x.zahl < y.zahl ? 1 : x.zahl > y.zahl ? -1 : 0;   // Neuestes und Größtes zuerst
+            if (!v) { const int n = x.name.compare(y.name); return nameAb ? n > 0 : n < 0; }
+            return m_ab ? v > 0 : v < 0;
+        });
+        QList<Datei> fertig;
+        fertig.reserve(neu.size());
+        for (const S &x : k) fertig << std::move(neu[x.i]);
+        neu = std::move(fertig);
+    }
     paare(neu);
     const QString z = m_zeiger >= 0 && m_zeiger < m_da.size() ? m_da[m_zeiger].pfad : QString();
     // Gleiche Reihenfolge: nur Werte auffrischen, dann flackert nichts und die Liste bleibt stehen
@@ -427,16 +438,26 @@ void Reihen::baue() {
         for (; i < e; i += m_n) z << Zeile{{}, i, std::min(m_n, e - i)};
         i = e;
     }
-    if (z == m_z) {}
-    else if (z.size() == m_z.size()) { m_z = z; emit dataChanged(index(0), index(z.size() - 1)); }
-    else {   // am Ende anbauen oder abschneiden, dann bleibt die Ansicht stehen
-        const int alt = m_z.size(), neu = z.size();
-        if (neu > alt) { beginInsertRows({}, alt, neu - 1); m_z = z; endInsertRows(); }
-        else { beginRemoveRows({}, neu, alt - 1); m_z = z; endRemoveRows(); }
-        if (std::min(alt, neu)) emit dataChanged(index(0), index(std::min(alt, neu) - 1));
-    }
+    if (z == m_z) { ++m_stand; emit neu(); return; }
+    emit umbauVor();
+    beginResetModel();
+    m_z = z;
+    m_k.clear();
+    m_k.reserve(z.size() + 1);
+    int k = 0;
+    for (const Zeile &x : z) { m_k << k; k += !x.kopf.isEmpty(); }
+    m_k << k;
+    endResetModel();
     ++m_stand;
     emit neu();
+    emit umbauNach();
+}
+QVariantMap Reihen::zeile(int i) const { return i < 0 || i >= m_z.size() ? QVariantMap() : QVariantMap{{"kopf", m_z[i].kopf}, {"ab", m_z[i].ab}, {"zahl", m_z[i].n}}; }
+double Reihen::hoehe(int i, double zelle, double kopf) const { if (m_k.isEmpty()) return 0; i = std::clamp<int>(i, 0, m_k.size() - 1); return m_k[i] * kopf + (i - m_k[i]) * zelle; }
+int Reihen::zeileBei(double y, double zelle, double kopf) const {
+    int a = 0, b = m_z.size();
+    while (b - a > 1) { const int m = (a + b) / 2; hoehe(m, zelle, kopf) <= y ? a = m : b = m; }
+    return m_z.isEmpty() ? -1 : a;
 }
 QVariant Reihen::data(const QModelIndex &i, int r) const {
     if (!i.isValid() || i.row() >= m_z.size()) return {};
@@ -444,10 +465,11 @@ QVariant Reihen::data(const QModelIndex &i, int r) const {
     return r == Qt::UserRole + 1 ? QVariant(z.kopf) : r == Qt::UserRole + 2 ? QVariant(z.ab) : QVariant(z.n);
 }
 double Reihen::oben(int d, double zelle, double kopf) const {
-    double y = 0;
-    for (const Zeile &z : m_z) { if (z.kopf.isEmpty() && d < z.ab + z.n) return y; y += z.kopf.isEmpty() ? zelle : kopf; }
-    return y;
+    int a = 0, b = m_z.size();   // letzte Zeile, die nicht hinter dieser Datei anfängt. Die Überschrift hat dieselbe Nummer wie ihre erste Zeile
+    while (b - a > 1) { const int m = (a + b) / 2; m_z[m].ab <= d ? a = m : b = m; }
+    return m_z.isEmpty() ? 0 : hoehe(a, zelle, kopf);
 }
+int Reihen::beiHoehe(double y, double zelle, double kopf) const { const int i = zeileBei(y, zelle, kopf); return i < 0 ? -1 : m_z[i].ab; }
 QVariantList Reihen::zwischen(double x1, double y1, double x2, double y2, double b, double zelle, double kopf) const {
     QVariantList l;
     double y = 0;

@@ -30,6 +30,9 @@ Item {
     readonly property bool korb: o.root === "papierkorb"
     readonly property var ansicht: kacheln ? gitter : liste
     readonly property int spalten: kacheln ? Math.max(1, (art === "namen" ? Math.floor(gitter.width / 270) : Math.round(gitter.width / (art === "medien" ? haupt.kachel * 1.45 : haupt.kachel)))) : 1
+    property int hoechstens: 0
+    readonly property int bedarf: kacheln ? Math.max(spalten, Math.round(gitter.width / haupt.kachel)) : 0
+    onBedarfChanged: if (bedarf > hoechstens) hoechstens = bedarf
     readonly property real zelleB: gitter.width / spalten
     readonly property bool plakat: { stand; return art === "kacheln" && !!o.lib.view && o.anzahl > 0 && !!o.nimm(0).poster; }   // Filme und Serien hochkant
     readonly property real zelleH: art === "namen" ? zeile : art === "fotos" ? zelleB : art === "medien" ? zelleB * 9 / 16 + 46 : plakat ? zelleB * 1.5 + 44 : haupt.kachel * .92 + 18
@@ -399,32 +402,36 @@ Item {
             }
         }
         // ---------- Kacheln, Fotos und Medien: Zeilen mit mehreren Dateien, dazwischen die Überschriften der Gruppen
-        Reihen { id: reihen; ordner: b.kacheln ? o : null; breit: b.spalten }
-        ListView {
+        Reihen {
+            id: reihen
+            ordner: b.kacheln ? o : null; breit: b.spalten
+            property int merk: -1
+            property real hoch: 0      // so hoch waren die Zeilen vorher
+            onUmbauVor: merk = gitter.contentY - gitter.originY > 4 ? beiHoehe(gitter.contentY - gitter.originY, hoch || b.zelleH, b.kopfH) : -1
+            onUmbauNach: { hoch = b.zelleH; if (merk > 0) Qt.callLater(stelle); }
+            function stelle() { if (merk > 0 && b.kacheln) rolle.geh(oben(merk, b.zelleH, b.kopfH), true); merk = -1; }
+        }
+        Gitter {
             id: gitter
             visible: b.kacheln
             anchors { fill: parent; rightMargin: 10 }
-            interactive: false
-            model: reihen
-            cacheBuffer: 600
-            reuseItems: true
-            delegate: Item {
+            quelle: reihen
+            zelle: b.zelleH; kopfH: b.kopfH
+            zeile: Item {
                 id: rz
-                required property string kopf
-                required property int ab
-                required property int zahl
-                property bool ruht: false
-                ListView.onPooled: ruht = true
-                ListView.onReused: ruht = false
-                width: gitter.width
-                height: kopf ? b.kopfH : b.zelleH
+                readonly property string kopf: parent ? parent.parent.kopf : ""
+                readonly property int ab: parent ? parent.parent.ab : 0
+                readonly property int zahl: parent ? parent.parent.zahl : 0
                 Kopf { visible: !!rz.kopf; width: parent.width; height: parent.height; text: rz.kopf; zahl: rz.zahl }
                 Row {
+                    visible: !rz.kopf
                     Repeater {
-                        model: rz.kopf ? 0 : rz.zahl
+                        model: b.hoechstens   // wächst nur. Was zu viel ist, bleibt unsichtbar liegen
                         Zelle {
                             id: kz
-                            readonly property var d: { reihen.stand; return o.nimm(rz.ab + index); }
+                            readonly property bool gibt: !rz.kopf && index < rz.zahl
+                            readonly property var d: { reihen.stand; return gibt ? o.nimm(rz.ab + index) : ({}); }
+                            visible: gibt
                             readonly property bool schlicht: b.art === "namen"
                             readonly property bool foto: b.art === "fotos"
                             readonly property bool film: b.art === "medien"
@@ -437,7 +444,7 @@ Item {
                             art: d.art || ""
                             ordner: !!d.ordner
                             dev: d.dev || ""
-                            an: { b.stand; return o.istGewaehlt(nr); }
+                            an: { b.stand; return gibt && o.istGewaehlt(nr); }
                             width: b.zelleB; height: b.zelleH
                             opacity: dienst.geschnitten.includes(o.root + "/" + pfad) ? .45 : 1
                             Rectangle {
@@ -447,7 +454,7 @@ Item {
                                 color: kz.ziel ? Qt.rgba(.42, .75, .94, .45) : kz.an ? Qt.rgba(.42, .75, .94, .28) : kz.drueber ? Qt.rgba(1, 1, 1, .07) : "transparent"
                                 readonly property int vor: haupt.haken ? 28 : 0
                                 Bild { x: 10 + parent.vor; anchors.verticalCenter: parent.verticalCenter; n: kz.schlicht ? b.korb ? Stil.zeichen(kz.art, kz.name) : b.zeichen(kz.d) : ""; gr: Math.min(28, b.zeile * .54); farbe: Stil.farbe[kz.art] || Stil.farbe.file }
-                                Loader { active: kz.schlicht && b.nennt === kz.pfad && b.kacheln && !rz.ruht; z: 4; x: 36 + parent.vor; width: parent.width - x - 4; height: parent.height - 4; y: 2; sourceComponent: Namensfeld { d: kz.d } }
+                                Loader { active: kz.schlicht && b.nennt === kz.pfad && b.kacheln && kz.gibt; z: 4; x: 36 + parent.vor; width: parent.width - x - 4; height: parent.height - 4; y: 2; sourceComponent: Namensfeld { d: kz.d } }
                                 Wort { visible: b.nennt !== kz.pfad; x: 44 + parent.vor; width: parent.width - x - (kz.dev ? 30 : 10); height: parent.height; text: kz.schlicht ? haupt.endungen || kz.ordner ? kz.name : kz.name.replace(/(.)\.[^.]+$/, "$1") : ""; font.pixelSize: b.zeile < 42 ? 13 : 14 }
                                 Bild { visible: !!kz.dev; anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter } n: "check-circle"; gr: 16; farbe: "#5fd08a" }
                             }
@@ -479,7 +486,7 @@ Item {
                                 Wort { visible: !kz.foto; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: kz.film ? 13 : 26; leftMargin: 12; rightMargin: 12 } height: 20; text: haupt.endungen && !kz.film || kz.ordner ? kz.name : kz.name.replace(/(.)\.[^.]+$/, "$1"); font.pixelSize: kz.film ? 14 : 13; horizontalAlignment: kz.film ? Text.AlignLeft : Text.AlignHCenter; elide: kz.film ? Text.ElideRight : Text.ElideMiddle }
                             }
                             Wort { visible: !kz.foto && !kz.film && !kz.schlicht; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 14; bottomMargin: 12 } height: 16; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 11; color: Stil.matt; text: [kz.d.sub || "", kz.d.count ? String(kz.d.count) : "", kz.d.sub || kz.d.count ? "" : kz.ordner ? "Ordner" : o.menge(kz.d.groesse || -1)].filter(Boolean).join("  ·  ") }
-                            Loader { active: !kz.schlicht && b.nennt === kz.pfad && !!kz.pfad && b.kacheln && !rz.ruht; z: 5; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: 22 } height: 30; sourceComponent: Namensfeld { d: kz.d; mitte: true } }
+                            Loader { active: !kz.schlicht && b.nennt === kz.pfad && !!kz.pfad && b.kacheln && kz.gibt; z: 5; anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: 22 } height: 30; sourceComponent: Namensfeld { d: kz.d; mitte: true } }
                             Rectangle { visible: !!kz.d.marke && !kz.schlicht; x: kz.foto ? 8 : 12; y: kz.foto ? kz.height - 28 : 12; z: 4; height: 20; width: km.implicitWidth + 14; radius: 10; color: kz.d.zu ? Stil.knopf : Qt.rgba(.10, .11, .14, .8); Wort { id: km; x: 7; height: 20; text: kz.d.marke || ""; font.pixelSize: 11; font.weight: 600 } MouseArea { anchors.fill: parent; enabled: !kz.d.zu && !kz.foto; onClicked: o.klappe(kz.pfad) } }
                             Bild { visible: !kz.schlicht && !!kz.d.online; anchors { right: parent.right; top: parent.top; margins: 12 } z: 4; n: "cloud-outline"; gr: 18; farbe: Stil.matt }
                             Bild { visible: !kz.schlicht && !!kz.d.seen; anchors { right: parent.right; top: parent.top; margins: 12 } z: 4; n: "check-circle"; gr: 18; farbe: Stil.akzent }
@@ -530,7 +537,7 @@ Item {
             Knopf { visible: !o.laedt && !o.fehler && o.schreibbar && !o.suche && !haupt.dialog; anchors.horizontalCenter: parent.horizontalCenter; text: "Dateien auswählen …"; n: "plus"; onKlick: haupt.hole(b) }
         }
     }
-    Loader { active: b.start; z: 3; anchors { left: parent.left; right: parent.right; top: kopf.bottom; bottom: parent.bottom; margins: 8 } sourceComponent: Uebersicht { haupt: b.haupt; platz: b } }
+    Loader { active: b.start; asynchronous: true; z: 3; anchors { left: parent.left; right: parent.right; top: kopf.bottom; bottom: parent.bottom; margins: 8 } sourceComponent: Uebersicht { haupt: b.haupt; platz: b } }
     Item {
         id: fuss
         visible: !b.start

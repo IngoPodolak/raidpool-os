@@ -20,7 +20,9 @@
 #include <QSocketNotifier>
 #include <QStandardPaths>
 #include <QUrl>
+#include <atomic>
 #include <csignal>
+#include <ctime>
 #include <unistd.h>
 
 int main(int argc, char **argv) {
@@ -55,6 +57,7 @@ int main(int argc, char **argv) {
     e.rootContext()->setContextProperty("filme", QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
     e.rootContext()->setContextProperty("start", [&] { QStringList l; for (int i = 2; i < a.size(); ++i) if (!a[i].startsWith("--")) l << (a[i].startsWith("file://") ? QUrl(a[i]).toLocalFile() : a[i]); return l.value(0); }());
     e.rootContext()->setContextProperty("mitgegeben", [&] { for (const QString &x : a) if (x.startsWith("--liste=")) { QFile f(x.mid(8)); if (f.open(QFile::ReadOnly)) { const auto d = QJsonDocument::fromJson(f.readAll()).object().toVariantMap(); f.remove(); return d; } } return QVariantMap(); }());   // mehrere Videos auf einmal
+    masseNachmelden();
     e.load(QUrl(QString("qrc:/qml/%1.qml").arg(p->qml)));
     if (e.rootObjects().isEmpty()) return 1;
     if (wahl) {
@@ -90,6 +93,29 @@ int main(int argc, char **argv) {
     if (qEnvironmentVariableIsSet("RAIDPOOL_MESSEN")) {
         auto *w = qobject_cast<QQuickWindow *>(e.rootObjects().first());
         QObject::connect(w, &QQuickWindow::frameSwapped, &app, [&uhr] { static bool da = false; if (!da) { da = true; fprintf(stderr, "erstes Bild nach %lld ms\n", uhr.elapsed()); } });
+        if (qgetenv("RAIDPOOL_MESSEN") == "2") {   // wie lange hängt die Oberfläche, und zeichnet sie auch ohne Anlass? Warten auf die Grafik zählt nicht mit
+            static QElapsedTimer takt;
+            static qint64 wartet = 0, bilder = 0;
+            static std::atomic<qint64> an{0};
+            takt.start();
+            QObject::connect(w, &QQuickWindow::beforeSynchronizing, w, [] { an = takt.nsecsElapsed(); }, Qt::DirectConnection);
+            QObject::connect(w, &QQuickWindow::frameSwapped, w, [] { ++bilder; }, Qt::DirectConnection);
+            auto *t = new QTimer(&app);
+            t->setTimerType(Qt::PreciseTimer);
+            QObject::connect(t, &QTimer::timeout, &app, [] {
+                static qint64 alt = 0, cpu = 0, summe = 0, sek = 0;
+                timespec z;
+                clock_gettime(CLOCK_THREAD_CPUTIME_ID, &z);   // nur die eigene Rechenzeit dieses Fadens
+                const qint64 c = z.tv_sec * 1000000000ll + z.tv_nsec, n = takt.elapsed();
+                if (alt && (c - cpu) > 20000000) fprintf(stderr, "HAENGT %lld ms bei %lld\n", (c - cpu) / 1000000, n);
+                summe += c - cpu;
+                cpu = c;
+                alt = n;
+                if (n - sek >= 1000) { fprintf(stderr, "TAKT %lld: %lld Bilder, %lld ms gerechnet\n", n, bilder, summe / 1000000); bilder = summe = 0; sek = n; }
+                Q_UNUSED(wartet)
+            });
+            t->start(4);
+        }
         if (auto *f = w->findChild<Film *>()) QObject::connect(f, &Film::bereitChanged, &app, [&uhr, f] { static bool da = false; if (!da) { da = true; fprintf(stderr, "Video laeuft nach %lld ms  %s\n", uhr.elapsed(), qPrintable(f->property("technik").toString())); } });
     }
     return app.exec();

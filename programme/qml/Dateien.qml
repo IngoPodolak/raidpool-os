@@ -180,6 +180,7 @@ Fenster {
         return l.filter(d => !d.ordner);
     }
     readonly property bool kann: {
+        if (!dialog) return false;   // sonst entstünde bei jeder Auswahl die ganze Liste
         feld ? feld.stand : 0;
         if (holt || !feld || feld.korb) return false;
         if (speichert) return !!nf.text.trim() && (feld.o.schreibbar || dinge().length === 1 && dinge()[0].ordner);
@@ -460,7 +461,7 @@ Fenster {
         focus: true
         visible: !w.nurInhalt
         property string getippt
-        Timer { id: tippen; interval: 900; onTriggered: mitte.getippt = "" }
+        Timer { id: tippen; interval: 1300; onTriggered: mitte.getippt = "" }
         Keys.onPressed: e => {
             const b = w.feld, k = e.key, strg = e.modifiers & Qt.ControlModifier, um = e.modifiers & Qt.ShiftModifier, alt = e.modifiers & Qt.AltModifier;
             if (!b) return;

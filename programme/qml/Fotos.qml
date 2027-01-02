@@ -155,37 +155,36 @@ Programm {
                 }
             }
             // ---------- Fotowand
-            ListView {
+            Gitter {
                 id: gitter
                 readonly property int spalten: Math.max(2, Math.round(width / w.kachel))
-                readonly property real zelle: width / spalten
-                readonly property int kopfH: 46
-                function zeige(i) { const r = reihen.oben(i, zelle, kopfH), y = contentY - originY; if (r < y) rolle.geh(r - kopfH); else if (r + zelle > y + height) rolle.geh(r + zelle - height); }
+                property int hoechstens: 0
+                onSpaltenChanged: if (spalten > hoechstens) hoechstens = spalten
+                function zeige(i) { const r = reihen.oben(i, zelle, kopfH), y = contentY; if (r < y) rolle.geh(r - kopfH); else if (r + zelle > y + height) rolle.geh(r + zelle - height); }
                 visible: !w.decken
                 anchors { left: parent.left; right: parent.right; top: balken.bottom; bottom: parent.bottom; leftMargin: 14; rightMargin: w.jahre.length > 1 ? 62 : 18; topMargin: 4 }
                 clip: true
-                interactive: false
-                model: reihen
-                cacheBuffer: 900
-                reuseItems: true
-                delegate: Item {
+                quelle: reihen
+                zelle: width / spalten; kopfH: 46
+                zeile: Item {
                     id: rz
-                    required property string kopf
-                    required property int ab
-                    required property int zahl
-                    width: gitter.width
-                    height: kopf ? gitter.kopfH : gitter.zelle
+                    readonly property string kopf: parent ? parent.parent.kopf : ""
+                    readonly property int ab: parent ? parent.parent.ab : 0
+                    readonly property int zahl: parent ? parent.parent.zahl : 0
                     Wort { visible: !!rz.kopf; x: 4; height: parent.height; verticalAlignment: Text.AlignBottom; bottomPadding: 10; text: rz.kopf; font.pixelSize: 17; font.weight: 700 }
                     Knopf { visible: !!rz.kopf && (kh.hovered || w.waehlt); anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 6 } hoch: 30; leer: true; n: "check-all"; text: "Alle " + rz.zahl; onKlick: { const l = []; for (let i = 0; i < rz.zahl; i++) l.push(rz.ab + i); o.mehrere(l, true); } }
                     HoverHandler { id: kh; enabled: !!rz.kopf }
                     Row {
+                        visible: !rz.kopf
                         Repeater {
-                            model: rz.kopf ? 0 : rz.zahl
+                            model: gitter.hoechstens
                             Item {
                                 id: z
                                 readonly property int nr: rz.ab + index
-                                readonly property var d: { reihen.stand; return o.nimm(nr); }
-                                readonly property bool an: { w.stand; return o.istGewaehlt(nr); }
+                                readonly property bool gibt: !rz.kopf && index < rz.zahl
+                                visible: gibt
+                                readonly property var d: { reihen.stand; return gibt ? o.nimm(nr) : ({}); }
+                                readonly property bool an: { w.stand; return gibt && o.istGewaehlt(nr); }
                                 width: gitter.zelle; height: gitter.zelle
                                 Rectangle {
                                     anchors { fill: parent; margins: 2 }
@@ -241,7 +240,7 @@ Programm {
                 visible: gitter.visible && w.jahre.length > 1
                 anchors { right: parent.right; rightMargin: 18; top: gitter.top; bottom: gitter.bottom; topMargin: 8; bottomMargin: 8 }
                 width: 40
-                readonly property int jetzt: { gitter.contentY; const i = gitter.indexAt(10, gitter.contentY + 60); if (i < 0) return 0; const r = reihen.index(i, 0), ab = reihen.data(r, Qt.UserRole + 2); let k = 0; w.jahre.forEach((x, j) => { if (x.i <= ab) k = j; }); return k; }
+                readonly property int jetzt: { reihen.stand; const ab = reihen.beiHoehe(gitter.contentY + 60, gitter.zelle, gitter.kopfH); let k = 0; w.jahre.forEach((x, j) => { if (x.i <= ab) k = j; }); return k; }
                 readonly property int schritt: Math.max(1, Math.ceil(w.jahre.length * 24 / Math.max(1, height)))
                 Column {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }

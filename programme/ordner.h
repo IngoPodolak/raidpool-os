@@ -133,15 +133,21 @@ public:
     QHash<int, QByteArray> roleNames() const override { return {{Qt::UserRole + 1, "kopf"}, {Qt::UserRole + 2, "ab"}, {Qt::UserRole + 3, "zahl"}}; }
     void setOrdner(Ordner *o);
     void setBreit(int n);
+    Q_INVOKABLE QVariantMap zeile(int i) const;   // {kopf, ab, zahl}, leer außerhalb
+    Q_INVOKABLE double hoehe(int zeile, double zelle, double kopf) const;   // Lage dieser Zeile
+    Q_INVOKABLE int zeileBei(double y, double zelle, double kopf) const;
+    Q_INVOKABLE double gesamt(double zelle, double kopf) const { return hoehe(m_z.size(), zelle, kopf); }
     Q_INVOKABLE double oben(int datei, double zelle, double kopf) const;
+    Q_INVOKABLE int beiHoehe(double y, double zelle, double kopf) const;   // erste Datei an dieser Stelle
     Q_INVOKABLE QVariantList zwischen(double x1, double y1, double x2, double y2, double breite, double zelle, double kopf) const;
     Q_INVOKABLE int nachbar(int datei, int zeilen) const;   // darüber oder darunter
 signals:
-    void neu();
+    void neu(); void umbauVor(); void umbauNach();
 private:
     struct Zeile { QString kopf; int ab, n; bool operator==(const Zeile &) const = default; };
     void baue();
     Ordner *m_o = nullptr;
     int m_n = 1, m_stand = 0;
     QList<Zeile> m_z;
+    QList<int> m_k;   // so viele Überschriften stehen vor dieser Zeile
 };

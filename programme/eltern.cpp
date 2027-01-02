@@ -1,10 +1,14 @@
 // Der Dialog gehört zu dem Fenster, das ihn gerufen hat: Er bleibt darüber. Dessen Kennung kommt über das Portal (xdg-foreign)
 #include "eltern.h"
 #include "xdg-foreign.h"
+#include "xdg-schale.h"
+#include <QEvent>
+#include <QQuickWindow>
 #include <QGuiApplication>
 #include <QWindow>
 #include <cstring>
 #include <qpa/qplatformnativeinterface.h>
+#include <qpa/qplatformwindow.h>
 
 static zxdg_importer_v2 *g_importer = nullptr;
 static zxdg_imported_v2 *g_kennung = nullptr;
@@ -41,3 +45,32 @@ void loeseVon() {
     g_kennung = nullptr;
     wl_display_roundtrip_queue(g_anzeige, g_reihe);
 }
+
+// Nach einem Größenwechsel schickt Qt oft noch ein Bild in alter Größe. mutter kürzt die Fenstermaße dann darauf und rechnet sie nie neu:
+// Schatten, Ecken und Glas säßen falsch. Darum melden wir die Maße noch einmal, sobald die neuen Bilder draußen sind
+namespace {
+struct Masse : QObject {
+    using QObject::QObject;
+    bool eventFilter(QObject *o, QEvent *e) override {
+        if (e->type() != QEvent::Resize) return false;
+        auto *w = qobject_cast<QQuickWindow *>(o);
+        if (!w || !w->isVisible() || !(w->flags() & Qt::FramelessWindowHint)) return false;
+        if (!w->property("_masse").isValid()) QObject::connect(w, &QQuickWindow::frameSwapped, w, [w] { bild(w); }, Qt::QueuedConnection);
+        w->setProperty("_masse", 3);
+        return false;
+    }
+    static void bild(QQuickWindow *w) {
+        const int n = w->property("_masse").toInt();
+        if (n < 1) return;
+        w->setProperty("_masse", n - 1);
+        if (n == 1 && w->handle()) {
+            auto *s = static_cast<xdg_surface *>(QGuiApplication::platformNativeInterface()->nativeResourceForWindow("xdg_surface", w));
+            const QSize g = w->handle()->geometry().size();
+            if (s && !g.isEmpty()) xdg_surface_set_window_geometry(s, 0, 0, g.width(), g.height());
+            if (qEnvironmentVariableIsSet("RAIDPOOL_MESSEN")) fprintf(stderr, "Masse %d x %d%s\n", g.width(), g.height(), s ? "" : " ohne Fenster");
+        }
+        w->update();   // gilt erst mit dem nächsten Bild
+    }
+};
+}
+void masseNachmelden() { if (QGuiApplication::platformName().startsWith("wayland")) qApp->installEventFilter(new Masse(qApp)); }
